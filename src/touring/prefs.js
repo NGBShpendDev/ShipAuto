@@ -1,6 +1,6 @@
 import {outputVolume} from '../foley.js'
 
-export const defaults={deadzone:15,rumble:true,volume:100,sensitivity:100,scale:100,headMotion:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,flip:false,large:false,contrast:false,quiet:false,guidance:true,tint:'Mint'}
+export const defaults={deadzone:15,rumble:true,volume:100,sensitivity:100,scale:100,lens:100,steady:true,roadLine:true,style:true,speedLens:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,flashes:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,headMotion:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,flip:false,large:false,contrast:false,quiet:false,guidance:true,tint:'Mint'}
 export const colors={Mint:'#77f5cf',White:'#ffffff',Coral:'#ff917b',Ice:'#72d9ff',Amber:'#ffc366'}
 const key='shipauto.touring.options'
 let raw
@@ -9,7 +9,7 @@ export const prefs={...defaults}
 for(const [k,v] of Object.entries(defaults)){
  if(typeof raw?.[k]===typeof v)prefs[k]=raw[k]
 }
-for(const [k,min,max] of [['deadzone',5,35],['volume',0,100],['sensitivity',40,200],['scale',50,100]])
+for(const [k,min,max] of [['deadzone',5,35],['volume',0,100],['sensitivity',40,200],['scale',50,100],['lens',80,130]])
  prefs[k]=Math.max(min,Math.min(max,prefs[k]))
 if(!Object.hasOwn(colors,prefs.tint))prefs.tint='Mint'
 export function applyPrefs(save=false){
@@ -44,22 +44,28 @@ export function options(parent,ui,earned,resize){
    if(key==='scale')field.onchange=resize
   }else{
    field.type='checkbox';field.checked=prefs[key]
-   field.onchange=()=>{prefs[key]=field.checked;turn.hidden=!prefs.guidance;applyPrefs(true)}
+   field.onchange=()=>{prefs[key]=field.checked;turn.hidden=!prefs.guidance;applyPrefs(true);if(key==='steady')resize()}
   }
  }
  control(visual,'large','Larger bilingual subtitles')
  control(visual,'contrast','High contrast captions & objectives')
  control(visual,'quiet','Hide control tips')
  control(visual,'guidance','Route line & turn directions')
+ control(visual,'roadLine','Glowing route line on the road')
+ control(visual,'style','Style chains while driving')
+ control(visual,'flashes','Lightning flashes in storms')
  control(input,'headMotion','First-person walking motion')
+ control(input,'speedLens','Camera reacts to speed')
  control(input,'flip','Invert vertical look')
+ control(input,'lens','Field of view',80,130)
  control(input,'sensitivity','Look speed',40,200)
  control(input,'volume','Game audio',0,100)
  control(input,'scale','Render scale',50,100)
+ control(input,'steady','Steady frame rate · adapts sharpness')
  add(input,'h3','Controller')
  add(input,'p','','padStatus').setAttribute('role','status')
  control(input,'deadzone','Stick dead zone',5,35)
- control(input,'rumble','Impact vibration when supported')
+ control(input,'rumble','Road, drift & impact vibration')
  add(visual,'p','Route color · unlock more in Passport')
  const palette=add(visual,'div','','routeColors')
  function selectColor(){

@@ -1,8 +1,9 @@
+import {driftRate} from './style.js'
 import {road} from '../layout.js'
 
 export const towns=['Gumnshita','Prishtina','Gjlian']
 const [G,P,J]=towns
-export const types={memory:'Field notes',freight:'Fragile freight',parking:'Precision parking',pace:'Pace rally'}
+export const types={memory:'Field notes',freight:'Fragile freight',parking:'Precision parking',pace:'Pace rally',sprint:'Time sprint',drift:'Drift trial'}
 const records=[]
 function event(city,type,title,detail,coords,extra={}){
  const id=(city===J?'J':city[0])+type+records.filter(r=>r.city===city&&r.type===type).length
@@ -72,6 +73,14 @@ function pace(city,title,...stops){
 pace(G,'The long descent',lane(-174,'Mast',0),lane(-118,'Junction',10),lane(-70,'Pine bend',18),lane(-25,'Shop turn',27),lane(12,'Village',33))
 pace(P,'Around the block',[12,43,'Boulevard',0],[49,18,'East lane',11],[23,-43,'North lane',24],[-49,-17,'West lane',39],[-12,43,'Boulevard',54])
 pace(J,'Market metronome',[0,29,'Garden road',0],[35,52,'Hall turn',10],[64,4,'Workshop',22],[25,-52,'Market road',36],[-35,-52,'Arcade',45],[-64,0,'West crossing',57])
+function sprint(city,title,detail,gold,...stops){event(city,'sprint',title,detail,stops,{gold})}
+sprint(G,'Ridge dash','Village to the mast. Every impact adds a second.',15,lane(12,'Village'),lane(-25,'Shop turn'),lane(-70,'Pine bend'),lane(-118,'Junction'),lane(-174,'Mast'))
+sprint(P,'Kurrizi lap','One full lap of the block. Every impact adds a second.',27,[12,43,'Boulevard'],[49,18,'East lane'],[23,-43,'North lane'],[-49,-17,'West lane'],[-12,43,'Boulevard'])
+sprint(J,'Valley run','Flat out through the east valley. Every impact adds a second.',29,[262,48,'Valley Road'],[416,48,'Bus depot'],[526,48,'South bridge'],[636,30,'East relay'],[614,-114,'Mill loop'])
+function drift(city,title,detail,x,z,label){event(city,'drift',title,detail,[[x,z,label]],{seconds:40,target:900,range:85})}
+drift(G,'Sideways home','Forty seconds of drifting around the village road. An impact breaks the chain.',...lane(-8,'Shop road'))
+drift(P,'Rubber on the boulevard','Forty seconds of drifting around the block. An impact breaks the chain.',0,43,'South boulevard')
+drift(J,'Garden Street slides','Forty seconds of drifting around the junctions. An impact breaks the chain.',25,52,'Garden Street')
 export const events=records
 export const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
 export const medal=n=>n>=90?'Gold':n>=70?'Silver':n>=0?'Bronze':'Unplayed'
@@ -83,8 +92,102 @@ export function alignment(p,spot,yaw){
  return {fit,degrees,side,end,score:Math.max(0,Math.round(100-34*side-18*end-1.5*degrees))}
 }
 
+export const sprintScore=(seconds,gold)=>Math.max(5,Math.min(100,Math.round(190-100*seconds/gold)))
+
+// Standing start with a three second count. Gates are crossed at full speed.
+function sprintRun(event){
+ const {stops,gold}=event
+ let index=0,car,count=0,seconds=0,penalty=0,prior,struck=-9
+ const splits=[]
+ function advance(p,dt,press=false){
+  const target=stops[index]
+  if(car&&car!==p.car)return {cancel:'Sprint ended · stay in the same car'}
+  if(!p.car)return {hint:'F  ·  Take the driver’s seat'}
+  const d=distance(p,target)
+  if(!index){
+   if(!car){
+    if(d>5)return {hint:'Stop at '+target.label}
+    if(Math.abs(p.speed)>=.85)return {hint:'Brake to start'}
+    if(!press)return {hint:'Y  ·  Start the countdown'}
+    car=p.car;count=3;prior={...p}
+    return {line:'Three seconds to go · gold is '+gold+' s',sound:'tick'}
+   }
+   const before=Math.ceil(count)
+   count-=dt
+   if(count<=0||Math.abs(p.speed)>1.4){
+    const early=count>0
+    if(early)penalty+=2
+    index=1;prior={...p}
+    return {line:early?'False start · +2 s':'Go!',sound:'rank'}
+   }
+   return {hint:Math.ceil(count)+'  ·  Hold still',...(Math.ceil(count)<before?{sound:'tick'}:{})}
+  }
+  if(p.height>1.2)return {cancel:'Sprint ended · keep the wheels on the road'}
+  if(distance(prior,p)>Math.max(6,dt*75))return {cancel:'Sprint ended · vehicle moved off route'}
+  seconds+=dt
+  // One scrape can report several contacts. Charge it once.
+  const hit=p.bumps>prior.bumps&&seconds-struck>1.2
+  if(hit){penalty++;struck=seconds}
+  prior={...p}
+  const time=seconds+penalty
+  if(time>gold*4)return {cancel:'Sprint ended · out of time'}
+  if(d<7.5){
+   splits.push(+time.toFixed(2))
+   if(++index===stops.length)return {done:true,score:sprintScore(time,gold),splits:[...splits],time}
+   return {line:stops[index-1].label+' · '+time.toFixed(1)+' s',sound:'tick'}
+  }
+  return {hint:time.toFixed(1)+' s  ·  Gold '+gold+' s'+(penalty?'  ·  +'+penalty+' s penalty':''),...(hit?{line:'Impact · +1 s'}:{})}
+ }
+ return {event,advance,get target(){return stops[index]},get index(){return index},get splits(){return splits},
+  // Free-roam traffic leaves the course from the countdown to the finish.
+  get closed(){return !!car}}
+}
+
+// Forty seconds near the start. Linked slides raise the multiplier.
+function driftRun(event){
+ const [start]=event.stops
+ let car,left=event.seconds,total=0,chain=0,held=0,rest=0,bumps=0
+ const bonus=()=>1+Math.min(1,held/6)
+ const bank=()=>{total+=chain*bonus();chain=held=0}
+ function advance(p,dt,press=false){
+  if(car&&car!==p.car)return {cancel:'Trial ended · stay in the same car'}
+  if(!p.car)return {hint:'F  ·  Take the driver’s seat'}
+  const d=distance(p,start)
+  if(!car){
+   if(d>5)return {hint:'Stop at '+start.label}
+   if(Math.abs(p.speed)>=.85)return {hint:'Brake to start'}
+   if(!press)return {hint:'Y  ·  Start the clock'}
+   car=p.car;bumps=p.bumps
+   return {line:'Hold Shift in a turn, then countersteer',sound:'rank'}
+  }
+  if(d>event.range)return {cancel:'Trial ended · too far from '+start.label}
+  left-=dt
+  let line,sound
+  const gain=driftRate(p.slide||0,p.speed)
+  if(p.bumps>bumps){
+   bumps=p.bumps
+   if(chain>15)line='Impact · chain lost'
+   chain=held=0
+  }else if(gain){chain+=gain*dt;held+=dt;rest=0}
+  else if(chain&&(rest+=dt)>1.3){
+   line='+'+Math.round(chain*bonus())+' drift points';sound='tick'
+   bank()
+  }
+  const points=Math.round(total+chain*bonus())
+  if(left<=0){
+   if(points<45)return {cancel:'Time · no clean drift this run'}
+   return {done:true,score:Math.min(100,Math.round(points*90/event.target)),splits:[],points}
+  }
+  return {line,sound,meter:{value:Math.min(1,points/event.target)},
+   hint:left.toFixed(1)+' s  ·  '+points+' / '+event.target+(chain?'  ·  ×'+bonus().toFixed(1):'')}
+ }
+ return {event,advance,target:start,get index(){return 0},splits:[]}
+}
+
 // Local challenges use simulation time. Menus and cutaways never spend a split.
 export function attempt(event){
+ if(event.type==='sprint')return sprintRun(event)
+ if(event.type==='drift')return driftRun(event)
  const {type,stops}=event
  let index=0,car,seconds=0,hold=0,condition=100,prior,penalty=0
  const splits=[]

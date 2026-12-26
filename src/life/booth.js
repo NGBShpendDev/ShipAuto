@@ -94,7 +94,9 @@ export function kiosk(scene){
  const glow=string.children[0].material
  glow.emissive.setHex(0xffaa39)
  const lamp=new T.PointLight(0xffbd72,0,6,2)
- lamp.position.set(0,1.96,.64);root.add(lamp)
+ // The light stays in the scene when the kiosk is hidden. A change in the
+ // number of lights would rebuild every lit material and freeze the game.
+ scene.add(lamp)
  const sheet=document.createElement('canvas')
  sheet.width=1024;sheet.height=512
  const ctx=sheet.getContext('2d'),texture=new T.CanvasTexture(sheet)
@@ -112,9 +114,10 @@ export function kiosk(scene){
  function update(name,map,weather,visits,finale,p,feature,live,t){
   const loc=booths[name]
   root.visible=Math.hypot(p.x-loc.x,p.z-loc.z)<83
-  if(!root.visible)return
+  if(!root.visible){lamp.intensity=0;return}
   if(city!==name){
    root.position.set(loc.x,map.ground(loc.x,loc.z),loc.z);root.rotation.y=loc.yaw;city=name
+   lamp.position.set(0,1.96,.64).applyAxisAngle(root.up,loc.yaw).add(root.position)
   }
   if(feature&&!pa)pa=transmitter(root)
   pa?.(!!feature,live,t)
@@ -144,5 +147,5 @@ export function kiosk(scene){
   ctx.fillText(feature?feature.host+'    /    '+(live?'LISTENING PARTY':'EVERY HOUR'):visits.length===2?visits[0].label+'   +   '+visits[1].label:'ZËRAT E LAGJES    /    01',512,432,950)
   texture.needsUpdate=true
  }
- return {update,root}
+ return {update,root,hide(){root.visible=false;lamp.intensity=0}}
 }

@@ -5,7 +5,7 @@ export function restoreTour(data){
  for(const {id,type} of events){
   const r=data?.best?.[id]
   if(!Number.isInteger(r?.score)||r.score<0||r.score>100)continue
-  const splits=type==='pace'&&Array.isArray(r.splits)?r.splits.filter(Number.isFinite).slice(0,6):[]
+  const splits=['pace','sprint'].includes(type)&&Array.isArray(r.splits)?r.splits.filter(Number.isFinite).slice(0,6):[]
   best[id]={score:r.score,splits}
  }
  const badges=Array.isArray(data?.badges)?data.badges.filter(id=>typeof id==='string'):[]
@@ -24,7 +24,7 @@ export function daily(tour,city,date=new Date()){
   const pool=events.filter(e=>e.city===city&&e.type===type)
   return pool[(number+towns.indexOf(city))%pool.length]
  }
- const jobs=[choose('memory'),choose('freight'),choose(number%2?'parking':'pace')]
+ const jobs=[choose('memory'),choose('freight'),choose(['pace','parking','sprint','drift'][number%4])]
  const day=tour.days[city]
  return {number,jobs,done:day?.number===number?day.done:[]}
 }

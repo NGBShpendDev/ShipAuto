@@ -114,7 +114,9 @@ export function streets(scene,renderer,world,low){
   active.lamps.update(lampLevel.value,streetWet.value)
   for(const m of active.emitters)m.emissiveIntensity=.26+lampLevel.value*3.3+streetWet.value*.48
  }
- return {steps,update,reflect(cam){
+ // Finish a district's materials while its cover screen is still up.
+ function ready(root){if(!cache.has(root))cache.set(root,prepare(root))}
+ return {steps,update,ready,reflect(cam){
   active?.cull?.(cam)
   if(active)return mirror.render(cam,active.root.name,active.surfaces,streetWet.value,world.culling,active.root)
  }}

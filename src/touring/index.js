@@ -8,6 +8,7 @@ import {front} from '../life/calendar.js'
 import {guide} from './guide.js'
 import {navigator} from './navigation.js'
 import {prefs,colors,applyPrefs} from './prefs.js'
+import {roadLine} from './roadline.js'
 
 function groundMark(game){
  const group=new T.Group()
@@ -27,7 +28,7 @@ function groundMark(game){
   if(!q)return
   bay.visible=e?.type==='parking';ring.visible=!bay.visible
   group.rotation.y=e?.yaw||0
-  ring.scale.setScalar(!e||e.type==='field'||e.type==='memory'||e.type==='street'&&!q.motor?1.45:4.8)
+  ring.scale.setScalar(!e||e.type==='field'||e.type==='memory'||e.type==='street'&&!q.motor?1.45:e?.type==='sprint'?7:4.8)
   group.position.set(q.x,game.map.ground(q.x,q.z)+.13,q.z)
   const slope=(z)=>game.map.ground(q.x+Math.sin(group.rotation.y)*z,q.z+Math.cos(group.rotation.y)*z)
   bay.rotation.x=-Math.atan((slope(3)-slope(-3))/6)
@@ -52,7 +53,7 @@ export function touring(game){
   meter.classList.toggle('miss',!!m.miss)
   meter.firstChild.style.transform='scaleX('+Math.min(1,m.value)+')'
  }
- const mark=groundMark(game),nav=navigator(game.clear)
+ const mark=groundMark(game),nav=navigator(game.clear),line=roadLine(game.scene,game.map.ground)
  const mic=activitySign('#ff9578')
  mic.sprite.name='Radio Ura · field microphone'
  game.scene.add(mic.sprite)
@@ -140,7 +141,7 @@ export function touring(game){
    const {record,streak}=career.completeTour(e,r)
    clear()
    if(e.type==='memory')game.line({speaker:e.title,en:e.en,sq:e.sq})
-   else game.say(e.title+' · '+medal(r.score)+'  '+r.score+'/100'+(record?' · New best':'')+(streak?' · Daily set complete':''))
+   else game.say(e.title+' · '+medal(r.score)+'  '+r.score+'/100'+(r.time?'  ·  '+r.time.toFixed(1)+' s':r.points?'  ·  '+r.points+' points':'')+(record?' · New best':'')+(streak?' · Daily set complete':''))
    const host=story.book?.hosts.find(h=>h.accepts.includes(e.id))
    if(host&&!story.state.radio.support.some(v=>v.host===host.name)){
     game.line({speaker:host.name,en:'Bring that to me at the '+host.location+'. Find me under I › Neighbours.',
@@ -169,6 +170,7 @@ export function touring(game){
   lens.update(game.pose().now,run?.event.type==='field'?run.event:null)
   if(!snapshot&&!lens.active)return
   mark.group.visible=false
+  line.hide()
   mic.sprite.visible=false
   signs=game.scene.getObjectByName('Radio Ura · activities')
   if(signs){wasVisible=signs.visible;signs.visible=false}
@@ -184,7 +186,7 @@ export function touring(game){
  }
  function hud(job,shop){
   chip.hidden=mapButton.disabled=game.disabled()
-  if(chip.hidden){mic.sprite.visible=false;hint.textContent='';nav.update(p,null);return}
+  if(chip.hidden){mic.sprite.visible=false;line.hide();hint.textContent='';nav.update(p,null);return}
   const q=target(),e=run?.event
   showMic(q,e)
   const close=!q&&nearby()
@@ -196,6 +198,8 @@ export function touring(game){
   const dest=need?{x:-4,z:-8.06}:q||shop||(job&&{x:job[2],z:job[3]})
   const pose=game.pose()
   if(!panel.dialog.open)nav.update(p,prefs.guidance&&dest,map.name,pose.riding,pose.now)
+  if(prefs.guidance&&prefs.roadLine&&dest&&pose.riding&&!pose.height&&nav.routed)line.update(nav.path(p),colors[prefs.tint],pose.now)
+  else line.hide()
   const text=nav.hint(p,pose.camera)
   if(hint.textContent!==text)hint.textContent=text
   if(destination)return {title:q.title,job:['District travel',pin.label,q.x,q.z]}
@@ -207,6 +211,7 @@ export function touring(game){
  return {lens,request,world,hud,clear,tick,beforeRender,afterRender,
   radar(ctx){if(!game.disabled())nav.draw(ctx,p,colors[prefs.tint],4)},
   get active(){return panel.dialog.open},
+  get closed(){return !!run?.closed},
   get stats(){return {lens:lens.status,surveys:career.state.surveys,id:run?.event.id,step:run?.index,title:pin?.title,recordings:{...career.state.recordings},meter:run?.meter?.value,completed:Object.keys(career.state.tour.best).length}},
   key(e){
    if(lens.key(e.code)){e.preventDefault?.();return true}

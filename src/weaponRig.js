@@ -218,7 +218,12 @@ export function firstPerson(stage,models){
 // the armature without cloning or disposing the shared weapon geometry.
 export function bodyWeapon(actor,models){
  const anchor=group(actor.root),views=models.map((o,i)=>mechanism(o.clone(),!!i))
- for(const v of views)anchor.add(v.frame)
+ for(const v of views){
+  // The glowing cone is enough outdoors. Adding a light to the world for each
+  // shot would rebuild every lit material on the first pull of the trigger.
+  v.flash.remove(...v.flash.children.filter(o=>o.isLight))
+  anchor.add(v.frame)
+ }
  anchor.name='Held equipment'
  let solve,look,limits
  return (m,flash)=>{

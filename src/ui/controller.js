@@ -115,6 +115,13 @@ function menuInput(root,input,dt){
  }
  focus(neighbour(active,choices,move))
 }
+// Gravel hums, a slide pulls on the heavy motor and each gear change taps.
+export function roadFeel({speed,rough,slide=0,spin=0,lock=0},shift=false){
+ const pace=Math.min(1,Math.abs(speed)/18)
+ const strong=Math.min(.6,(slide>.25?slide*.42:0)*pace+(rough?.16*pace:0)+lock*.12*pace)
+ const weak=Math.min(.7,(rough?.38*pace:0)+Math.max(0,spin-.2)*.35+(slide>.25?.14*pace:0)+(shift?.3:0))
+ return [strong,weak]
+}
 export function controller(game){
  const reader=sampler()
  let current,paused=false,previous=0,mode=false,waiting,device,root,guard=false
@@ -179,13 +186,24 @@ export function controller(game){
    else game.play(input)
   }
  }
- function rumble(){
+ function rumble(strong=.36,weak=.5,duration=105){
   if(!mode||!prefs.rumble)return
   try{
    device?.vibrationActuator?.playEffect?.('dual-rumble',{
-    duration:105,strongMagnitude:.36,weakMagnitude:.5
+    duration,strongMagnitude:strong,weakMagnitude:weak
    })?.catch(()=>{})
   }catch{/* Some browsers expose an actuator without supporting this effect. */}
  }
- return {poll,rumble,get input(){return current},get active(){return mode}}
+ // Continuous feel is sampled ten times a second. Impacts take priority.
+ let nextFeel=0,shifting=false
+ function feel(drive,now){
+  const shift=drive.shift>0&&!shifting
+  shifting=drive.shift>0
+  if(now<nextFeel&&!shift)return
+  const [strong,weak]=roadFeel(drive,shift)
+  if(strong+weak<.05)return
+  nextFeel=now+90
+  rumble(strong,weak,shift?70:110)
+ }
+ return {poll,feel,rumble(){nextFeel=performance.now()+160;rumble()},get input(){return current},get active(){return mode}}
 }

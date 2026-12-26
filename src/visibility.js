@@ -371,7 +371,7 @@ export function visibility(scene,sun,cars,people){
   return districts.get(root)
  }
  const identity=new T.Matrix4()
- function prepare(camera,shadow,root,projection=camera.projectionMatrix){
+ function prepare(camera,shadow,root,projection=camera.projectionMatrix,glance=false){
   const village=!root||root.name==='Gumnshita'
   // Street planting is installed after the village has been grouped.
   // Pick up only its immutable batches, never traffic or live effect pools.
@@ -413,10 +413,10 @@ export function visibility(scene,sun,cars,people){
   if(village)for(const o of stock)test(o,2,.8,Math.max(2.3,o.position.y+1))
   for(const o of people.children)test(o,2,1,2.7)
   if(active.patrons)for(const o of active.patrons.children)test(o,1.7,1,2.45)
-  // The radio booth and walkers share a name prefix. Hiding the booth
-  // removes a point light, forcing new shader variants as the camera turns.
+  // The radio booth and walkers share a name prefix. The booth is wider
+  // than a person and already hides itself at a distance.
   for(const o of scene.children){
-   if(o.name.startsWith('Radio Ura · ')&&!o.children.some(child=>child.isLight))test(o,2,1,2.7)
+   if(o.name.startsWith('Radio Ura · ')&&o.name!=='Radio Ura · listening post')test(o,2,1,2.7)
   }
   if(village)for(const o of cars)test(o,3.6,1,2.8,true)
   traffic??=scene.getObjectByName('Road traffic')
@@ -433,6 +433,9 @@ export function visibility(scene,sun,cars,people){
    if(!o.visible)continue
    if(!view.intersectsSphere(o.boundingSphere)&&
      !(shadow&&o.castShadow&&sunView.intersectsSphere(o.boundingSphere))){hide(o);continue}
+   // A mirror faces the other way. Reordering instances for it, then back
+   // for the main view, uploads every buffer twice and costs more than it saves.
+   if(glance)continue
    trim(tile,view,sunView,fall,village)
    if(!o.count&&!tile.depth?.visible)hide(o)
   }

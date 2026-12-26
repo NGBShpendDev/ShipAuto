@@ -49,7 +49,7 @@ export function neighbourhoodLife(game){
   live=!!played&&(t<until||day.minute%60<12)
   const feature=t<until?features.at(-1):features[Math.floor(day.minute/60)%Math.max(1,played)]
   stand.update(city,map,day,visits,sundayOnAir(radio),p,feature,live,t)
-  if(home)stand.root.visible=false
+  if(home)stand.hide()
   people(p,t,Math.min(.06,dt),day,visits,home||auto,live)
   audio.city=city;audio.phase=day.phase
   const d=distance(s,p),yaw=game.pose().camera

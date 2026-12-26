@@ -1,12 +1,14 @@
 import {roadTrip} from '../phase4/roads.js'
 import {distance} from './events.js'
 
-export const paint={field:'#f4b7ff',street:'#ff9179',memory:'#89ebcb',pace:'#f8bb83',parking:'#9fcfff',freight:'#e2b3ff',place:'#eee9cf',radio:'#ffcb6e'}
+export const paint={field:'#f4b7ff',street:'#ff9179',memory:'#89ebcb',pace:'#f8bb83',sprint:'#ff8f6b',drift:'#7fe0ff',parking:'#9fcfff',freight:'#e2b3ff',place:'#eee9cf',radio:'#ffcb6e'}
 const symbols={
  field:'M12 12Q3 -1 2 6Q1 13 7 13Q2 18 7 20Q10 21 12 13Q14 21 17 20Q22 18 17 13Q23 13 22 6Q21 -1 12 12M12 12L9 5M12 12L15 5',
  street:'M9 4a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 9v2a7 7 0 0 0 14 0V9M12 18v4M8 22h8',
  memory:'M3 5h18v14H3z M3 6l9 7 9-7',
  pace:'M5 22V3M5 5q4-4 8-1t8-1v10q-4 4-8 1t-8 1',
+ sprint:'M12 8a7 7 0 1 0 .1 0M12 15l3-4M9 3h6M12 3v5',
+ drift:'M4 20Q6 9 20 8M9 21Q11 14 21 13M16 3l5 5-5 5',
  parking:'M8 20V4h6a5 5 0 0 1 0 10H8',
  freight:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',
  place:'M12 3l9 9-9 9-9-9z',

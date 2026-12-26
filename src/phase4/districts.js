@@ -58,6 +58,7 @@ export function districts(scene, world) {
     if (city === name) return
     if (!cache.has(city)) cache.set(city, load(city).catch(error => {cache.delete(city); throw error}))
     const {group, data} = await cache.get(city)
+    if(api.warm)await api.warm(group,root).catch(()=>{})
     root.visible = false
     name = city
     map = data
@@ -148,9 +149,10 @@ export function districts(scene, world) {
     for(const actor of root.patrons)if(actor.combat)actor.rotation.y=actor.combatYaw
     root.marketWeather(wet,night)
   }
-  return {show, ground, blocked, radar, update, walkers:new Set(),animals:world.stock.animals,
+  const api={show, ground, blocked, radar, update, walkers:new Set(),animals:world.stock.animals,
     get bounds(){return map?.footprint??map?.plan.tile??{min:[-116,-235],max:[116,140]}},
     get root(){return root}, get name(){return name}}
+  return api
 }
 
 // Local shop reflections, wet stone and stall lights follow the game's weather.

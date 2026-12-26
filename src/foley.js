@@ -64,6 +64,11 @@ export function effect(kind,level=1){
  if(kind==='swing'){transient(780,0,.29,.17)}
  else if(kind==='strike'){transient(154,49,.71,.19);transient(630,0,.72,.15);transient(2400,0,.32,.064)}
  else if(kind==='parry'){transient(217,103,.42,.09);transient(1480,0,.77,.105)}
+ else if(kind==='thunder'){
+  // A near strike cracks first. Distance leaves only the long roll.
+  if(level>.62){transient(3100,0,.5,.21);transient(900,0,.8,.5,.04)}
+  transient(190,0,.95,1.3,.07);transient(95,0,1.5,2.7,.35);transient(62,0,1.7,4.2,1.1)
+ }
  else if(kind==='xp'){transient(790,1560,.15,.18)}
  else if(kind==='rank'){transient(220,1160,.27,.54);transient(5800,0,.15,.34)}
  else if(kind==='tick'){

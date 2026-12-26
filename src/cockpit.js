@@ -210,9 +210,9 @@ export function beams(scene){
 }
 
 // One wide rear view supplies all three mirrors. Only the occupied car needs it.
-export function mirrors(renderer,scene,low){
+export function mirrors(renderer,scene,low,culling,district){
  const target=new T.WebGLRenderTarget(low?480:768,low?96:144)
- const camera=new T.PerspectiveCamera(32,target.width/target.height,.15,550)
+ const camera=new T.PerspectiveCamera(32,target.width/target.height,.15,300)
  const mat=new T.MeshBasicMaterial({map:target.texture,toneMapped:false,color:0xd5e5ea})
  let current=null,next=0
  function panel(parent,loc,width,height,center,span){
@@ -242,7 +242,7 @@ export function mirrors(renderer,scene,low){
     for(const m of c.mirrors)m.visible=true
    }
   }
-  if(!current||time<next)return
+  if(!current||time<next)return false
   next=time+(low?.16:.085)
   car.localToWorld(camera.position.set(0,car.cabin.eye.y,.45))
   camera.quaternion.copy(car.quaternion)
@@ -252,8 +252,12 @@ export function mirrors(renderer,scene,low){
   try{
    renderer.shadowMap.autoUpdate=false
    renderer.setRenderTarget(target)
+   // Only draw what the glass can show. Shadows keep the main view's map.
+   culling?.prepare(camera,false,district(),undefined,true)
    renderer.render(scene,camera)
+   return true
   }finally{
+   culling?.restore()
    renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=auto;car.visible=true
   }
  }

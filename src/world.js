@@ -88,7 +88,7 @@ export async function world(scene,renderer,low,onLoad){
  mats.stucco=mats.lime
  mats.stucco.normalScale.set(.58,.58)
  const sky=new T.Mesh(new T.SphereGeometry(610,64,36),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{cloud:{value:tex.sky},alps:{value:tex.alps},rain:{value:0},night:{value:0},gold:{value:0},twilight:{value:0},practicals:{value:0},sunDir:{value:new V(.82,.37,.49)},drift:{value:0}},
+  side:T.BackSide,depthWrite:false,uniforms:{cloud:{value:tex.sky},alps:{value:tex.alps},rain:{value:0},flash:{value:0},night:{value:0},gold:{value:0},twilight:{value:0},practicals:{value:0},sunDir:{value:new V(.82,.37,.49)},drift:{value:0}},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:skyShader
  }))

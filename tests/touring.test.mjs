@@ -19,7 +19,7 @@ const p=(event,i=0)=>({...pose,...event.stops[i]})
 const one=type=>events.find(e=>e.type===type)
 
 test('All touring stops have clearance including the parking footprint',()=>{
- assert.equal(new Set(events.map(e=>e.id)).size,27)
+ assert.equal(new Set(events.map(e=>e.id)).size,33)
  for(const {city,type,title,stops,yaw} of events){
   for(const stop of stops){
    const r=type==='memory'?.37:1.06

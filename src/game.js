@@ -50,7 +50,10 @@ import {sound,footstep,unlock} from './foley.js'
 import {contact} from './detail.js'
 import {world} from './world.js'
 import {streets} from './streets/index.js'
-import {firstFrame} from './firstFrame.js'
+import {firstFrame,warm,prime} from './firstFrame.js'
+import {steady} from './steady.js'
+import {tempest} from './storm.js'
+import {styleChain} from './touring/style.js'
 import {windscreen} from './field/windshield.js'
 import {cameraPass} from './optics.js'
 const $=id=>document.getElementById(id),menu=$('menu'),canvas=$('game')
@@ -70,8 +73,10 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.055,780)
 const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1
+const pace=steady()
 function resize(){
- renderer.setPixelRatio(prefs.scale/100*min(devicePixelRatio,low?.8:1.5,Math.sqrt(3686400/(innerWidth*innerHeight))))
+ if(!prefs.steady)pace.reset()
+ renderer.setPixelRatio(pace.scale*prefs.scale/100*min(devicePixelRatio,low?.8:1.5,Math.sqrt(3686400/(innerWidth*innerHeight))))
  renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
@@ -83,7 +88,7 @@ const applyProperty=property(scene)
 const map=districts(scene,w),{ground,blocked}=map
 const street=streets(scene,renderer,w,low)
 const vehicles=fleet(scene,w,ground)
-const rearView=mirrors(renderer,scene,low),lighting=beams(scene),garage=[...w.cars,vehicles.cars.van.model]
+const rearView=mirrors(renderer,scene,low,w.culling,()=>map.root),lightning=tempest(scene,w.sky),lighting=beams(scene),garage=[...w.cars,vehicles.cars.van.model]
 const commuters=traffic(scene,garage,map,w.people.group),trails=tires(scene)
 let smoke=0
 let cockpit=false,night=false,eyeView=false,inspect=false,focusLens=0
@@ -846,6 +851,31 @@ function drive(dt,forward,side){
   yaw+=angle(yaw,car.rotation.y+offset)*(1-Math.exp(-4.2*dt))
  }
 }
+// Free-roam style chains. Only the person at the wheel scores.
+const chain=styleChain(),chainHud=$('styleChain')
+let chainBumps=0
+function flair(dt,d){
+ if(preview||!prefs.style||touring.stats.id){chain.clear();chainBumps=bumps;return}
+ const close=[],body=footprint(car.position.x,car.position.z,car.rotation.y,.85)
+ const vx=-sin(car.rotation.y)*speed,vz=-cos(car.rotation.y)*speed
+ if(abs(speed)>5&&solidTraffic())for(const v of commuters.flow?.cars||[]){
+  if(abs(v.x-body.x)>8||abs(v.z-body.z)>8)continue
+  if(!intersects(body,rectangle(v.x,v.z,v.yaw,v.spec.width,v.spec.length)))continue
+  close.push({id:v.slot,relative:hypot(vx+sin(v.yaw)*(v.speed||0),vz+cos(v.yaw)*(v.speed||0))})
+ }
+ const result=chain.advance(dt,{speed,slide:d.slide,rough:d.rough,limit:d.spec.limit,impact:bumps>chainBumps,close})
+ chainBumps=bumps
+ if(result?.banked)progress.recordStyle(result.banked)
+ else if(result?.lost){$('dialog').textContent='Impact · style chain lost';notice=2}
+}
+function chainMeter(){
+ const show=riding&&driver&&chain.active
+ if(chainHud.hidden===show)chainHud.hidden=!show
+ if(!show)return
+ chainHud.children[0].textContent=chain.points
+ chainHud.children[1].textContent=chain.label+(chain.multiplier>1?'  ×'+chain.multiplier.toFixed(1):'')
+ chainHud.children[2].style.transform='scaleX('+chain.left+')'
+}
 function groundDrive(dt,forward,side,d,q){
   const spec=d.spec,b=car.rotation.y
   if(playback.active){
@@ -901,9 +931,10 @@ function groundDrive(dt,forward,side,d,q){
   }
   suspension(d,dt,car,wheels,ground)
   trails.trace(d,dt,wet)
+  if(!playback.active){pad.feel(d,performance.now());flair(dt,d)}
 }
 const eyes=new V(),view=new V(),forwardV=new V()
-let boom=3.93,sprintLens=0,roofLift=0
+let boom=3.93,sprintLens=0,roofLift=0,rushLens=0,pull=0,glance=0
 function cameraStep(dt){
  street.steps.head.step(dt,air>0)
  const inside=riding&&cockpit
@@ -911,7 +942,10 @@ function cameraStep(dt){
  focusLens=damp(focusLens,eyeView&&inspect?1:0,10,dt)
  focusAngle=damp(focusAngle,inspect?inspectionFov:24,10,dt)
  camera.userData.inspection=eyeView&&focusLens>.04?focusLens:0
- const fov=inside?73:guns.active?65-25*guns.zoom:eyeView?52-Math.round((52-focusAngle)*10*focusLens)*.1:52+Math.round(10*sprintLens)*.1
+ const rush=riding&&prefs.speedLens?clamp((abs(speed)-7)/34,0,1):0
+ rushLens=damp(rushLens,rush*rush*(3-2*rush),2.4,dt)
+ const lens100=prefs.lens/100
+ const fov=inside?Math.round(10*min(96,(73+5*rushLens)*lens100))*.1:guns.active?65-25*guns.zoom:eyeView?52-Math.round((52-focusAngle)*10*focusLens)*.1:Math.round(10*min(82,(52+sprintLens+14*rushLens)*lens100))*.1
  if(camera.fov!==fov){camera.fov=fov;camera.near=inside?.022:.055;camera.updateProjectionMatrix()}
  if(guns.active||eyeView){
   roofLift=0
@@ -935,25 +969,31 @@ function cameraStep(dt){
   eyes.copy(c.eye)
   if(seat%2)eyes.x*=-1
   if(seat>=2)eyes.z+=.63
+  // Looking back from the seat shows only trim. Use the rear window instead.
+  const rear=!!key('KeyB')
+  if(rear)eyes.set(0,c.eye.y+.06,(car.spec?.length??4.62)/2+.12)
   car.localToWorld(camera.position.copy(eyes))
   const turn=clamp(angle(car.rotation.y,yaw),-1.52,1.52)
   yaw=car.rotation.y+turn
   if(manual<=0)pitch=damp(pitch,.217,4,dt)
   camera.quaternion.copy(car.quaternion)
-  camera.rotateY(turn);camera.rotateX(-pitch+c.shake*.044*sin(simTime*57))
+  camera.rotateY(rear?PI:turn);camera.rotateX((rear?-.09:-pitch)+c.shake*.044*sin(simTime*57))
   camera.updateMatrixWorld();w.sky.position.copy(camera.position)
   return
  }
- const side=riding?0:.53,distance=riding?(car.flight?9.4:6.45)+abs(speed)*.044-1.33*sin(PI*transition.phase):3.93
+ pull=damp(pull,riding&&prefs.speedLens?clamp((car.cabin.drive?.ax||0)*.075,-.55,.7):0,3.2,dt)
+ const back=riding&&key('KeyB')?PI:0,look=yaw+back
+ const side=riding?0:.53,distance=riding?(car.flight?9.4:6.45)+abs(speed)*(prefs.speedLens?.026:.044)+pull-1.33*sin(PI*transition.phase):3.93
  eyes.set(p.x+side*cos(yaw),p.y+(riding?1.52:1.41),p.z-side*sin(yaw))
  camTarget.lerp(eyes,1-Math.exp(-dt*17))
- view.set(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
+ view.set(sin(look)*cos(pitch),sin(pitch),cos(look)*cos(pitch))
  let reach=distance
  for(let r=.25;r<distance;r+=.12){
   const x=camTarget.x+view.x*r,z=camTarget.z+view.z*r,y=camTarget.y+view.y*r
   if(blocked(x,z,.13,y-ground(x,z))||ground(x,z)>y-.2){reach=max(.22,r-.14);break}
  }
  // Retract immediately for walls and ease back out after clearing them.
+ if(back!==glance){glance=back;boom=reach}
  boom=min(reach,damp(boom,reach,5.8,dt))
  const lens=camera.position.copy(camTarget).addScaledVector(view,boom)
  // Anticipate a car crossing the shoulder camera. Keep the near plane
@@ -1112,6 +1152,7 @@ playback=autoplay({
  }
 })
 let last=performance.now(),frames=0,accumulator=0
+
 function simulate(dt){
   if(shopFloor)return
   playback?.tick(dt)
@@ -1132,7 +1173,7 @@ function simulate(dt){
    }
   }
   if(story.active)vehicles.tick(dt)
-  commuters.tick(dt,simTime,p,riding,wet,story.state?.mode==='solo'&&story.book?.racing,life.day.minute)
+  commuters.tick(dt,simTime,p,riding,wet,story.state?.mode==='solo'&&story.book?.racing||touring.closed,life.day.minute)
   if(!story.frozen){
    if((climb.pose||climb.height)&&(!climb.valid||riding||inHouse()||playback.active))climb.reset()
    if(bout.active&&!ready())bout.cancel()
@@ -1158,7 +1199,10 @@ function simulate(dt){
 function frame(now){
  if(frames>=2)pad.poll(now)
  if(interfaceUI.visible&&frames>=5){last=now;requestAnimationFrame(frame);return}
- const elapsed=clamp((now-last)/1000,.0001,.15);last=now
+ const elapsed=clamp((now-last)/1000,.0001,.15)
+ // Adapt only while the world is on show, before anything draws this frame.
+ if(prefs.steady&&frames>30&&!shopFloor&&!document.hidden&&!touring.active&&!estate.active&&!wardrobe.active&&!story.busy&&pace.sample(now-last))resize()
+ last=now
  const rate=playback?.rate??1
  sound(riding?car.cabin.drive:null,wet,!rate||!!shopFloor||interfaceUI.visible||touring.active||estate.active||menu.open||story.open||wardrobe.active||document.hidden,cockpit,story.book?.nearRival||commuters.nearby,life.audio)
  if(wardrobe.active)wardrobe.frame(elapsed,now/1000)
@@ -1187,16 +1231,18 @@ function frame(now){
   story.tick(now/1000)
   w.detail.keys.visible=!step&&!story.active;w.update(simTime,dt,p,wet,ground,night,day?.minute);map.update(dt,p,wet,night,story.state?.quest.active?.objective.id);network(dt);updateCars(dt)
   street.update(map,simTime,p)
+  lightning(dt,camera,{shown:prefs.flashes&&!inHouse(),thunder:clap=>effect('thunder',clap.level*(riding&&cockpit||inHouse()?.45:1))})
   life.draw(dt,simTime,inHouse(),playback.active||interfaceUI.visible)
   commuters.draw(p,w.sky.material.uniforms.night.value,yaw,cockpit,damage,w.sky.material.uniforms.rain.value,canvas.height)
   smoke=trails.draw(dt,map.name,night,canvas.height)
   guns.tick(dt,simTime,vel.length(),ready())
   fx.tick(dt)
-  if(frames++%3===0)hud()
+  if(frames++%3===0){hud();chainMeter()}
   if(estate.active)estate.draw(now)
   else if(!wardrobe.active){
-   rearView(riding&&cockpit?car:null,simTime)
-   const reflected=map.name==='Gumnshita'?w.puddles(camera):street.reflect(camera)
+   const mirrored=rearView(riding&&cockpit?car:null,simTime)
+   const pooled=map.name==='Gumnshita'?w.puddles(camera):street.reflect(camera)
+   const reflected=mirrored||pooled
    const autoUpdate=scene.matrixWorldAutoUpdate
    touring.beforeRender()
    const viewCamera=touring.lens.active?touring.lens.camera:camera
@@ -1229,7 +1275,7 @@ touring=createTouring({life,effect,camera,
  needsKeys:()=>!story.active&&!step&&!social?.keys,
  busy:()=>!!shopFloor||story.busy||story.open||menu.open||estate.active||wardrobe.active,
  scope:()=>story.active?'campaign'+story.state.epoch:'village',
- pose:()=>({x:p.x,z:p.z,camera:yaw,armed:guns.active||bout.active,yaw:car.rotation.y,speed,bumps,walkSpeed:vel.length(),car:riding&&driver?car:null,riding,now:simTime}),
+ pose:()=>({x:p.x,z:p.z,camera:yaw,armed:guns.active||bout.active,yaw:car.rotation.y,speed,bumps,slide:car.cabin.drive?.slide||0,height:car.flight?.height||0,walkSpeed:vel.length(),car:riding&&driver?car:null,riding,now:simTime}),
  cars:()=>story.frame?story.frame.vehicles.map(v=>({...v.pose,name:v.id})):
   w.cars.filter(v=>v.visible).map(v=>({x:v.position.x,z:v.position.z,name:v.spec.name})),
  untrackShop(){tracking=-1},
@@ -1241,7 +1287,7 @@ window.ship={me,p,get traffic(){return commuters.flow},cars:w.cars,get car(){ret
  altitude:riding?car.flight?.height||0:0,trafficShared:commuters.shared,trafficStop:roadStop,smoke,rpm:car.cabin.drive?.rpm,gear:car.cabin.drive?.gear,slide:car.cabin.drive?.slide,
  social,auto:playback.active,rate:playback.rate, xp:progress.state.xp,level:progress.rank.level,tier:progress.rank.tier,
  life:{...life.day,live:life.live,news:life.news,projects:story.state?.radio?.support?.length||0},tour:touring.stats,radio:story.book?.progress,bumps,completed:(story.state?.quest.completed.length??0)+(story.state?.radio?.chapter??0),finished:playback?.finished,campaign:story.active,district:map.name,objective:story.state?.quest.active?.objective.id,
- epoch:story.state?.epoch,vehicle:story.self?.vehicle??(riding?car.spec.id:null),frames,step,riding,driver,speed,seat,cockpit,eyeView,night,transition:transition.phase,damage:car.cabin.damage,signal:car.cabin.signal,weapon:guns.stats,melee:bout.stats,traversal:climb.pose,platform:climb.height,joints:me.joints,peers:peers.size,simTime,air,yaw,wet}}}
+ epoch:story.state?.epoch,vehicle:story.self?.vehicle??(riding?car.spec.id:null),frames,step,riding,driver,speed,seat,cockpit,eyeView,night,transition:transition.phase,renderScale:pace.scale,style:chain.points,fov:camera.fov,damage:car.cabin.damage,signal:car.cabin.signal,weapon:guns.stats,melee:bout.stats,traversal:climb.pose,platform:climb.height,joints:me.joints,peers:peers.size,simTime,air,yaw,wet}}}
 const interfaceUI=gameInterface({progress,resize,story,touring,toggle,preview,step:()=>step,shared:()=>!!room||story.state?.mode==='private',indoor:inHouse})
 let padAim=false
 function releasePad(){
@@ -1294,8 +1340,28 @@ const pad=controller({
 })
 cameraStep(0)
 await firstFrame(renderer,scene,camera,renderView.target)
+// Behind the travel cover, build the next district's shaders under its own
+// lights and upload its geometry. The current district stays on screen.
+const district=o=>['Gumnshita','Prishtina','Gjlian'].includes(o.name)
+map.warm=async(group,from)=>{
+ street.ready(group)
+ const enter=()=>{
+  const was=[from.visible,group.visible]
+  from.visible=false;group.visible=true
+  return ()=>{[from.visible,group.visible]=was}
+ }
+ if(await warm(renderer,scene,camera,renderView.target,scene,{enter,skip:o=>o!==group&&o.parent===scene&&(o===from||district(o))})&&!low){
+  const leave=enter()
+  try{prime(renderer,scene,camera,{x:220})}finally{leave()}
+ }
+}
 last=performance.now()
 frame(last+16)
+// The title screen is idle time. Cars, people and the far side of the
+// village get their shaders now, not when the player first turns around.
+warm(renderer,scene,camera,renderView.target,scene,{skip:o=>o.parent===scene&&!o.visible&&district(o),slice:4}).then(()=>{
+ if(!low&&interfaceUI.visible&&!document.hidden&&map.name==='Gumnshita')prime(renderer,scene,camera,{span:260,z:-50})
+}).catch(()=>{})
 
 function send(obj){room?.send(obj)}
 function notifyHome(text){

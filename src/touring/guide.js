@@ -123,7 +123,8 @@ export function guide(game,nav,track,clear,selection){
     const best=tour.best[item.id]
     if(best&&item.type!=='memory'){
      add(detail,'small',medal(best.score)+'   ·   '+best.score+' / 100')
-     if(best.splits.length)add(detail,'p','Splits    '+best.splits.map(n=>(n>0?'+':'')+n.toFixed(1)).join('  ')+' s')
+     if(item.type==='sprint'&&best.splits.length)add(detail,'p','Best time    '+best.splits.at(-1).toFixed(1)+' s   ·   Gold '+item.event.gold+' s')
+     else if(best.splits.length)add(detail,'p','Splits    '+best.splits.map(n=>(n>0?'+':'')+n.toFixed(1)).join('  ')+' s')
     }
     if(best&&item.type==='memory'){add(detail,'p',item.en);add(detail,'p',item.sq).lang='sq'}
    }

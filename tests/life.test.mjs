@@ -18,7 +18,7 @@ function clear(city,x,z,r){
  if(city==='Gumnshita')return !blocked(x,z,r)
  return !walls.some(({min,max})=>x>min[0]-r&&x<max[0]+r&&z>min[2]-r&&z<max[2]+r)
 }
-test('all 27 results and three evening shows have a local recipient',()=>{
+test('all '+events.length+' results and three evening shows have a local recipient',()=>{
  const ids=[...events.map(e=>e.id),...towns.map(showId)]
  assert.deepEqual(hosts.flatMap(h=>h.accepts).sort(),ids.sort())
  for(const e of events)assert(hosts.some(h=>h.district===e.city&&h.accepts.includes(e.id)))

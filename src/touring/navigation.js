@@ -67,5 +67,5 @@ export function navigator(clear){
  function hint(p,yaw){
   return !plan.length?'':fallback?'◇   Direct bearing':guidance(path(p),yaw)
  }
- return {update,hint,draw}
+ return {update,hint,draw,path,get routed(){return plan.length>0&&!fallback}}
 }

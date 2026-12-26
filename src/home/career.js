@@ -2,6 +2,7 @@ import {restoreTour,finish,badges} from '../touring/passport.js'
 import {fieldSites,countShots} from '../field/atlas.js'
 import {stories} from '../life/stories.js'
 import {fleet} from '../fleet.js'
+import {chainXP} from '../touring/style.js'
 
 const key='shipauto.home.v1'
 export const tiers=[
@@ -74,7 +75,8 @@ function restore(data,wallet){
   const best=data?.recordings?.[id]
   if(Number.isInteger(best)&&best>0&&best<=100)recordings[id]=best
  }
- return {xp,bays,distance,finishes,surveys,recordings,training,tour:restoreTour(data?.tour),spawn:count(data?.spawn,Math.min(2,tier-1)),color:tier>=4?count(data?.color,3):0,
+ const style={best:count(data?.style?.best),chains:count(data?.style?.chains)}
+ return {xp,style,bays,distance,finishes,surveys,recordings,training,tour:restoreTour(data?.tour),spawn:count(data?.spawn,Math.min(2,tier-1)),color:tier>=4?count(data?.color,3):0,
   nightShows:Object.fromEntries(['Gumnshita','Prishtina','Gjlian'].map(c=>[c,count(data?.nightShows?.[c],100)])),
   series:Array.isArray(data?.series)?data.series.filter(id=>typeof id==='string'):[],
   credits,village:credits.village.length,campaign:credits.campaign.length,
@@ -212,6 +214,16 @@ export function career({storage,step=0,onReward=()=>{}}){
   else save()
   return fresh
  }
+ // One short award for a banked free-roam chain. Points are capped in style.js.
+ function recordStyle(points){
+  const xp=chainXP(points)
+  if(!xp)return 0
+  const record=points>state.style.best
+  state.style.chains++
+  if(record)state.style.best=points
+  award(record?'Best style chain · '+points:'Style chain · '+points,xp)
+  return xp
+ }
  function recordShow(city,score){
   if(!Object.hasOwn(state.nightShows,city)||!Number.isInteger(score)||score<=state.nightShows[city]||score>100)return false
   const first=state.nightShows[city]<70&&score>=70
@@ -220,6 +232,6 @@ export function career({storage,step=0,onReward=()=>{}}){
   else save()
   return first
  }
- return {state,radio,winSeries,survey,recordStreet,recordShow,save,claimTour,completeTour,get saved(){return saved},get rank(){return rank(state.xp,storage?.wallet?.property)},get trip(){return Math.floor(trip)},
+ return {state,radio,winSeries,survey,recordStreet,recordShow,recordStyle,save,claimTour,completeTour,get saved(){return saved},get rank(){return rank(state.xp,storage?.wallet?.property)},get trip(){return Math.floor(trip)},
   train,points,restRate,mileageXP,plateXP,drive,park,plate,rest,progress,resetTrip(){trip=0}}
 }

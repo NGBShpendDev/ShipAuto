@@ -252,3 +252,11 @@ body.tour-contrast #hud :is(#dialog,#prompt,header){background:#030b10;border-co
  #hud #dialog [lang=sq]{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){#revMeter{transition:none}}
+
+/* Free-roam style chain sits on top of the dial. */
+#hud #styleChain{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 10px;margin-bottom:8px;padding:7px 12px 9px;background:var(--shade);border-right:2px solid var(--sun);text-align:left;position:relative}
+#hud #styleChain[hidden]{display:none}
+#hud #styleChain b{font:italic 900 26px/1 var(--display);color:var(--sun);font-variant-numeric:tabular-nums}
+#hud #styleChain span{font:700 12px/1.3 system-ui;color:var(--paper);white-space:nowrap}
+#hud #styleChain i{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--sun);transform-origin:left}
+@media(max-height:620px),(max-width:760px){#hud #styleChain b{font-size:18px}#hud #styleChain span{font-size:10px}}

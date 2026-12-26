@@ -35,7 +35,7 @@ export const skyShader=`
  varying vec3 v;
  uniform sampler2D cloud,alps;
  uniform vec3 hazeColor;
- uniform float rain,night,drift,gold,twilight;
+ uniform float rain,flash,night,drift,gold,twilight;
  uniform vec3 sunDir;
  void main(){
   vec3 d=normalize(v);
@@ -72,7 +72,10 @@ export const skyShader=`
   skyNight+=vec3(.53,.68,.92)*(stars+pow(moon,150.)*.23+smoothstep(.99977,.99987,moon)*2.)*(1.-rain);
   vec3 moonlit=dot(a,vec3(.25,.6,.15))*vec3(.07,.1,.17);
   skyNight=mix(mix(moonlit,hazeColor,aerial*.9),skyNight,air);
-  gl_FragColor=vec4(mix(col,skyNight,night),1.);
+  col=mix(col,skyNight,night);
+  // Sheet lightning fills the cloud base and leaves the ridges in silhouette.
+  col+=flash*air*vec3(.6,.72,1.)*(.25+horizon*.7+1.5*b*b);
+  gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // Do not stretch the last scanline of the panorama beneath the horizon.
