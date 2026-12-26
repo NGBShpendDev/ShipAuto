@@ -8,7 +8,14 @@ dist/
 !.env.example
 *.log
 releases/
-assets/openape/
+# Only the playable starter and its animation rig belong in the web release.
+assets/openape/*
+!assets/openape/art/
+assets/openape/art/*
+!assets/openape/art/hero/
+assets/openape/art/hero/*
+!assets/openape/art/hero/ape.glb
+!assets/openape/art/hero/rig.js
 blender/source/
 
 # Intermediate GLBs from blender/collection.py

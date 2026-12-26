@@ -27,12 +27,8 @@ export function cameraPass(renderer,low){
    float a=z-distanceAt(vUv+axis), b=z-distanceAt(vUv-axis);
    // The sum of these two slope angles lies in (-pi,pi). Multiply
    // (radius + i*a) and (radius + i*b) to evaluate it in one atan.
-   float edge=max(abs(a),abs(b));
-   float x=radius*radius-a*b, y=(a+b)*radius;
-   // Negative bends and rejected depth edges contribute exactly zero.
-   if(y<=0. || edge>=.62 || y<=.130737318*x)return 0.;
-   float bend=x==0. ? 1.570796327 : atan(y,x);
-   return max(0.,bend-.13)*(1.-smoothstep(.06,.62,edge));
+   float bend=atan((a+b)*radius,radius*radius-a*b);
+   return max(0.,bend-.13)*(1.-smoothstep(.06,.62,max(abs(a),abs(b))));
  }
  void main(){
    vec3 color=texture2D(radiance,vUv).rgb;
@@ -40,7 +36,7 @@ export function cameraPass(renderer,low){
    float sum=0.;
    vec2 axis=vec2(1.,0.);
    float light=dot(color,vec3(.22,.7,.08));
-   if(z<36. && light<1.6){
+   if(z<36.){
     for(int i=0;i<7;i++){
       axis=mat2(.362,.932,-.932,.362)*axis;
       float r=(.033+.028*float(i));

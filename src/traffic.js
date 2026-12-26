@@ -1,4 +1,8 @@
 import {playbackFrames} from './trafficFrames.js'
+import {dressCar} from './commuterStyle.js'
+import {ride,flashing} from './commuterMotion.js'
+import {wipers,roadMist} from './trafficWeather.js'
+import {fitLamps,lensCenters,trafficLights} from './trafficLights.js'
 import {trafficHorn} from './foley.js'
 import {occupant,trafficDriver} from './occupant.js'
 import * as T from 'three'
@@ -7,7 +11,7 @@ import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js'
 import {populate,moveTraffic,overlaps,incident} from './lanes.js'
 import {fleet} from './fleet.js'
 import {vanSpec} from './dynamics.js'
-import {clamp,hypot,cos,sin} from './layout.js'
+import {clamp,hypot,cos,sin,damp} from './layout.js'
 
 const dark=new T.MeshStandardMaterial({color:0x232b30,roughness:.42,metalness:.47})
 const stripe=new T.MeshStandardMaterial({color:0xe7e4cc,roughness:.92,polygonOffset:true,polygonOffsetFactor:-2})
@@ -80,15 +84,16 @@ function junction(flow,floor){
 
 // Share the original undamaged meshes and atlases. Each commuter has its own
 // lamp materials, occupant, steering pivots and wheel transforms.
-function commuter(source,index,eye,driver){
- const root=source.clone(),wheels=[],front=[],tail=[],indicators=[],doors=[],glass=[]
- root.name='Commuter · '+fleet[index].name
+function commuter(source,v,eye,driver,guest){
+ const root=source.clone(),wheels=[],front=[],tail=[],indicators=[],doors=[],glass=[],optics=[]
+ root.name='Commuter · '+v.spec.name
+ root.userData.slot=v.slot
  root.traverse(o=>{
   if(o.name.startsWith('Wheel_'))wheels.push(o)
   if(o.material?.userData.blinker)indicators.push(o.material=o.material.clone())
   if(o.name.startsWith('Door_'))doors.push(o)
   if(o.material?.name==='Laminated')glass.push(o)
-  if(o.material?.name==='Optics'){o.material=o.material.clone();o.material.emissiveIntensity=.08}
+  if(o.material?.name==='Optics')optics.push(o.material=o.material.clone())
   if(o.userData.lamp==='Headlamp')front.push(o.material=o.material.clone())
   if(o.userData.lamp==='StopLamp')tail.push(o.material=o.material.clone())
   if(o.material?.isMeshBasicMaterial&&o.material.map&&!o.material.transparent)o.visible=false
@@ -97,8 +102,9 @@ function commuter(source,index,eye,driver){
  figure.position.copy(eye);figure.position.y-=.038
  root.add(figure)
  root.cabin={eye,glass,doors,damage:0,shake:0}
- return {root,wheels,front,tail,figure,indicators,drive:trafficDriver(figure,root.getObjectByName('Steering'))}
-
+ fitLamps(root,v.spec.id)
+ return {root,front,tail,figure,indicators,optics,lamps:lensCenters(root),wipe:wipers(root),
+  style:dressCar(root,v,figure,guest),ride:ride(v.spec,root,wheels),drive:trafficDriver(figure,root.getObjectByName('Steering'))}
 }
 
 export function traffic(scene,garage,map,residents){
@@ -107,6 +113,7 @@ export function traffic(scene,garage,map,residents){
  group.name='Road traffic';scene.add(group)
  const templates=garage.slice(0,-1).map(car=>({model:car.clone(),eye:car.cabin.eye}))
  const remote=playbackFrames()
+ const mist=roadMist(scene),lighting=trafficLights(scene)
  let flow,signals,nearby,shared=false
  function receive(frame){
   if(frame.city!==map.name)return
@@ -125,9 +132,7 @@ export function traffic(scene,garage,map,residents){
   }
   signals=cache.get(map.name);flow=signals.flow;signals.group.visible=true
  }
- let driverTime=0
  function tick(dt,time,p,riding,wet){
-  driverTime=time
   if(flow?.city!==map.name)switchCity()
   if(shared){
    const world=remote.sample(performance.now())
@@ -142,8 +147,9 @@ export function traffic(scene,garage,map,residents){
   })
   moveTraffic(flow,dt,time,targets,wet)
  }
- function draw(p,night,yaw,inside,damage){
+ function draw(p,night,yaw,inside,damage,rain=0,height=900){
   if(!flow)return
+  mist.begin(flow);lighting.begin()
   signals.update(flow.lanes)
   for(const obj of pool)obj.root.visible=false
   nearby=null
@@ -154,34 +160,40 @@ export function traffic(scene,garage,map,residents){
    v.heard=v.horn
    if(dist>92)continue
    if(dist<26&&(!nearby||dist<nearby.dist))nearby={dist,id:v.spec.id,speed:v.speed,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1)}
-   let obj=pool.find(q=>!q.root.visible&&q.id===v.id)
+   let obj=pool.find(q=>q.root.userData.slot===v.slot&&q.id===v.id)
    if(!obj){
     const t=templates[v.id]
-    obj=commuter(t.model,v.id,t.eye,drivers[v.id%drivers.length]);obj.id=v.id;group.add(obj.root);pool.push(obj)
+    const i=(v.slot+v.id)%2
+    obj=commuter(t.model,v,t.eye,drivers[i],drivers[1-i]);obj.id=v.id;group.add(obj.root);pool.push(obj)
    }
-   const {root,wheels,front,tail,indicators}=obj
-   root.userData.slot=v.slot
-   const flash=flow.time%.74<.37
+   const {root,front,tail,indicators}=obj
+   const flash=flashing(v,flow.time)
    for(const m of indicators)m.visible=flash&&(v.signal===2||v.signal===m.userData.blinker)
    obj.figure.visible=dist<32
-   if(obj.figure.visible)obj.drive(driverTime+v.slot*.77,v.steer,v.braking)
+   const pose=obj.ride(v,flow.time,map.ground)
+   if(obj.figure.visible)obj.drive(flow.time+v.slot*.77,pose.steer,v.braking,pose)
+   obj.style(flow.time,dist,pose)
+   obj.wipe(flow.time,v.slot,rain,dist)
+   mist.emit(v,pose.contacts,rain,dist)
    root.visible=true
-   const S=sin(v.yaw),C=cos(v.yaw)
-   const rise=(map.ground(v.x-S,v.z-C)-map.ground(v.x+S,v.z+C))*.5
-   root.position.set(v.x,map.ground(v.x,v.z)+.022,v.z)
-   root.rotation.set(rise-(v.braking&&v.speed>1?.022:0),v.yaw,-v.steer*.07,'YXZ')
    if(obj.subject!==v||obj.crashes!==v.crashes){
     if(obj.subject?.dent)damage.restore(root)
     if(v.dent)damage.hit(root,...v.dent,false)
     obj.subject=v;obj.crashes=v.crashes
    }
-   for(const wheel of wheels){
-    wheel.rotation.x=-v.travel/wheel.userData.radius
-    if(wheel.position.z<0)wheel.rotation.y=v.steer
+   const dt=flow.time-obj.time
+   obj.brake=dt>=0&&dt<.3?damp(obj.brake,+v.braking,v.braking?34:17,dt):+v.braking
+   obj.time=flow.time
+   const dipped=Math.max(night,rain*.56)
+   for(const m of obj.optics)m.emissiveIntensity=.08+dipped*2.4
+   for(const m of front){
+    m.visible=dipped>.09
+    m.color.setHex([0,4,5].includes(v.id)?0xffe4ac:0xeaf6ff).multiplyScalar(.46+.54*dipped)
    }
-   for(const m of front){m.visible=night;m.color.setHex(0xfff6cd)}
-   for(const m of tail)m.color.setHex(v.braking?0xff230b:night?0xed1105:0x590906)
+   for(const m of tail)m.color.setRGB(.085+.29*dipped+.85*obj.brake,.002+.021*obj.brake,.001+.004*obj.brake)
+   lighting.add(v,obj.lamps,root,obj.brake,night,rain,dist,map.ground)
   }
+  mist.end(night,height);lighting.end()
  }
  function hit(x,z,r){
   return flow?.cars.some(v=>overlaps(v,x,z,r))||signals?.poles.some(p=>hypot(x-p.x,z-p.z)<r+.11)

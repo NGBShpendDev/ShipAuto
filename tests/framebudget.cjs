@@ -17,7 +17,7 @@ fs.mkdirSync(out,{recursive:true})
   // Replay the very same workspace and actors without visibility optimizations.
   assert(process.env.FRAMES,'Choose a separate FRAMES folder for the reference pass')
   await page.route('**/src/visibility.js',r=>r.fulfill({contentType:'text/javascript',
-   body:'export function terrainRange(){}; export function visibility(){return {prepare(){},restore(){}};}; export function batchShadows(){}'}))
+   body:'export function terrainRange(){}; export function visibility(){return {prepare(){},restore(){}};}'}))
  }
  await page.goto('http://127.0.0.1:'+(process.env.PORT||4269)+'/')
  await page.waitForFunction(()=>window.ship?.stats.frames>=4,null,{timeout:120000})
@@ -38,7 +38,7 @@ fs.mkdirSync(out,{recursive:true})
   return {width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,GPU:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),aa:gl.getContextAttributes().antialias,shadows:r.shadowMap.enabled}
  })
  console.log(info)
- assert(info.width===2560&&info.height===1440&&info.shadows)
+ assert(info.width===2560&&info.height===1440&&info.shadows&&info.aa)
  const log=[]
  async function measure(view,ms=4500){
   const result=await page.evaluate(async ms=>{

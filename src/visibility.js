@@ -176,11 +176,24 @@ function batchTrim(root){
 
 export function visibility(scene,sun,cars,people){
  for(const car of cars)batchTrim(car)
+ // A vehicle hidden behind masonry can still cast a visible shadow.
+ // Use a shadow-only layer only for the duration of the main pass.
+ const casters=[]
+ const shadowLayer=3
+ sun.shadow.camera.layers.enable(shadowLayer)
+ function shadowOnly(o){
+  if(o.isMesh&&o.layers.mask===1){
+   o.layers.set(shadowLayer)
+   casters.push(o)
+  }
+ }
  const skipped=[],view=new T.Frustum(),stock=[],tiles=[]
  const hide=o=>{skipped.push(o);o.visible=false}
  const restore=()=>{
   for(const o of skipped)o.visible=true
   skipped.length=0
+  for(const o of casters)o.layers.set(0)
+  casters.length=0
   for(const {mesh,bounds} of tiles)mesh.count=bounds.length
  }
  function register(o){
@@ -200,9 +213,12 @@ export function visibility(scene,sun,cars,people){
    sphere.center.copy(p);sphere.center.y+=y;sphere.radius=r
    const reach=(Math.abs(p.z)<23&&Math.abs(p.x)<28?drop:drop+10)*fall
    if(outside(view,sphere,reach)){hide(o);return}
-   if(car&&(!shadow||p.distanceToSquared(sun.target.position)>46*46)){
+   if(car&&view.intersectsSphere(sphere)&&!o.cabin?.doors?.some(door=>Math.abs(door.rotation.y)>.02)){
     const c=Math.abs(Math.cos(o.rotation.y)),s=Math.abs(Math.sin(o.rotation.y))
-    if(hidden(camera,p,c*1.35+s*3.1,s*1.35+c*3.1))hide(o)
+    if(hidden(camera,p,c*1.35+s*3.1,s*1.35+c*3.1)){
+     if(!shadow)hide(o)
+     else o.traverseVisible(shadowOnly)
+    }
    }
   }
   for(const o of stock)test(o,2,.8,Math.max(2.3,o.position.y+1))

@@ -53,9 +53,27 @@ The two driving performances are mimed. The door and seat sequences combine a re
 
 Run `node tests/vehicle-motion.cjs` with Playwright and a local game server. It checks three builds across all ten cabins at 61 steering angles per cycle. The contact checks measure joint positions, not full skin or garment clearance.
 
+## Weapon handling
+
+| In-game use | CMU trial | Frames |
+| --- | --- | --- |
+| Sidearm draw | 139_05 | 58–89 |
+| Lower and stow | 139_05 | 155–191 |
+| Raise the Walnut | 80_03 | 96–144 |
+| Holding and breathing | 80_03 | 264–392 |
+| Aim | 79_96 | 182–254 |
+| Fire and recover | 79_96 | 290–334 |
+| Support hand withdrawal and return | 79_96 | 371–418 |
+
+CMU labels 139_05 “Pulling a Gun” and the other two performances “Shooting a Gun.” The last cut supplies the upper-body motion for a composite reload. The magazine, hinge, cartridges and finger contacts are animated for the in-game props. There is no independently verified recording of either exact reload. Recoil uses recorded hand displacement with different timing and rotation per model.
+
+The first-person rig uses articulated gloves. Press **V** while equipped to see the current avatar. Both views use the same sampled motion and prop coordinates. The skinned characters solve both arms after the walking or airborne pose, with a variable grip along the fore-end. Village rooms transmit aim and reload progress along with the firing event. Ammo and practice scores remain local.
+
+Run `node --test tests/weapon-motion.test.mjs` for joint contacts and recoil. The browser gameplay check is `node tests/weapons.cjs`. The village synchronization check is `node tests/room.mjs`.
+
 ## Rebuilding
 
-The game loads the baked tracks in `takes.js` locally. To regenerate them, collect the 21 files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
+The game loads the baked tracks in `takes.js` locally. To regenerate them, collect the 24 files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
 
 The baker evaluates the skeleton hierarchy, converts bone directions and angles to a common forward frame, filters marker jitter, removes drift and matches the ends of looping cuts. The output stores metres and radians in units of 0.0001. Left and right contacts align at 0 and 0.5 of each stride. The controller owns travel and turning. Each rig solves its own ankle positions from the sampled foot paths and the ground surface.
 

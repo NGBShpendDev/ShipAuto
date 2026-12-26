@@ -20,7 +20,7 @@ export function pack({dest,write,edit}) {
   const geometry='assets/people/geometry.js'
   const encoded=readFileSync(geometry,'utf8').match(/export default '([^']+)'/)[1]
   files.people=emit('people',geometry,Buffer.from(encoded,'base64'))
-  const models=['village','stock','grove','mahalla','wildlife']
+  const models=['village','stock','openape/art/hero/ape','grove','mahalla','wildlife']
   for(const name of readdirSync('assets/collection').sort()){
     if(name.endsWith('.glb'))models.push('collection/'+name.slice(0,-4))
   }

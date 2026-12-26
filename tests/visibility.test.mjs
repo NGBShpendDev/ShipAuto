@@ -59,3 +59,34 @@ test('terrain submission uses whole strips and restores the full draw range',()=
  mesh.onAfterRender()
  assert.equal(g.drawRange.count,Infinity)
 })
+
+test('house blocks the car in both views while its shadow and panel materials survive',()=>{
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,100),sun=new T.DirectionalLight()
+ const car=new T.Group(),cabin=new T.Group(),tints=[0xb09050,0x665840]
+ cabin.name='Cabin'
+ car.position.set(23,0,10);car.add(cabin)
+ camera.position.set(23,2,30)
+ scene.add(car,sun,sun.target)
+ for(const [j,name] of ['Graphite','Inlay'].entries()){
+  const part=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({name,color:tints[j],roughness:.4+j*.1,metalness:.1}))
+  part.position.x=j;part.castShadow=true;cabin.add(part)
+ }
+ const pass=visibility(scene,sun,[car],new T.Group())
+ const trim=car.getObjectByName('Trim')
+ assert.equal(cabin.children.length,1)
+ assert.equal(trim.geometry.index.count,72)
+ const {finish,color}=trim.geometry.attributes
+ for(let i=0;i<2;i++){
+  assert.equal(new T.Color().fromBufferAttribute(color,24*i).getHex(),tints[i])
+  assert(Math.abs(finish.getX(24*i)-(.4+i*.1))<.00001)
+ }
+ pass.prepare(camera,true)
+ assert(!camera.layers.test(trim.layers))
+ assert(sun.shadow.camera.layers.test(trim.layers))
+ pass.restore()
+ assert(camera.layers.test(trim.layers))
+ pass.prepare(camera,false)
+ assert(!car.visible)
+ pass.restore()
+ assert(car.visible)
+})

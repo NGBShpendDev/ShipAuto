@@ -16,19 +16,23 @@ if(out)fs.mkdirSync(out,{recursive:true})
  const click=name=>page.getByRole('button',{name,exact:true}).first().click()
  const report={}
  async function frame(name,x,z,yaw,pitch,night=false,wet=false){
+  await page.evaluate(async()=>{
+   const n=ship.stats.frames
+   while(ship.stats.frames<n+12)await new Promise(requestAnimationFrame)
+  })
   await place(x,z)
   const state=await page.evaluate(()=>({view:ship.stats.eyeView,night:ship.stats.night}))
-  if(night!==state.night)await key('n')
+  for(let i=0;i<4&&night!==await page.evaluate(()=>ship.stats.night);i++){await key('n');await page.waitForTimeout(350)}
   if(await page.evaluate(()=>ship.stats.wet)!==wet)await key('t')
   if(state.view)await key('v')
-  await key('v')
+  for(let i=0;i<4&&!await page.evaluate(()=>ship.stats.eyeView);i++){await key('v');await page.waitForTimeout(200)}
   await page.evaluate(([yaw,pitch])=>{
    for(let i=0;i<12;i++){
     const d=ship.stats.yaw-yaw
     dispatchEvent(new MouseEvent('mousemove',{buttons:1,movementX:Math.round(Math.atan2(Math.sin(d),Math.cos(d))/.003),movementY:i?0:Math.round((pitch-.065)/.0023)}))
    }
   },[yaw,pitch])
-  await page.waitForFunction(([n,w])=>ship.stats.night===n&&ship.stats.wet===w&&ship.stats.eyeView,[night,wet])
+  await page.waitForFunction(([n,w])=>ship.stats.night===n&&ship.stats.wet===w&&ship.stats.eyeView,[night,wet],{timeout:8000})
   report[name]=await page.evaluate(async()=>{
    const {renderer:r}=ship,frames=[],calls=[],tris=[]
    const start=ship.stats.simTime
@@ -41,7 +45,7 @@ if(out)fs.mkdirSync(out,{recursive:true})
     now=then
    }
    const med=a=>a.sort((x,y)=>x-y)[a.length>>1]
-   return {ms:+med(frames).toFixed(1),calls:med(calls),triangles:med(tris)}
+   return {panes:ship.scene.getObjectByName(ship.stats.district)?.userData.streetPanes,ms:+med(frames).toFixed(1),calls:med(calls),triangles:med(tris)}
   })
   if(out)await page.screenshot({path:out+'/'+name+'.jpg',quality:94})
   console.log(name,report[name])
@@ -53,17 +57,17 @@ if(out)fs.mkdirSync(out,{recursive:true})
   await page.addStyleTag({content:'body>*:not(canvas,dialog){visibility:hidden!important} dialog *{visibility:visible!important}'})
   await key('m');await page.getByLabel('Cousin name').fill('Ada');await click('Play solo')
   await page.waitForFunction(()=>!!ship.stats.radio)
-  await frame('village',-1.6,4.3,.21,-.085)
-  await frame('courtyard',-1.6,4.3,.21,-.085,true,true)
+  await frame('village',.6,2.4,.38,-.085)
+  await frame('courtyard',.6,2.4,.38,-.085,true,true)
   for(const [city,x,z] of [['Prishtina',.8664,-117],['Gjlian',0,35]]){
-   await place(x,z)
+   console.log('gate',city);await place(x,z)
    await page.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('minibus'))
-   await key('e');await click(city)
+   await key('e');await click(city);console.log('loading',city)
    await page.waitForFunction(d=>ship.stats.district===d&&!document.querySelector('dialog[open]')&&document.querySelector('#district').textContent===d.toUpperCase(),city)
    if(city==='Prishtina'){
     await frame('passage',-1.6,29,-.18,-.1)
-    await frame('dardania',17,38,.34,-.19)
-    await frame('after-dark',17,38,.34,-.19,true,true)
+    await frame('dardania',-3,46.8,-.63,-.21)
+    await frame('after-dark',-3,46.8,-.63,-.21,true,true)
     await frame('cafe',-1.6,29,-.18,-.1,true,true)
    }else{
     await frame('square',-9,4,.72,-.09)
@@ -72,5 +76,5 @@ if(out)fs.mkdirSync(out,{recursive:true})
   }
   if(out)fs.writeFileSync(out+'/capture.json',JSON.stringify(report,null,2)+'\n')
   assert.deepEqual(errors,[])
- }finally{await b.close()}
+ }catch(e){console.log(await page.evaluate(()=>[ship?.stats.district,ship?.stats.life,ship?.stats.eyeView,ship?.stats.yaw,document.querySelector('dialog[open]')?.innerText]));throw e}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

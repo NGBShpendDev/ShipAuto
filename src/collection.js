@@ -24,8 +24,8 @@ const plates={
  prestige:[2.591,.56,'01  500  IL'],velour:[2.394,.921,'02  440  BJ'],
  metro:[1.748,.514,'03  110  MR'],regent:[2.211,.726,'01  280  RG']
 }
-function registration(root,id){
- const [z,y,number]=plates[id]
+export function registration(root,id,number=plates[id][2]){
+ const [z,y]=plates[id]
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=116
  const ctx=canvas.getContext('2d')
@@ -39,6 +39,7 @@ function registration(root,id){
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const plate=new T.Mesh(new T.PlaneGeometry(.515,.117),new T.MeshStandardMaterial({map,roughness:.48}))
  plate.position.set(0,y,z)
+ plate.userData.registration=number
  plate.receiveShadow=true
  root.add(plate)
 }

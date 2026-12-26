@@ -48,11 +48,13 @@ export function ride(spec,body,wheels){
   body.rotation.set(0,v.yaw,0,'YXZ')
   const steps=Math.max(1,Math.ceil(60*dt))
   for(let i=0;i<steps;i++)suspension(d,dt/steps,body,wheels,floor)
+  // The traffic meshes have measured tire radii. Seat them on the pavement.
+  body.position.y-=.027
   // Keep contact shadows level under the tyres when the body rolls.
   for(const pad of pads){
    const {x:u,z:l}=pad.position
    const y=floor(v.x+u*Math.cos(v.yaw)+l*Math.sin(v.yaw),v.z-u*Math.sin(v.yaw)+l*Math.cos(v.yaw))
-   pad.position.y=y+.043-body.position.y+body.rotation.x*l-body.rotation.z*u
+   pad.position.y=y+.018-body.position.y+body.rotation.x*l-body.rotation.z*u
    pad.rotation.set(-Math.PI/2-body.rotation.x,0,-body.rotation.z,'ZXY')
   }
   last=v;at=time;x=v.x;z=v.z;yaw=v.yaw;speed=v.speed;crashes=v.crashes

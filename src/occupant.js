@@ -61,13 +61,18 @@ export function trafficDriver(figure,wheel){
   figure.add(upper,arm,hand)
   return {s,upper,arm,hand,shoulder:new T.Vector3(.18*s,-.31,.085)}
  })
- return (time,steer,braking)=>{
+ return (time,steer,braking,pose)=>{
   const c=drivingSample(time)
-  wheel.rotation.z=steer*1.22
+  const brace=pose?.brace??Number(braking),glance=pose?.glance||0
+  const sway=pose?.sway||0,recoil=pose?.recoil||0
+  wheel.rotation.z=steer*1.62
   if(head){
-   head.rotation.set(.41-c.nod,Math.PI+c.gaze+.06+steer*.45,-.45*c.bank,'YXZ')
-   head.position.z=-c.lean*.24-(braking?.035:0)
-   head.position.x=-c.bank*.085
+   head.rotation.set(.41-c.nod+.09*brace+.17*recoil,Math.PI+c.gaze+.06+steer*.45+.58*glance,-.45*c.bank-.09*sway,'YXZ')
+   head.position.z=-c.lean*.24-.034*brace-.056*recoil
+   head.position.x=-c.bank*.085+.038*sway-.02*glance
+   head.position.y=-.027*recoil
+   figure.children[0].rotation.y=glance*.14
+   figure.children[0].position.z=-brace*.017-recoil*.026
   }
   for(const {s,hand,upper,arm,shoulder} of arms){
    const {rim,elbow,a}=wheelGrip(wheel,s,c)

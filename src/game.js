@@ -36,6 +36,7 @@ import {road,jobs,sin,cos,PI,hypot,angle,clamp,damp,min,max,abs} from './layout.
 import {sound,footstep,unlock} from './foley.js'
 import {contact} from './detail.js'
 import {world} from './world.js'
+import {streets} from './streets/index.js'
 import {cameraPass} from './optics.js'
 const $=id=>document.getElementById(id),menu=$('menu'),canvas=$('game')
 const url=new URL(location.href),low=url.searchParams.has('low')
@@ -64,6 +65,7 @@ const renderView=cameraPass(renderer,low)
 const w=await world(scene,renderer,low).catch(e=>{$('loadline').textContent=e.message;throw e})
 const applyProperty=property(scene)
 const map=districts(scene,w),{ground,blocked}=map
+const street=streets(scene,renderer,w,low)
 const vehicles=fleet(scene,w,ground)
 const rearView=mirrors(renderer,scene,low),lighting=beams(scene),garage=[...w.cars,vehicles.cars.van.model]
 const commuters=traffic(scene,garage,map,w.people.group),trails=tires(scene)
@@ -79,11 +81,11 @@ const me=actor(current(profiles))
 const damage=impacts(scene)
 const hands=drivingHands(),transition=passage(me)
 const guns=armory({scene,cast:w.cast,camera,map,garage,send,onPlate:bull=>{if(!preview)progress.plate(bull)}})
-function equip(id){
+function equip(id,animate=false){
  eyeView=inspect=false
  if(id)transition.clear(riding)
- guns.equip(id)
- me.root.visible=!id&&!riding
+ guns.equip(id,animate)
+ me.root.visible=(!id||guns.shoulder)&&!riding
  if(!id){camTarget.copy(p);camTarget.y+=1.42;pitch=clamp(pitch,-.39,.94)}
 }
 function ready(){return !touring?.active&&!inHouse()&&!playback?.active&&!estate.active&&!story.open&&!story.frozen&&!wardrobe.active&&!menu.open&&!riding}
@@ -431,7 +433,11 @@ function controls(code){
  if(code==='KeyN'){if(!visiting()){setNight(!night);life.wait(night?1336:1122)}return}
  if(code==='KeyV'){
   if(!riding){
-   if(guns.active||transition.active||playback.active)return
+   if(transition.active||playback.active)return
+   if(guns.active){
+    guns.toggleView();me.root.visible=guns.shoulder
+    return
+   }
    inspect=false
    eyeView=!eyeView
    pitch=eyeView?.065:.176
@@ -535,7 +541,7 @@ onkeydown=e=>{
  if(e.code==='KeyB'&&atCounter())return visit(atCounter())
  keys.add(e.code)
  if(ready()){
-  if(['Digit1','Digit2','Digit0'].includes(e.code))return equip(Number(e.code.slice(-1)))
+  if(['Digit1','Digit2','Digit0'].includes(e.code))return equip(Number(e.code.slice(-1)),true)
   if(guns.active){
    if(e.code==='KeyR')return guns.reload()
    if(e.code==='KeyK')return guns.trigger()
@@ -610,7 +616,11 @@ function walk(dt,forward,side){
  me.shadow.position.y=.033-air
  me.shadow.material.opacity=.82/(1+air*4)
  if(transition.active&&!motion&&!air)return
- const contactNow=me.motion(dt,simTime,{speed:motion,turnRate:turn,headingError:intentYaw,intentYaw:clamp(intentYaw,-1.3,1.3),floor:ground,vertical:vy,airborne:air>0,clearance:air})
+ if(guns.active){
+  me.root.rotation.y=yaw+PI
+  turn=0
+ }
+ const contactNow=guns.move(me,dt,simTime,{speed:motion,turnRate:turn,headingError:guns.active?0:intentYaw,intentYaw:guns.active?0:clamp(intentYaw,-1.3,1.3),floor:ground,vertical:vy,airborne:air>0,clearance:air},pitch)
  if(contactNow)footstep(abs(p.x-road(p.z))>4.3&&(p.z>9||p.z< -16||p.x>15))
 }
 function driveBlocked(x,z,a,pad=0){
@@ -722,6 +732,15 @@ function cameraStep(dt){
  if(guns.active||eyeView){
   camera.position.copy(p);camera.position.y+=1.64
   camera.rotation.set(-pitch,yaw,0,'YXZ')
+  if(guns.shoulder){
+   // Retract toward the eye before the camera passes through scenery.
+   view.set(.54,.12,1.86-.62*guns.zoom).applyQuaternion(camera.quaternion)
+   for(let i=1;i<=20;i++){
+    eyes.copy(p).addScaledVector(view,i/20);eyes.y+=1.64
+    if(blocked(eyes.x,eyes.z,.115,eyes.y-ground(eyes.x,eyes.z)))break
+    camera.position.copy(eyes)
+   }
+  }
   camera.updateMatrixWorld();w.sky.position.copy(camera.position)
   return
  }
@@ -806,7 +825,7 @@ function hud(){
  }
  if(!riding&&nearby>=0&&locked(w.cars[nearby])&&!near())$('prompt').textContent='F · Ride along in '+w.cars[nearby].spec.name
  if(guns.active){
-  $('tips').innerHTML='<kbd>RMB</kbd> Aim &nbsp; <kbd>LMB</kbd> Fire &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>0</kbd> Holster'
+  $('tips').innerHTML='<kbd>RMB</kbd> Aim &nbsp; <kbd>LMB</kbd> Fire &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>V</kbd> View &nbsp; <kbd>0</kbd> Holster'
   if(atShop())$('prompt').innerHTML='<kbd>B</kbd> Refill ammunition'
  }
  if(!preview&&!playback.active){
@@ -940,16 +959,18 @@ function frame(now){
   if(day){night=day.night;wet=day.wet}
   story.tick(now/1000)
   w.detail.keys.visible=!step&&!story.active;w.update(simTime,dt,p,wet,ground,night,day?.minute);map.update(dt,p,wet,night,story.state?.quest.active?.objective.id);network(dt);updateCars(dt)
+  street.update(map.root,simTime)
   life.draw(dt,simTime,inHouse(),playback.active||interfaceUI.visible)
-  commuters.draw(p,night,yaw,cockpit,damage)
+  commuters.draw(p,w.sky.material.uniforms.night.value,yaw,cockpit,damage,w.sky.material.uniforms.rain.value,canvas.height)
   smoke=trails.draw(dt,map.name,night,canvas.height)
-  fx.tick(dt)
   guns.tick(dt,simTime,vel.length(),ready())
+  fx.tick(dt)
   if(frames++%3===0)hud()
   if(estate.active)estate.draw(now)
   else if(!wardrobe.active){
    rearView(riding&&cockpit?car:null,simTime)
    if(map.name==='Gumnshita')w.puddles(camera)
+   else street.reflect(camera)
    const hideSelf=eyeView&&me.root.visible
    if(hideSelf)me.root.visible=false
    touring.beforeRender()
@@ -1201,7 +1222,7 @@ function network(dt){
   lastRoadPose=simTime
  }
  if(room&&simTime-lastPose>.047){
-  send({action:'move',stop:roadStop,weapon:guns.active,steer,braking:car.cabin.braking,x:p.x,z:p.z,yaw:riding?car.rotation.y:guns.active?yaw+PI:me.root.rotation.y,speed:riding?speed:vel.length(),air})
+  send({action:'move',stop:roadStop,weapon:guns.active,zoom:guns.zoom,loading:guns.loading,pitch,steer,braking:car.cabin.braking,x:p.x,z:p.z,yaw:riding?car.rotation.y:guns.active?yaw+PI:me.root.rotation.y,speed:riding?speed:vel.length(),air})
   lastPose=simTime
  }
  for(const a of peers.values()){
@@ -1216,15 +1237,12 @@ function network(dt){
   }
   a.passage?.update(dt,simTime,!!target,false)
   a.root.visible=g.seat<0&&!(campaignRoom&&!inHouse()&&social?.roster.some(q=>q.cousin===g.id&&q.space))
-  if(g.fire!==a.fire){a.fire=g.fire;a.flash=.11}
-  a.flash=(a.flash||0)-dt
-  guns.peer(a,g.weapon,a.flash>0)
   a.root.position.lerp(new V(g.x,ground(g.x,g.z)+g.air,g.z),1-Math.exp(-dt*16))
   const headingError=angle(a.root.rotation.y,g.yaw)
   const turnRate=headingError*(1-Math.exp(-dt*14))/dt
   a.root.rotation.y+=turnRate*dt
-  if(target||a.passage?.active)continue
-  a.motion(dt,simTime,{speed:g.speed,turnRate,headingError,airborne:g.air>0,clearance:Math.max(0,a.root.position.y-ground(a.root.position.x,a.root.position.z)),floor:ground})
+  if(target||a.passage?.active){a.weaponRig?.(null);a.gesture=null;continue}
+  guns.move(a,dt,simTime,{speed:g.speed,turnRate,headingError,airborne:g.air>0,clearance:Math.max(0,a.root.position.y-ground(a.root.position.x,a.root.position.z)),floor:ground},0,g)
  }
 }
 $('share').onclick=async()=>{

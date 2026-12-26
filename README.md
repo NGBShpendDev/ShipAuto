@@ -4,11 +4,13 @@ Drive through Gumnshita, Prishtina and Gjlian. Pick up the keys in the kulla, fi
 
 ## Public web edition
 
-Use Node 24 to run `node tools/web/build.mjs`. Serve `dist/web/` at the root of a static HTTP origin. Vercel uses this same command. Open `/?low=1` for lighter rendering. The [Swamp Dock launcher](https://www.theswampdock.com/?game=shipauto) hosts the game in a separate frame.
+Use Node 24 to run `node tools/web/build.mjs`. Serve `dist/web/` at the root of a static HTTP origin. Vercel uses this same command. Open `/?low=1` for lighter rendering. The [Swamp Dock launcher](https://www.theswampdock.com/shipauto/) hosts the game in a separate frame.
 
-The public build uses the human wardrobe and the campaign's world rules in the browser. Saves, photos and checkpoints belong to this browser and site. Clearing site storage removes them. A private window or a different embedding site may have separate progress. Glyph cloud saves and online invitations are unavailable here.
+New players start with the same ape as the full game. To change models, open the character editor and choose Ape or Human, then Save & play. Customized profiles keep their active character. Saves, photos and checkpoints belong to this browser and site. Clearing site storage removes them. A private window or a different embedding site may have separate progress. Glyph cloud saves and online invitations are unavailable here.
 
 The development server and SQLite campaign service support private sessions. They require separate infrastructure, and the original development client expects private OpenApe art excluded from Git. A fresh clone should use the public build command above.
+
+Run `node tools/web/verify.mjs` to rebuild and check the starter, wardrobe and saved profiles. Pass the path of a separate Dock release checkout to build both and compare the contents of their `dist/web` directories. After publishing, `node tools/web/verify.mjs --live` compares a fresh build against the Dock host’s `/build.json`. Standalone and earlier saves use a separate origin.
 
 ## Credits
 

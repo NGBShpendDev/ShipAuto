@@ -264,7 +264,7 @@ export async function world(scene,renderer,low){
   reflectVillage(renderer,scene,cars)
  }
  const reflections=finishFleet(cars,tex,weather.rain,weather.night)
- return {rain,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
+ return {scans:tex,rain,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
   const arc=clamp((minute-345)/885,0,1)*PI
   const altitude=Math.sin(arc)
   sunOffset.set(-Math.cos(arc)*49,8+37*altitude,27.5)

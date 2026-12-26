@@ -7,6 +7,7 @@ export const accountLabel = () => 'Guest'
 export function setupAccount() {}
 export function openAccount() {}
 export const storage = {
+  legacyHumanStarter: true,
   getItem(key) { return localStorage.getItem(key) },
   setItem(key,value) { localStorage.setItem(key,value) },
   keys() { return Object.keys(localStorage) },

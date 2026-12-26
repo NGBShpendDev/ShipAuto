@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "node tools/web/build.mjs",
+  "buildCommand": "node tools/web/verify.mjs",
   "installCommand": "",
   "outputDirectory": "dist/web",
   "headers": [

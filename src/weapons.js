@@ -1,3 +1,5 @@
+import {firstPerson,bodyWeapon} from './weaponRig.js'
+import {weaponSample} from './characters/weaponPose.js'
 import * as T from 'three'
 import {damp,clamp} from './layout.js'
 import {effect} from './foley.js'
@@ -9,48 +11,6 @@ function part(parent,shape,mat,x,y,z){
  mesh.position.set(x,y,z);parent.add(mesh)
  return mesh
 }
-function arm(model,long){
- const group=new T.Group()
- model.rotation.y=(long?1:-1)*Math.PI/2
- group.add(model)
- const knit=material(0x23282b),hide=material(0x3b3833),cuff=material(0x484b42)
- const ball=new T.SphereGeometry(1,16,10)
- function oval(mat,x,y,z,w,h,d){
-  const m=part(group,ball,mat,x,y,z)
-  m.scale.set(w,h,d);return m
- }
- function grip(x,y,z,s){
-  const sleeve=part(group,new T.CylinderGeometry(.067,.038,.43,24),cuff,x+s*.107,y-.161,z+.196)
-  sleeve.quaternion.setFromUnitVectors(worldUp,new V(s*.52,-.76,.9).normalize())
-  oval(knit,x+s*.023,y-.044,z+.058,.045,.046,.05)
-  for(let j=0;j<4;j++){
-   const ring=part(group,new T.TorusGeometry(.041+j*.001,.0038,6,24),j===1?hide:knit,x+s*(.038+j*.004),y-.061-j*.006,z+.076+j*.007)
-   ring.quaternion.setFromUnitVectors(new V(0,0,1),new V(s*.52,-.76,.9).normalize())
-  }
-  oval(hide,x+s*.019,y,z,.033,.056,.043)
-  for(let i=0;i<4;i++){
-   const a=oval(knit,x,y+.03-i*.018,z-.031+i*.004,.032,.011,.016)
-   a.rotation.z=s*.15
-  }
-  oval(hide,x-s*.022,y+.017,z+.016,.016,.015,.042).rotation.x=.22
-  oval(knit,x-s*.01,y+.012,z+.04,.033,.02,.023)
-  for(let j=0;j<3;j++)oval(knit,x+s*.031,y+.023-j*.016,z+.015,.018,.01,.017)
- }
- if(long){grip(0,.088,.18,1);grip(0,.098,-.104,-1)}
- else grip(0,.046,.066,1)
- const flash=new T.Group();group.add(flash)
- flash.position.set(0,long?.146:.101,long?-.609:-.126)
- const glow=new T.MeshBasicMaterial({color:0xffb243,toneMapped:false})
- for(let i=0;i<7;i++){
-  const fire=part(flash,new T.ConeGeometry(.017,.11,6),glow,0,0,-.034)
-  fire.rotation.set(-1.58+Math.cos(i*5)*.7,0,Math.sin(i*5)*.7)
- }
- const flare=part(flash,ball,new T.MeshBasicMaterial({color:0xfffee8}),0,0,-.04)
- flare.scale.set(.022,.022,.079)
- const light=new T.PointLight(0xffab49,1.6,1.4);flash.add(light)
- return {group,flash}
-}
-
 // Reusable hinged targets stand in front of the courtyard wall while practising.
 function range(parent){
  const dark=material(0x323937),white=material(0xede1ba),red=material(0xbf431e)
@@ -77,8 +37,7 @@ export function armory({scene,cast,camera,map,garage,send,onPlate}){
  const sun=new T.DirectionalLight(0xffe2c0,3.1)
  sun.position.set(-1,2,-.5);stage.add(sun,new T.HemisphereLight(0xe4eeff,0xbca886,1.55))
  stage.environment=scene.environment
- const views=cast.weapons.map((o,i)=>arm(o.clone(),!!i))
- for(const {group} of views)stage.add(group)
+ const view=firstPerson(stage,cast.weapons)
  const stand=new T.Group();scene.add(stand)
  const targets=range(stand),ray=new T.Raycaster()
  const sparks=[],impacts=[],reactions=new Map()
@@ -93,10 +52,20 @@ export function armory({scene,cast,camera,map,garage,send,onPlate}){
  let active=0,remaining=0,cool=0,flash=0,kick=0,zoom=0,hit=0,points=0,shots=0,aim=false,queued=false
  let spent=0,particle=0,lastHit='',district=map.name
  const hud=document.getElementById('weapon'),cross=document.getElementById('crosshair')
- function equip(id){
-  active=id;remaining=zoom=kick=flash=0;aim=queued=false
+ let held=0,drawTime=0,stow=0,shot=1,shoulder=false
+ let pose=null
+ function equip(id,animate=false){
+  if(id===active&&id)return
+  const previous=held
+  active=id;remaining=zoom=kick=flash=0;aim=queued=false;shot=1
   hud.hidden=cross.hidden=!id
-  views.forEach((v,i)=>v.group.visible=id===i+1)
+  if(!id)shoulder=false
+  if(previous&&(id||animate)&&previous!==id){
+   stow=.001
+  }else{
+   held=id;drawTime=stow=0
+   if(!id)pose=null
+  }
  }
  function reload(){
   const w=slots[active-1]
@@ -176,7 +145,7 @@ export function armory({scene,cast,camera,map,garage,send,onPlate}){
   const w=slots[active-1]
   if(!w||remaining||cool>0)return
   if(!w.ammo){effect('empty');reload();return}
-  w.ammo--;shots++;cool=w.delay;flash=.063;kick=1;effect(w.sound)
+  w.ammo--;shots++;cool=w.delay;flash=.063;shot=0;kick=1;effect(w.sound)
   // Movement and door animation run before rendering. Query this frame's transforms.
   stand.updateWorldMatrix(true,true)
   for(const v of garage)if(v.visible)v.updateWorldMatrix(true,true)
@@ -211,10 +180,22 @@ export function armory({scene,cast,camera,map,garage,send,onPlate}){
    a.spark.position.addScaledVector(a.v,dt);a.spark.scale.setScalar(Math.max(.01,a.life*4))
   }
   cool=Math.max(0,cool-dt)
-  if(!active)return
+  if(!held)return
+  if(stow){
+   stow=Math.min(1,stow+dt/(active?.184:.39))
+   pose=weaponSample(held,t,{stow})
+   if(active)view(pose,t,motion,false)
+   if(stow===1){
+    held=active;stow=drawTime=0
+    if(!active)pose=null
+   }
+   return
+  }
   const w=slots[active-1]
   if(!enabled){aim=queued=false;return}
+  drawTime=Math.min(1,drawTime+dt*(queued?4.6:active===1?2.54:2.05))
   zoom=damp(zoom,aim&&!remaining?1:0,17,dt)
+  shot=Math.min(1,shot+dt/(active===1?.226:.392))
   if(remaining>0){
    remaining=Math.max(0,remaining-dt)
    if(!remaining){
@@ -223,39 +204,53 @@ export function armory({scene,cast,camera,map,garage,send,onPlate}){
    }
   }
   kick=damp(kick,0,12,dt);flash-=dt;hit-=dt
-  if(queued){queued=false;fire()}
-  const {group,flash:flare}=views[active-1],long=active===2
-  const lower=Math.sin(Math.PI*remaining/w.duration),bob=Math.min(1,motion/4)*(1-zoom)
-  group.position.set((long?.182:.121)*(1-zoom)+.008*bob*Math.sin(t*9),
-    (long?-.269:-.201)+zoom*(long?.098:.079)-lower*.131+.006*bob*Math.cos(t*18),
-    (long?-.594:-.316)+kick*.041+zoom*.031)
-  group.rotation.set(kick*(long?.155:.094)-lower*.38,(1-zoom)*(long?.128:.099)+lower*.38,lower*.79)
-  flare.visible=flash>0
+  if(queued&&drawTime>=.86){queued=false;fire()}
+  pose=weaponSample(held,t,{draw:drawTime,zoom,shot,load:remaining?1-remaining/w.duration:0})
+  pose.count=Math.min(w.reserve,w.size-w.ammo)
+  view(pose,t,motion,flash>0)
   cross.classList.toggle('hit',hit>0);cross.style.transform='translate(-50%,-50%) scale('+(1-zoom*.26+kick*.37)+')'
   const status=remaining?'RELOADING':!w.ammo?w.reserve?'R  RELOAD':'REFILL AT FADIL’S':hit>-.76?lastHit:'SCORE  '+points
   hud.textContent=w.label+'    '+w.ammo+' / '+w.reserve+'\n'+status
  }
  function draw(renderer){
-  if(!active)return
+  if(!active||shoulder)return
   lens.aspect=camera.aspect;lens.updateProjectionMatrix()
   const clear=renderer.autoClear
   renderer.autoClear=false;renderer.clearDepth();renderer.render(stage,lens);renderer.autoClear=clear
  }
- function peer(actor,id,shot){
-  if(!id&&!actor.hand)return
-  if(!actor.hand){
-   actor.hand=cast.weapons.map((o,i)=>{
-    const v=o.clone();v.rotation.y=i?-Math.PI/2:Math.PI/2
-    actor.root.add(v);return v
-   })
+ // Solve after the normal locomotion pass. A new armature after a wardrobe
+ // swap rebinds the shoulder, elbow and palm references on the next frame.
+ function move(actor,dt,t,state,pitch,remote){
+  let m=pose,flashing=flash>0
+  if(remote){
+   const id=remote.weapon||0
+   const r=actor.gesture??={id:0,draw:0,shot:1,fire:remote.fire||0,zoom:0,load:0,stow:0}
+   if(id!==r.id){
+    if(id){r.id=id;r.stow=r.draw=r.load=0;r.shot=1}
+    else if(!r.stow)r.stow=.001
+   }
+   if(r.stow&&(r.stow+=dt/.39)>=1){r.id=r.stow=0}
+   if(r.fire!==(remote.fire||0)){r.fire=remote.fire||0;r.shot=0}
+   else r.shot=Math.min(1,r.shot+dt/(r.id===1?.226:.392))
+   r.draw=Math.min(1,r.draw+dt*2.5)
+   r.zoom=damp(r.zoom,remote.zoom||0,22,dt)
+   r.load=remote.loading||0
+   pitch=remote.pitch||0
+   m=r.id?weaponSample(r.id,t,r):null
+   flashing=r.shot<.21
   }
-  actor.hand.forEach((o,i)=>{
-   o.visible=id===i+1
-   o.position.set(-.24,1.14,i?.69:.44)
-   o.rotation.x=shot?-.14:0
-  })
+  if(m){
+   m.pitch=pitch
+   state.weapon=m
+   actor.weaponRig??=bodyWeapon(actor,cast.weapons)
+  }
+  const step=actor.motion(dt,t,state)
+  actor.weaponRig?.(m,flashing)
+  return step
  }
- return {equip,draw,tick,refill,reload,peer,get active(){return active},get zoom(){return zoom},
+ return {equip,draw,tick,refill,reload,move,get active(){return active},get zoom(){return zoom},
+  get shoulder(){return shoulder},toggleView(){shoulder=!shoulder},
+  get loading(){return active&&remaining?1-remaining/slots[active-1].duration:0},
   trigger(){queued=true},aim(value){aim=value},release(){aim=queued=false},
   get stats(){return {active,shots,points,remaining,zoom,...slots[active-1]}}}
 }

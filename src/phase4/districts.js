@@ -124,7 +124,7 @@ export function districts(scene, world) {
     root.update(dt,focus)
     root.marketWeather(wet,night)
   }
-  return {show, ground, blocked, radar, update, get name(){return name}}
+  return {show, ground, blocked, radar, update, get root(){return root}, get name(){return name}}
 }
 
 // Local shop reflections, wet stone and stall lights follow the game's weather.

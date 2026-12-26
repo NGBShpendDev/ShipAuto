@@ -1,6 +1,7 @@
 import {pack} from './pack.mjs'
+import {createHash} from 'node:crypto'
 // Build only the public client. Local game files and private art stay untouched.
-import {cpSync,readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs'
+import {cpSync,readdirSync,statSync,readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {basename,dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -28,15 +29,16 @@ function edit(path,...changes) {
   }
   write(path,s)
 }
-edit('src/world.js', [',ape,grove',',grove'], ["'openape/art/hero/ape',",''], ['ape:ape.scene','ape:null'])
+// Keep the player, wardrobe and default appearance identical to the full game.
+// Copy only the two files needed by the player. Other OpenApe art stays private.
+for(const file of ['ape.glb','rig.js']){
+  const path='assets/openape/art/hero/'+file
+  write(path,readFileSync(path))
+}
 edit('src/collection.js', [',razz,sage',''], [/^  model\('razz'.+$/m,''], [',Razz:razz,Sage:sage',''])
 edit('src/characters/residents.js', [/^import \{Rig\}.*$/m,''],
   [/if\(name==='Razz'\)\{[^]*?\}else motion=residentMotion/,'motion=residentMotion'],
   ['const looks={',"const looks={\n  Razz:['Dren',{hat:1,top:2,topColor:3}],Sage:['Hana',{top:3,cut:5,glasses:1}],"])
-edit('src/characters/actor.js', [/^import [^]*?export function actor/,"import {joint} from './shapes.js'\nimport {human} from './human.js'\nimport {initial} from './catalog.js'\nexport function actor"],
-  ['look=initial()', "look=initial('human')"], ["next.model==='ape'?ape(figure,source,next,tint,seed):",''])
-edit('src/characters/profiles.js', ["name='My Ape',model='ape'","name='Player',model='human'"])
-edit('src/characters/studio.js', ["['ape','human'].map","['human'].map"])
 edit('src/phase4/campaign.js', [/^ +if\(!\(await fetch\(base.+$/m,''])
 edit('src/phase4/panel.js', [/^ +if\(!preview\) button\('Host private session'.*$/m,''],
   [/const match=\/\^#campaign=.*$/m,'const match=null'],['Start the shared story','Start the solo story'])
@@ -50,8 +52,18 @@ for (const module of ['world','village','campaign','radio-world','radio','protoc
   write('radio/adapter/'+module+'.js',stripTypeScriptTypes(source).replaceAll(".ts'",".js'"))
 }
 write('radio/adapter/client.js',readFileSync('tools/web/solo.js'))
-if (existsSync(dest('assets/openape'))) throw Error('Private assets found')
 pack({dest,write,edit})
+// Compare the actual delivered files across the shared checkout, release
+// worktree and host, even when a contributor still has uncommitted changes.
+const digest=createHash('sha256')
+for(const path of readdirSync(temp,{recursive:true}).sort()){
+  if(!statSync(dest(path)).isFile())continue
+  if(path.startsWith('assets/openape/')&&path!=='assets/openape/art/hero/rig.js')throw Error('Unexpected OpenApe file')
+  digest.update(path+'\0').update(createHash('sha256').update(readFileSync(dest(path))).digest())
+}
+const build=digest.digest('hex').slice(0,20)
+write('build.json',JSON.stringify({build})+'\n')
+console.log('ShipAuto web build',build)
 const output=out+'/web'
 if(existsSync(output))renameSync(output,out+'/.prior-'+Date.now())
 renameSync(temp,output)
