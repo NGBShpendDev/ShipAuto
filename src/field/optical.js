@@ -50,7 +50,10 @@ export const optical=`
  // Thin-lens defocus is proportional to the difference in reciprocal
  // distances. Reject closer silhouettes when blurring a distant surface.
  vec3 defocus(vec3 base,float z){
-  float radius=min(14.,abs(1.-focalPlane/z)*36.);
+  // The ordinary first-person inspection lens uses centre autofocus.
+  // The macro finder instead supplies a measured focus distance.
+  float plane=focalPlane>0.?focalPlane:max(.22,distanceAt(vec2(.5)));
+  float radius=focalPlane>0.?min(14.,abs(1.-plane/z)*36.):min(5.,abs(1./z-1./plane)*11.)*(-focalPlane);
   if(radius<.65)return base;
   vec2 axis=vec2(1.,0.);
   vec3 sum=base;
@@ -59,7 +62,7 @@ export const optical=`
    axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
    vec2 tap=vUv+axis*sqrt((float(i)+.5)*.05)*radius*invSize;
    float depth=distanceAt(tap);
-   float weight=smoothstep(-.035,0.,depth-min(z,focalPlane+.028));
+   float weight=smoothstep(-.035,0.,depth-min(z,plane+.028));
    sum+=texture2D(radiance,tap).rgb*weight;
    n+=weight;
   }
@@ -78,7 +81,7 @@ export function opticalUniforms(){
  const morning=new T.Vector3()
  const uniforms={morning:{value:morning},worldRay:{value:ray},skyState:{value:sky},focalPlane:{value:0},cover:{value:tex}}
  return {uniforms,sun,update(camera,u){
-  uniforms.focalPlane.value=camera.userData.focus||0
+  uniforms.focalPlane.value=camera.userData.focus||-(camera.userData.inspection||0)
   sun.set(0,0,0);sky.set(0,0,0);morning.set(0,0,0)
   if(!u||camera.userData.focus)return
   const power=(1-u.night.value)*(1-u.rain.value)*(1-u.twilight.value)

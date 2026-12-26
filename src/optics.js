@@ -102,8 +102,8 @@ export function cameraPass(renderer,low){
    float sum=0.;
    vec2 axis=vec2(1.,0.);
    float light=dot(color,vec3(.22,.7,.08));
-   if(focalPlane>0.)color=defocus(color,z);
-   else if(z<36.){
+   if(focalPlane!=0.)color=defocus(color,z);
+   if(z<36.&&focalPlane<=0.){
     for(int i=0;i<7;i++){
       axis=mat2(.362,.932,-.932,.362)*axis;
       float r=(.033+.028*float(i));

@@ -898,6 +898,7 @@ function cameraStep(dt){
  sprintLens=damp(sprintLens,riding||guns.active?0:clamp(vel.length()-3,0,3.9),5,dt)
  focusLens=damp(focusLens,eyeView&&inspect?1:0,10,dt)
  focusAngle=damp(focusAngle,inspect?inspectionFov:24,10,dt)
+ camera.userData.inspection=eyeView&&focusLens>.04?focusLens:0
  const fov=inside?73:guns.active?65-25*guns.zoom:eyeView?52-Math.round((52-focusAngle)*10*focusLens)*.1:52+Math.round(10*sprintLens)*.1
  if(camera.fov!==fov){camera.fov=fov;camera.near=inside?.022:.055;camera.updateProjectionMatrix()}
  if(guns.active||eyeView){
