@@ -11,6 +11,21 @@
  "./districts/gjlian/vendor/utils/BufferGeometryUtils.js":"./vendor/utils/BufferGeometryUtils.js"
 }}</script><link rel="stylesheet" href="src/characters/studio.css"><link rel="stylesheet" href="src/phase4/campaign.css"><link rel="stylesheet" href="src/touring/touring.css"><link rel="preload" as="image" href="assets/gumnshita-pass.png"><link rel="stylesheet" href="src/ui/interface.css"></head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="wordmark" viewBox="0 0 594 100">
+ <g transform="translate(21 1) skewX(-12)" fill="#fff9e9" fill-rule="evenodd">
+  <path d="M14 0H77V20H25V38H62L75 51V84L61 98H0V78H50V58H13L0 45V14Z"/>
+  <path d="M83 0H109V37H132V0H158V98H132V59H109V98H83Z"/>
+  <path d="M166 0H192V98H166Z"/>
+  <path d="M200 0H262L275 13V53L261 67H226V98H200ZM226 20V47H250V20Z"/>
+  <g fill="#ffbf32">
+   <path d="M299 0H338L354 98H327L325 80H299L294 98H268ZM304 60H323L319 20H316Z"/>
+   <path d="M355 0H381V77H400V0H426V84L412 98H368L355 85Z"/>
+   <path d="M432 0H498V21H478V98H452V21H432Z"/>
+   <path d="M515 0H559L572 13V84L558 98H512L499 85V15ZM525 21V77H546V21Z" transform="translate(-1 0)"/>
+  </g>
+ </g>
+</symbol>
+</svg>
 <canvas id="game"></canvas>
 <button id="tourChip" hidden aria-keyshortcuts="I">I   Touring atlas</button>
 <div id="hud">
@@ -46,7 +61,7 @@
   <div class="utilities"><button id="soundSwitch" aria-label="Mute audio" data-icon="sound"></button><button id="screenSwitch" aria-label="Enter fullscreen" data-icon="expand"></button></div>
  </div>
  <div class="frontFocus">
-  <h1><img class="wordmark" src="src/ui/wordmark.svg" alt="ShipAuto"></h1>
+  <h1><svg class="wordmark" viewBox="0 0 594 100" role="img" aria-label="ShipAuto"><use href="#wordmark"/></svg></h1>
   <div class="edition">Gumnshita</div>
   <div id="loadline" role="status">Opening the village…</div>
   <nav id="frontActions" class="actionList" aria-label="Main menu">
@@ -71,7 +86,7 @@
 <dialog id="estate" aria-label="Home and career"></dialog>
 <dialog id="menu" aria-labelledby="pauseTitle">
  <div class="pauseLayout">
-  <div class="pauseHead"><img class="wordmark" src="src/ui/wordmark.svg" alt="ShipAuto"><button id="dismissMenu" aria-label="Close pause menu" data-icon="close"></button></div>
+  <div class="pauseHead"><svg class="wordmark" viewBox="0 0 594 100" role="img" aria-label="ShipAuto"><use href="#wordmark"/></svg><button id="dismissMenu" aria-label="Close pause menu" data-icon="close"></button></div>
   <section>
    <h2 id="pauseTitle">Paused</h2>
    <nav class="actionList" aria-label="Pause menu">
@@ -86,7 +101,7 @@
    </nav>
   </section>
   <aside>
-   <div class="pauseStats"><span id="pauseDistrict" data-icon="pin"></span><span id="pauseTime"></span></div>
+   <div class="pauseStats"><span id="pauseDistrict" data-icon="pin">Gumnshita</span><span id="pauseTime"></span></div>
    <article class="pauseMission">
     <div id="pausePhase"></div><h3 id="pauseJob"></h3><div id="pauseSq"></div>
     <p id="pauseObjective"></p><div id="pauseMeter"></div>

@@ -1,8 +1,10 @@
+import {playbackFrames} from './trafficFrames.js'
+import {trafficHorn} from './foley.js'
 import {occupant} from './occupant.js'
 import * as T from 'three'
 import {crossingPaint} from './verge.js'
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js'
-import {populate,moveTraffic,overlaps} from './lanes.js'
+import {populate,moveTraffic,overlaps,incident} from './lanes.js'
 import {fleet} from './fleet.js'
 import {vanSpec} from './dynamics.js'
 import {clamp,hypot,cos,sin} from './layout.js'
@@ -66,11 +68,11 @@ function junction(flow,floor){
   }
   const markings=new T.Mesh(mergeGeometries(paint),flow.city==='Gumnshita'?faded:stripe)
   markings.receiveShadow=true;root.add(markings)
-  faces.push({l,bulbs})
+  faces.push({index:faces.length,bulbs})
  }
- return {group,poles,update(){
-  for(const {l,bulbs} of faces)bulbs.forEach((b,i)=>{
-   const on=l.phase===['red','amber','green'][i]
+ return {group,poles,update(lanes){
+  for(const {index,bulbs} of faces)bulbs.forEach((b,i)=>{
+   const on=lanes[index].phase===['red','amber','green'][i]
    b.material=on?lens[i]:unlit;b.children[0].visible=on
   })
  }}
@@ -79,11 +81,13 @@ function junction(flow,floor){
 // Share the original undamaged meshes and atlases. Each commuter has its own
 // lamp materials, occupant, steering pivots and wheel transforms.
 function commuter(source,index,eye,driver){
- const root=source.clone(),wheels=[],front=[],tail=[]
+ const root=source.clone(),wheels=[],front=[],tail=[],indicators=[],doors=[],glass=[]
  root.name='Commuter · '+fleet[index].name
  root.traverse(o=>{
   if(o.name.startsWith('Wheel_'))wheels.push(o)
-  if(o.name==='Indicator')o.visible=false
+  if(o.material?.userData.blinker)indicators.push(o.material=o.material.clone())
+  if(o.name.startsWith('Door_'))doors.push(o)
+  if(o.material?.name==='Laminated')glass.push(o)
   if(o.material?.name==='Optics'){o.material=o.material.clone();o.material.emissiveIntensity=.08}
   if(o.userData.lamp==='Headlamp')front.push(o.material=o.material.clone())
   if(o.userData.lamp==='StopLamp')tail.push(o.material=o.material.clone())
@@ -92,7 +96,8 @@ function commuter(source,index,eye,driver){
  const figure=driver.clone()
  figure.position.copy(eye);figure.position.y-=.038
  root.add(figure)
- return {root,wheels,front,tail,figure}
+ root.cabin={eye,glass,doors,damage:0,shake:0}
+ return {root,wheels,front,tail,figure,indicators}
 
 }
 
@@ -101,7 +106,16 @@ export function traffic(scene,garage,map,residents){
  const group=new T.Group(),pool=[],cache=new Map()
  group.name='Road traffic';scene.add(group)
  const templates=garage.slice(0,-1).map(car=>({model:car.clone(),eye:car.cabin.eye}))
- let flow,signals,nearby
+ const remote=playbackFrames()
+ let flow,signals,nearby,shared=false
+ function receive(frame){
+  if(frame.city!==map.name)return
+  remote.receive(frame,performance.now())
+  shared=true
+ }
+ function disconnect(){
+  shared=false;remote.clear();flow=null
+ }
  function switchCity(){
   if(signals)signals.group.visible=false
   if(!cache.has(map.name)){
@@ -113,21 +127,29 @@ export function traffic(scene,garage,map,residents){
  }
  function tick(dt,time,p,riding,wet){
   if(flow?.city!==map.name)switchCity()
+  if(shared){
+   const world=remote.sample(performance.now())
+   if(world?.city===map.name)flow=world
+   return
+  }
   const targets=[]
   if(!riding)targets.push({x:p.x,z:p.z,spec:{length:.68,width:.68},yaw:0})
   garage.forEach((v,i)=>{
    if(v.visible&&(map.name==='Gumnshita'||i===0||i===fleet.length))
-    targets.push({x:v.position.x,z:v.position.z,yaw:v.rotation.y,spec:v.spec||fleet[i]||vanSpec})
+    targets.push({x:v.position.x,z:v.position.z,yaw:v.rotation.y,speed:v.cabin.speed,spec:v.spec||fleet[i]||vanSpec})
   })
   moveTraffic(flow,dt,time,targets,wet)
  }
- function draw(p,night,yaw){
+ function draw(p,night,yaw,inside,damage){
   if(!flow)return
-  signals.update()
+  signals.update(flow.lanes)
   for(const obj of pool)obj.root.visible=false
   nearby=null
   for(const v of flow.cars){
    const dx=v.x-p.x,dz=v.z-p.z,dist=hypot(dx,dz)
+   if(v.heard!==undefined&&v.heard!==v.horn)
+    trafficHorn(v.id,clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1),dist,inside)
+   v.heard=v.horn
    if(dist>92)continue
    if(dist<26&&(!nearby||dist<nearby.dist))nearby={dist,id:v.spec.id,speed:v.speed,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1)}
    let obj=pool.find(q=>!q.root.visible&&q.id===v.id)
@@ -135,7 +157,10 @@ export function traffic(scene,garage,map,residents){
     const t=templates[v.id]
     obj=commuter(t.model,v.id,t.eye,drivers[v.id%drivers.length]);obj.id=v.id;group.add(obj.root);pool.push(obj)
    }
-   const {root,wheels,front,tail}=obj
+   const {root,wheels,front,tail,indicators}=obj
+   root.userData.slot=v.slot
+   const flash=flow.time%.74<.37
+   for(const m of indicators)m.visible=flash&&(v.signal===2||v.signal===m.userData.blinker)
    obj.figure.visible=dist<32
    obj.figure.rotation.y=.45*v.steer
    root.visible=true
@@ -143,6 +168,11 @@ export function traffic(scene,garage,map,residents){
    const rise=(map.ground(v.x-S,v.z-C)-map.ground(v.x+S,v.z+C))*.5
    root.position.set(v.x,map.ground(v.x,v.z)+.022,v.z)
    root.rotation.set(rise-(v.braking&&v.speed>1?.022:0),v.yaw,-v.steer*.07,'YXZ')
+   if(obj.subject!==v||obj.crashes!==v.crashes){
+    if(obj.subject?.dent)damage.restore(root)
+    if(v.dent)damage.hit(root,...v.dent,false)
+    obj.subject=v;obj.crashes=v.crashes
+   }
    for(const wheel of wheels){
     wheel.rotation.x=-v.travel/wheel.userData.radius
     if(wheel.position.z<0)wheel.rotation.y=v.steer
@@ -154,5 +184,11 @@ export function traffic(scene,garage,map,residents){
  function hit(x,z,r){
   return flow?.cars.some(v=>overlaps(v,x,z,r))||signals?.poles.some(p=>hypot(x-p.x,z-p.z)<r+.11)
  }
- return {tick,draw,hit,get flow(){return flow},get nearby(){return nearby}}
+ function contact(x,z,a,spec){
+  const r=spec.width/2,d=spec.length/2-r
+  return flow?.cars.find(v=>[-d,0,d].some(b=>overlaps(v,x+sin(a)*b,z+cos(a)*b,r)))
+ }
+ return {tick,draw,hit,contact,receive,disconnect,get shared(){return shared},
+  react(x,z,slot,force){if(flow&&!shared)incident(flow,x,z,slot,force)},
+  get flow(){return flow},get nearby(){return nearby}}
 }

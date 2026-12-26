@@ -7,7 +7,7 @@ const mm=n=>Math.round(n*1000)
 export function pack(flow){
  return {city:flow.city,t:Math.round(flow.time*1000),cars:flow.cars.map(v=>[
   mm(v.at),mm(v.offset),mm(v.yaw),mm(v.speed),mm(v.steer),mm(v.travel),
-  Number(v.braking),v.signal,v.horn,v.crashes,mm(v.caution)
+  Number(v.braking),v.signal,v.horn,v.crashes,mm(v.caution),v.dent
  ])}
 }
 export function playbackFrames(){
@@ -34,7 +34,7 @@ export function playbackFrames(){
    Object.assign(v,v.lane.pose(v.at,v.offset))
    v.yaw=wrapped?b[2]/1000:a[2]/1000+k*angle(a[2]/1000,b[2]/1000)
    v.speed=lerp(3);v.steer=lerp(4);v.travel=lerp(5)
-   v.braking=!!b[6];v.signal=b[7];v.horn=b[8];v.crashes=b[9];v.caution=b[10]/1000
+   v.braking=!!b[6];v.signal=b[7];v.horn=b[8];v.crashes=b[9];v.caution=b[10]/1000;v.dent=b[11]
   })
   return flow
  }

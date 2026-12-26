@@ -72,7 +72,7 @@ export function cameraPass(renderer,low){
 
 // One shared reflection for the paved, level part of Gumnshita. Reproject the
 // last image between updates, so even rapid camera motion stays registered.
-export function puddleView(renderer,scene,low,wet,surfaces){
+export function puddleView(renderer,scene,low,wet,surfaces,culling){
  const uniforms={poolImage:{value:null},poolVP:{value:new T.Matrix4()},poolStrength:{value:0}}
  if(low||!renderer.extensions.has('EXT_color_buffer_float'))return {uniforms,draw(){}}
  const target=new T.WebGLRenderTarget(704,396,{type:T.HalfFloatType})
@@ -99,8 +99,10 @@ export function puddleView(renderer,scene,low,wet,surfaces){
    for(const o of visible)o.visible=false
    renderer.shadowMap.autoUpdate=false
    renderer.setRenderTarget(target)
+   culling.prepare(eye,false)
    renderer.render(scene,eye)
   }finally{
+   culling.restore()
    renderer.setRenderTarget(old)
    renderer.shadowMap.autoUpdate=auto
    for(const o of visible)o.visible=true

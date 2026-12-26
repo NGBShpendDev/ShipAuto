@@ -104,6 +104,10 @@ export function incident(flow,x,z,slot,force){
    v.stunned=time+clamp(2+force*.22,3,8)
    v.caution=v.stunned+2
    v.crashes++
+   if(force>=2.8){
+    const c=cos(v.yaw),s=sin(v.yaw),w=v.spec.width/2,h=v.spec.length/2
+    v.dent=[clamp(dx*c-dz*s,-w,w),clamp(dx*s+dz*c,-h,h),force]
+   }
    v.speed=0;v.braking=true;v.signal=2
    honk(v,time)
   }else if(range<23){

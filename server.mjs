@@ -6,7 +6,8 @@ import {homedir} from 'node:os'
 import {accounts} from './services/players/accounts.mjs'
 import {WebSocketServer} from './vendor/ws/wrapper.mjs'
 import {initial,validLook} from './src/characters/catalog.js'
-import {parked} from './src/fleet.js'
+import {roomTraffic,recordImpact} from './services/traffic.mjs'
+import {fleet,parked} from './src/fleet.js'
 import {neighborhood} from './src/home/room.js'
 import {jobs} from './src/layout.js'
 const root=fileURLToPath(new URL('./',import.meta.url))
@@ -36,6 +37,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('X-Frame-Options','DENY')
+  if(path==='/traffic-version'){res.setHeader('Cache-Control','no-store');res.end('1');return}
   if(path==='/healthz'){res.end('ok');return}
   if(path==='/player'||path.startsWith('/player/')){
    if(!users||!sameHost(req)||req.method!=='GET'&&!req.headers.origin){
@@ -73,6 +75,7 @@ ws.on('connection',(socket,req)=>{
  if(!rooms.has(channel)){
   const r={players:new Map(),cars:parked(),step:0,campaign}
   r.homes=neighborhood(r)
+  r.traffic=roomTraffic(r)
   rooms.set(channel,r)
  }
  const r=rooms.get(channel)
@@ -96,6 +99,8 @@ ws.on('connection',(socket,req)=>{
    if(socket.account&&o.op==='join')o.name=socket.account.name
    return r.homes.handle(p,socket,o)
   }
+  if(o.action==='trafficHit'||o.action==='roadPose'||campaign&&!p.space&&['impact','repair'].includes(o.action))
+   return r.traffic.handle(p,o)
   const cars=r.homes.cars(p)
   const guest=p.space&&p.space!==p.id
   const locked=v=>guest||v?.owner&&v.owner!==p.id
@@ -107,17 +112,16 @@ ws.on('connection',(socket,req)=>{
    p.weapon=o.weapon;p.fire=(p.fire||0)+1
   }else if(o.action==='impact'||o.action==='repair'){
    const v=Number.isInteger(o.vehicle)&&cars[o.vehicle]
-   if(!v||locked(v)||Math.hypot(p.x-v.x,p.z-v.z)>6.5)return
+   if(!v||Math.hypot(p.x-v.x,p.z-v.z)>6.5)return
+   if(locked(v)&&(o.action!=='impact'||p.seat!==0||Math.hypot(p.x-v.x,p.z-v.z)>5.7||o.force>Math.abs(p.speed)+6))return
    if(o.action==='repair'){
     if(p.seat!==0&&(p.seat>=0||Math.hypot(p.x-v.x,p.z-v.z)>4.2))return
     if(p.seat===0&&p.vehicle!==o.vehicle)return
     v.impacts=[]
    }else{
     if(p.seat!==0||![o.x,o.z,o.force].every(Number.isFinite)||Math.abs(o.x)>1.1||Math.abs(o.z)>2.8||o.force<2.8||o.force>43)return
-    const now=Date.now()
-    if(now-(v.lastImpact||0)<220)return
-    v.lastImpact=now
-    v.impacts=[...(v.impacts||[]).slice(-7),{x:o.x,z:o.z,force:o.force}]
+    if(recordImpact(v,o.x,o.z,o.force))r.traffic.react(p,v,o.force)
+    return
    }
    v.revision=(v.revision||0)+1
   }else if(o.action==='controls'){
@@ -141,7 +145,7 @@ ws.on('connection',(socket,req)=>{
    if(p.seat<0)Object.assign(p,{weapon:!p.space&&[1,2].includes(o.weapon)?o.weapon:0,x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,air:o.air})
    else if(p.seat===0){
     const car=cars[p.vehicle]
-    Object.assign(car,{x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,steer:Math.abs(o.steer)<=1?Number(o.steer):0,braking:!!o.braking})
+    if(!r.traffic.move(p,car,fleet[car.model??p.vehicle],o))Object.assign(car,{x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,steer:Math.abs(o.steer)<=1?Number(o.steer):0,braking:!!o.braking})
     if(Math.abs(o.speed)>1.5)car.open=false
    }
    if(p.seat>=0){
@@ -152,9 +156,12 @@ ws.on('connection',(socket,req)=>{
  })
 })
 setInterval(()=>{
- for(const r of rooms.values())for(const [socket,p] of r.players){
+ for(const r of rooms.values()){
+  r.traffic.tick()
+  for(const [socket,p] of r.players){
   if(socket.account?.expires<=Date.now()){socket.close(1008,'Sign in again');continue}
-  if(socket.readyState===1&&socket.bufferedAmount<20000)socket.send(JSON.stringify(r.homes.snapshot(p)))
+  if(socket.readyState===1&&socket.bufferedAmount<20000)socket.send(JSON.stringify({...r.homes.snapshot(p),traffic:r.traffic.snapshot(p)}))
+  }
  }
 },50).unref()
 server.listen(port,host,()=>console.log('ShipAuto',server.address()))

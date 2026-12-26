@@ -88,3 +88,24 @@ export function effect(kind,level=1){
   transient(940,0,.44,.32,.127)
  }
 }
+
+// Twin diaphragm horns. Short envelopes avoid clicks, and the stereo
+// position is relative to the camera, independent of vehicle heading.
+export function trafficHorn(id,pan,distance,inside){
+ if(!audio||distance>43||document.hidden)return
+ const out=audio.createStereoPanner(),filter=audio.createBiquadFilter()
+ out.pan.value=pan;out.connect(master)
+ filter.frequency.value=(inside?1150:3100)/(1+.026*distance);filter.connect(out)
+ const t=audio.currentTime,hz=[408,477,384,365,392,526,391,455,348][id]
+ const duration=.21+.045*(id%4)
+ for(const ratio of [1,1.215]){
+  const amp=audio.createGain();amp.connect(filter)
+  amp.gain.setValueAtTime(.0001,t)
+  amp.gain.exponentialRampToValueAtTime((inside?.21:.37)/(1+(distance/10)**2),t+.015)
+  amp.gain.setTargetAtTime(.0001,t+duration,.026)
+  const voice=source(hz*ratio*.976,'sawtooth',amp)
+  voice.frequency.setTargetAtTime(hz*ratio,t,.013)
+  voice.stop(t+duration+.15)
+  voice.onended=()=>{amp.disconnect();if(ratio>1){filter.disconnect();out.disconnect()}}
+ }
+}

@@ -128,11 +128,15 @@ export function actor(scene,source,look=initial(),tint=0xffffff){
     figure.clear()
   }
   function wear(next){
+    if(figure.parent!==root){
+      root.add(figure)
+      figure.position.set(0,0,0);figure.rotation.set(0,0,0);figure.scale.setScalar(1)
+    }
     clear()
     root.name='Player:'+next.model
     Object.assign(player,next.model==='ape'?ape(figure,source,next,tint,seed):human(figure,next,seed),{look:{...next}})
   }
-  const player={root,figure,wear,dispose(){clear();player.shadow?.material.dispose();root.removeFromParent()}}
+  const player={root,figure,wear,dispose(){player.passage?.clear();clear();player.shadow?.material.dispose();root.removeFromParent()}}
   wear(look)
   return player
 }

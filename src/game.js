@@ -1,4 +1,3 @@
-import {seatedPlayer} from './occupant.js'
 import {advance as integrate,dynamics,offroad,settle,suspension,transmission,vanSpec} from './dynamics.js'
 import {traffic} from './traffic.js'
 import {tires} from './tires.js'
@@ -6,6 +5,7 @@ import {contactPatch,impacts} from './collision.js'
 import {houseRank,label} from './home/social.js'
 import {session,motorPool} from './home/session.js'
 import {touring as createTouring} from './touring/index.js'
+import {gameInterface} from './ui/interface.js'
 import {prefs} from './touring/prefs.js'
 import {career} from './home/career.js'
 import {estatePanel} from './home/panel.js'
@@ -72,7 +72,7 @@ function actor(look,tint){
 let profiles=loadProfiles()
 const me=actor(current(profiles))
 const damage=impacts(scene)
-const hands=drivingHands(),transition=passage(me),seated=seatedPlayer(me)
+const hands=drivingHands(),transition=passage(me)
 const guns=armory({scene,cast:w.cast,camera,map,garage,send,onPlate:bull=>{if(!preview)progress.plate(bull)}})
 function equip(id){
  eyeView=inspect=false
@@ -115,6 +115,7 @@ let selected=0
 let car=w.car, wheels=w.wheels
 const p=me.root.position,keys=new Set(),vel=new V(),camTarget=new V()
 let yaw=0,pitch=.176,vy=0,air=0,wet=false,speed=0,steer=0,riding=false,driver=false,simTime=0,step=preview?0:Number(localStorage.gumnshitaStep)||0,notice=0,manual=0
+let roadStop=0,lastRoadPose=-1
 let room=null,peers=new Map(),myId=0,seat=-1,lastPose=0
 let social=null,homeSocket=null,campaignRoom=false,ownNight=false,exiting=false
 const inHouse=()=>!!social?.space
@@ -136,6 +137,7 @@ function clearPeers(){
  peers.clear()
 }
 function endTutorialNetwork(){
+ commuters.disconnect()
  clearTimeout(lobbyTimer)
  homeSocket?.close()
  homeSocket=room=null
@@ -300,6 +302,7 @@ function manage(action,id){
 function repairCar(v){
  damage.restore(v)
  if(room)send({action:'repair',vehicle:w.cars.indexOf(v)})
+ else if(commuters.shared)homeSocket?.send({action:'repair',vehicle:campaignCar(v)})
 }
 function recover(){
  if(car.owner)return message('Step out and enter your home to return this car.')
@@ -443,7 +446,8 @@ function controls(code){
  if(signal)c.indicate(c.signal===signal?0:signal)
  else if(code==='KeyO'){
   if(abs(c.speed)>1.5)return message('Stop to open the doors.',2)
-  c.toggleDoor()
+  if(guns.active)c.toggleDoor()
+  else transition.toggle(v,riding)
  }else c.lights=!c.lights
  syncControls(v)
 }
@@ -466,12 +470,12 @@ function updateCars(dt){
   if(v===car&&riding&&c.signal&&prev!==c.blink)effect('tick',c.blink?1:.62)
   if(c.lights&&(!lit||v.position.distanceTo(p)<lit.position.distanceTo(p)))lit=v
  }
- const driving=riding&&driver&&(cockpit||!transition.active||!me.root.visible)
- seated(driving&&!cockpit?car:null)
- hands(driving?car:null)
+ transition.pose(dt,simTime,riding?car:null,seat,cockpit)
+ hands(riding&&driver&&cockpit?car:null,simTime+me.root.id%5,transition.hand)
+ for(const peer of peers.values())peer.passage?.pose(dt,simTime,peer.vehicle,peer.goal.seat)
  lighting(lit)
 }
-function toggle(){guns.release();if(menu.open)menu.close();else {document.exitPointerLock?.();menu.showModal();keys.clear()}}
+function toggle(){guns.release();if(menu.open)menu.close();else {document.exitPointerLock?.();menu.showModal();interfaceUI.pauseSummary();keys.clear()}}
 $('play').onclick=toggle;$('weather').onclick=()=>{wet=!wet;toggle()}
 $('home').onclick=()=>{if(room)socialAction('enter');else home();toggle()}
 $('restart').onclick=()=>{if(room){location.href=location.pathname;return}step=0;if(!preview)localStorage.gumnshitaStep=0;resetFleet();home(true);toggle()}
@@ -557,9 +561,9 @@ onmousemove=e=>{
  pitch=clamp(pitch+e.movementY*.0023*(prefs.flip?-1:1)*prefs.sensitivity/100*(1-.51*guns.zoom),guns.active?-1.38:-.39,guns.active?1.38:.94);manual=2.25
 }
 const key=c=>Number(keys.has(c))
-// Shared sessions keep vehicle authority with their existing server. Auto
-// play plans static swept arcs and must not route around transient traffic.
-function solidTraffic(){return !playback?.active&&!room&&story.state?.mode!=='private'}
+// Auto play solves static swept arcs. Manual multiplayer uses the room's
+// collision bodies only after its first authoritative traffic frame.
+function solidTraffic(){return !playback?.active&&(commuters.shared||!room&&story.state?.mode!=='private')}
 function clear(x,z,pad=0){
  const r=.31+pad
  if(blocked(x,z,r,air+.07)||solidTraffic()&&commuters.hit(x,z,r))return false
@@ -589,6 +593,7 @@ function walk(dt,forward,side){
  p.y=ground(p.x,p.z)+air
  me.shadow.position.y=.033-air
  me.shadow.material.opacity=.82/(1+air*4)
+ if(transition.active&&!motion&&!air)return
  const contactNow=me.motion(dt,simTime,{speed:motion,turnRate:turn,headingError:intentYaw,intentYaw:clamp(intentYaw,-1.3,1.3),floor:ground,vertical:vy,airborne:air>0,clearance:air})
  if(contactNow)footstep(abs(p.x-road(p.z))>4.3&&(p.z>9||p.z< -16||p.x>15))
 }
@@ -600,7 +605,8 @@ function driveBlocked(x,z,a,pad=0){
   return blocked(cx,cz,radius)||solidTraffic()&&commuters.hit(cx,cz,radius)||(story.active?vehicles.overlaps(cx,cz,radius,car):touchesCar(w.cars,cx,cz,radius,selected))
  })
 }
-function crash(x,z,a,speed,spec){
+function campaignCar(v){return v===vehicles.cars.van.model?'van':'hatchback'}
+function crash(x,z,a,speed,spec,npc){
  const van=car===vehicles.cars.van.model
  const impact=contactPatch(x,z,a,speed,van?1.94:spec.width,van?4.62:spec.length,(u,v,r)=>{
   if(blocked(u,v,r)||commuters.hit(u,v,r))return true
@@ -612,7 +618,9 @@ function crash(x,z,a,speed,spec){
   }
  })
  const strike=(v,u,d,force,main)=>{
+  if(commuters.shared&&npc&&main)return
   if(room)send({action:'impact',vehicle:w.cars.indexOf(v),x:u,z:d,force})
+  else if(commuters.shared)homeSocket?.send({action:'impact',vehicle:campaignCar(v),x:u,z:d,force})
   else damage.hit(v,u,d,force,main)
  }
  strike(car,impact.x,impact.z,abs(speed),true)
@@ -656,7 +664,12 @@ function drive(dt,forward,side){
   if(driveBlocked(x,z,a)){
    bumps++
    const impact=hypot(speed,d.lat)
-   if(impact>=2.8)crash(x,z,a,speed<0?-impact:impact,spec)
+   const npc=solidTraffic()&&commuters.contact(x,z,a,spec)
+   if(npc&&impact>.2&&commuters.shared){
+    homeSocket?.send({action:'trafficHit',slot:npc.slot,force:min(43,impact)})
+   }
+   if(npc&&impact>.2||impact>=2.8)commuters.react(x,z,npc?.slot,impact)
+   if(impact>=2.8)crash(x,z,a,speed<0?-impact:impact,spec,npc)
    d.ax=-Math.sign(speed)*min(15,impact*2)
    d.speed=speed=-.14*speed;d.lat=d.yawRate=0
   }else{
@@ -739,11 +752,21 @@ function hud(){
  if(detour)job=detour.job
  const title=detour?detour.title:session?(route?.title||story.state.quest.active?.title):['Homecoming','At Fadil’s','In the pasture','The long road','The long road'][step]
  $('title').textContent=title||'Welcome home'
+ const finished=session?story.state.quest.completed.length+(story.state.radio?.chapter||0):step
+ const total=session?17:jobs.length
+ $('jobIndex').textContent=route||detour||finished===total?'':String(finished+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')
  $('titleSq').lang=detour||route&&job?'en':'sq'
  $('titleSq').textContent=job?job[0]:'Mirë se erdhe'
  $('objective').textContent=job?job[1]:session?(story.book?'M  ·  Choose a route or return to the story':'Family tape complete  •  Free roam'):'Garage return complete  •  Start the campaign'
  $('signals').textContent=riding?({[-1]:'◀',1:'▶',2:'◀   ▶'}[car.cabin.blink]||''):''
  $('speed').textContent=riding?Math.round(abs(speed)*3.6)+' km/h':''
+ const dash=$('driveInfo')
+ dash.hidden=!riding
+ if(riding){
+  const d=car.cabin.drive
+  dash.textContent=(driver?(speed<-.1?'R':d?.gear||'N'):'Seat '+(seat+1))+'  /  '+(car.spec?.name||story.self?.vehicle||'Vehicle')
+  dash.style.setProperty('--revs',clamp((d?.rpm||0)/7000,0,1))
+ }
  $('location').textContent=map.name!=='Gumnshita'?map.name:p.z< -72?'Ridge · Kodra':abs(p.x-road(p.z))<4?'Road · Rruga':p.x>15?(p.z<0?'Fadil’s · Te Fadili':'Pasture · Kullota'):'Yard · Oborri'
  $('tips').innerHTML=riding?'<kbd>Shift</kbd> Drift &nbsp; <kbd>V</kbd> View &nbsp; <kbd>O</kbd> Doors &nbsp; <kbd>L</kbd> Lights &nbsp; <kbd>Z</kbd> <kbd>X</kbd> Signal &nbsp; <kbd>J</kbd> Hazards &nbsp; <kbd>F</kbd> Exit':eyeView?'<kbd>RMB</kbd> Focus &nbsp; <kbd>Wheel</kbd> Zoom &nbsp; <kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>E</kbd> Interact':'<kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>1</kbd> <kbd>2</kbd> Weapons &nbsp; <kbd>E</kbd> Interact &nbsp; <kbd>C</kbd> Wardrobe &nbsp; <kbd>Esc</kbd> Menu'
  const nearby=nearest(w.cars,p)
@@ -870,15 +893,16 @@ function simulate(dt){
    if(!riding&&manual<=0&&!playback.active&&transition.phase<.72){
     yaw+=angle(yaw,car.rotation.y+transition.side*1.04)*(1-Math.exp(-6*dt))
    }
-   if(!riding&&vel.length()>.3)transition.clear(false)
+   if(!riding&&(vel.length()>.3||air>0))transition.clear(false)
    else transition.update(dt,simTime,riding,cockpit)
   }
   cameraStep(dt)
 }
 function frame(now){
+ if(interfaceUI.visible&&frames>=5){last=now;requestAnimationFrame(frame);return}
  const elapsed=clamp((now-last)/1000,.0001,.15);last=now
  const rate=playback?.rate??1
- sound(riding?car.cabin.drive:null,wet,!rate||touring.active||estate.active||menu.open||story.open||wardrobe.active||document.hidden,cockpit,commuters.nearby)
+ sound(riding?car.cabin.drive:null,wet,!rate||interfaceUI.visible||touring.active||estate.active||menu.open||story.open||wardrobe.active||document.hidden,cockpit,commuters.nearby)
  if(wardrobe.active)wardrobe.frame(elapsed,now/1000)
  if(!touring.active&&!menu.open&&!wardrobe.active&&!story.open||room||story.active||playback.active){
   // Playback spends more fixed physics ticks per render, never longer strides.
@@ -894,7 +918,7 @@ function frame(now){
   const dt=simTime-before
   story.tick(now/1000)
   w.detail.keys.visible=!step&&!story.active;w.update(simTime,dt,p,wet,ground,night);map.update(dt,p,wet,night,story.state?.quest.active?.objective.id);network(dt);updateCars(dt)
-  commuters.draw(p,night,yaw)
+  commuters.draw(p,night,yaw,cockpit,damage)
   smoke=trails.draw(dt,map.name,night,canvas.height)
   fx.tick(dt)
   guns.tick(dt,simTime,vel.length(),ready())
@@ -906,12 +930,15 @@ function frame(now){
    const hideSelf=eyeView&&me.root.visible
    if(hideSelf)me.root.visible=false
    touring.beforeRender()
-   renderView(scene,camera)
+   try{
+    if(map.name==='Gumnshita')w.culling.prepare(camera,true)
+    renderView(scene,camera)
+   }finally{w.culling.restore()}
    touring.afterRender(canvas)
    if(hideSelf)me.root.visible=true
    story.book?.afterRender(canvas);guns.draw(renderer)
   }
-  $('loading').hidden=true
+  if(frames===1)interfaceUI.ready()
  }
  requestAnimationFrame(frame)
 }
@@ -929,10 +956,11 @@ touring=createTouring({
  line(line){lines.push(line)}
 })
 window.ship={me,p,get traffic(){return commuters.flow},cars:w.cars,get car(){return car},scene,camera,renderer,get stats(){return {
- smoke,rpm:car.cabin.drive?.rpm,gear:car.cabin.drive?.gear,slide:car.cabin.drive?.slide,
+ trafficShared:commuters.shared,trafficStop:roadStop,smoke,rpm:car.cabin.drive?.rpm,gear:car.cabin.drive?.gear,slide:car.cabin.drive?.slide,
  social,auto:playback.active,rate:playback.rate, xp:progress.state.xp,level:progress.rank.level,tier:progress.rank.tier,
  tour:touring.stats,radio:story.book?.progress,bumps,completed:(story.state?.quest.completed.length??0)+(story.state?.radio?.chapter??0),finished:playback?.finished,campaign:story.active,district:map.name,objective:story.state?.quest.active?.objective.id,
  epoch:story.state?.epoch,vehicle:story.self?.vehicle??(riding?car.spec.id:null),frames,step,riding,driver,speed,seat,cockpit,eyeView,night,transition:transition.phase,damage:car.cabin.damage,signal:car.cabin.signal,weapon:guns.stats,joints:me.joints,peers:peers.size,simTime,air,yaw,wet}}}
+const interfaceUI=gameInterface({progress,resize,story,touring,toggle,preview,step:()=>step,shared:()=>!!room||story.state?.mode==='private',indoor:inHouse})
 frame(last+16)
 
 function send(obj){room?.send(obj)}
@@ -1000,7 +1028,43 @@ function updateProperty(next){
  if(estate.active)estate.refresh(changed?'':$('estate').querySelector('output')?.textContent)
  return changed
 }
+function syncDamage(v,pose,scope){
+ const c=v.cabin
+ if(c.damageScope!==scope){
+  if(c.damage)damage.restore(v)
+  c.revision=0;c.damageScope=scope
+ }
+ if((pose.revision||0)===(c.revision||0))return
+ const previous=c.revision||0,hits=pose.impacts||[]
+ const append=previous===pose.revision-1&&hits.length>1
+ if(!append||!hits.length)damage.restore(v)
+ for(const h of (append?hits.slice(-1):hits)){
+  damage.hit(v,h.x,h.z,h.force,(!!previous||riding&&v===car)&&v.position.distanceTo(p)<34)
+ }
+ c.revision=pose.revision
+}
+function readTraffic(frame){
+ if(!frame||frame.city!==map.name)return
+ if(frame.damage&&frame.key!==map.name+'/'+story.state?.epoch)return
+ commuters.receive(frame)
+ if(frame.damage){
+  for(const [id,pose] of Object.entries(frame.damage)){
+   const model=vehicles.cars[id]?.model
+   if(model)syncDamage(model,pose,frame.key)
+  }
+ }
+ const stop=frame.stop
+ if(!stop||stop.id<=roadStop)return
+ roadStop=stop.id
+ if(!driver||hypot(car.position.x-stop.x,car.position.z-stop.z)>8)return
+ car.position.x=stop.x;car.position.z=stop.z;car.rotation.y=stop.yaw
+ speed=stop.speed
+ if(car.cabin.drive)Object.assign(car.cabin.drive,{speed,lat:0,yawRate:0})
+ p.copy(car.position)
+}
 function connect(code,name,cousin){
+ roadStop=0;lastRoadPose=-1
+ commuters.disconnect()
  campaignRoom=name!==undefined
  let stamp='',initial=true
  const player={
@@ -1020,6 +1084,8 @@ function connect(code,name,cousin){
   const key=JSON.stringify(state.social)
   const moved=stamp!==key&&updateProperty(state.social)
   stamp=key
+  if(moved)commuters.disconnect()
+  readTraffic(state.traffic)
   if(campaignRoom&&!inHouse()){
    if(moved){
     room=null
@@ -1050,15 +1116,7 @@ function connect(code,name,cousin){
   state.cars.forEach((pose,i)=>{
    if(!pose)return
    const v=w.cars[i]
-   if(pose.revision!==undefined&&pose.revision!==v.cabin.revision){
-    const previous=v.cabin.revision||0
-    const hits=pose.impacts||[]
-    if(!hits.length||previous!==pose.revision-1||hits.length===1)damage.restore(v)
-    for(const h of (previous===pose.revision-1?hits.slice(-1):hits)){
-     damage.hit(v,h.x,h.z,h.force,!!previous||riding&&v===car)
-    }
-    v.cabin.revision=pose.revision
-   }
+   syncDamage(v,pose,'village/'+social.space)
    if(pose.lights!==undefined){
     v.cabin.lights=pose.lights;v.cabin.open=pose.open;v.cabin.indicate(pose.signal||0)
    }
@@ -1089,6 +1147,7 @@ function connect(code,name,cousin){
   }
  },text=>{
   const away=inHouse()
+  commuters.disconnect()
   homeSocket=room=null
   updateProperty(null)
   if(campaignRoom){
@@ -1107,12 +1166,27 @@ function connect(code,name,cousin){
 function network(dt){
  homeSocket?.sync()
  if(!dt||!room&&!story.active)return
+ if(campaignRoom&&homeSocket&&!room&&story.frame&&simTime-lastRoadPose>.047){
+  const cars=story.frame.vehicles.map(({id,pose})=>({id,x:pose.x,z:pose.z,yaw:pose.yaw,speed:pose.speed||0}))
+  homeSocket.send({action:'roadPose',city:map.name,epoch:story.state.epoch,stop:roadStop,cars,
+   driver:driver?campaignCar(car):null,foot:!riding,x:p.x,z:p.z,yaw:car.rotation.y,speed})
+  lastRoadPose=simTime
+ }
  if(room&&simTime-lastPose>.047){
-  send({action:'move',weapon:guns.active,steer,braking:car.cabin.braking,x:p.x,z:p.z,yaw:riding?car.rotation.y:guns.active?yaw+PI:me.root.rotation.y,speed:riding?speed:vel.length(),air})
+  send({action:'move',stop:roadStop,weapon:guns.active,steer,braking:car.cabin.braking,x:p.x,z:p.z,yaw:riding?car.rotation.y:guns.active?yaw+PI:me.root.rotation.y,speed:riding?speed:vel.length(),air})
   lastPose=simTime
  }
  for(const a of peers.values()){
   const g=a.goal
+  const target=g.seat>=0?(vehicles.cars[g.vehicle]?.model||w.cars[g.vehicle]):null
+  if(target!==a.vehicle||a.place!==g.seat){
+   if(!a.passage)a.passage=passage(a,true)
+   if(target&&a.place<0&&target.position.distanceTo(a.root.position)<4.5)a.passage.start(target,g.seat,a.root.position,true)
+   else if(!target&&a.vehicle&&a.vehicle.visible)a.passage.start(a.vehicle,a.place,new V(g.x,ground(g.x,g.z),g.z),false)
+   else a.passage.clear(!!target)
+   a.vehicle=target;a.place=g.seat
+  }
+  a.passage?.update(dt,simTime,!!target,false)
   a.root.visible=g.seat<0&&!(campaignRoom&&!inHouse()&&social?.roster.some(q=>q.cousin===g.id&&q.space))
   if(g.fire!==a.fire){a.fire=g.fire;a.flash=.11}
   a.flash=(a.flash||0)-dt
@@ -1121,6 +1195,7 @@ function network(dt){
   const headingError=angle(a.root.rotation.y,g.yaw)
   const turnRate=headingError*(1-Math.exp(-dt*14))/dt
   a.root.rotation.y+=turnRate*dt
+  if(target||a.passage?.active)continue
   a.motion(dt,simTime,{speed:g.speed,turnRate,headingError,airborne:g.air>0,clearance:Math.max(0,a.root.position.y-ground(a.root.position.x,a.root.position.z)),floor:ground})
  }
 }

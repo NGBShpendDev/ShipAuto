@@ -25,10 +25,14 @@ function blend(mesh,key,displace){
 function complexion(mat,seam){
   const base=mat.onBeforeCompile
   const expression=new T.Vector3(0,0,seam)
-  mat.customProgramCacheKey=()=> 'market-skin-v2'
+  mat.customProgramCacheKey=()=> 'market-skin-v3'
   mat.onBeforeCompile=shader=>{
     base(shader)
     shader.uniforms.expression={value:expression}
+    // Break the painted beard boundary into irregular stubble. Keep the
+    // layer underneath the tapered physical hairs so it never reads solid.
+    shader.fragmentShader=shader.fragmentShader.replace('area*strength);',
+      'area*strength*(.48+.36*grain));')
     shader.fragmentShader='uniform vec3 expression;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       vec3 face=(bindPoint-vec3(0.,eye.y,eye.z))/faceScale;
@@ -49,7 +53,20 @@ function complexion(mat,seam){
         diffuseColor.rgb*=1.-(.09+.14*maturity+.12*expression.y)*fold-.21*maturity*crowsFeet;
         diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.73,.70),socketShade);
         diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.70,.75),lips)*(1.-lips*line*(.4+.49*expression.x));
-        roughnessFactor-=.17*lips+.09*socketShade+.075*(1.-smoothstep(.006,.015,x));
+        float ridge=1.-smoothstep(.001,.005,abs(y-.003+9.*(x-.03)*(x-.03)));
+        float tired=(1.-smoothstep(.004,.018,abs(x-.031)))*(1.-smoothstep(.001,.005,abs(y+.012)));
+        float bridge=1.-smoothstep(.004,.013,x);
+        float grain=fract(91.17*fract(dot(floor(vMapUv*vec2(5400.,4600.)),vec2(.0611,.0193))));
+        float temple=1.-smoothstep(.027,.063,x);
+        float browLine=cos(y*723.+1.34*cos(x*92.)+.08*cos(x*316.));
+        float forehead=temple*(1.-smoothstep(.005,.024,abs(y-.044)));
+        float furrow=pow(.5+.5*browLine,9.)*maturity*forehead;
+        float spots=(1.-smoothstep(.013,.037,length(vec2(x-.036,y+.026))))*step(.93,grain);
+        diffuseColor.rgb*=1.-.17*furrow-.125*spots-.08*tired-.125*ridge*socketShade;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,.94,.91),tired+.5*fold);
+        diffuseColor.rgb*=.93+.14*grain;
+        roughnessFactor-=.14*lips+.04*socketShade+.085*bridge+.04*forehead;
+        roughnessFactor+=.09*(grain-.5);
       }
     `)
   }
@@ -61,7 +78,7 @@ export function detail(rig,look,seed,featured){
   const [skin,coat,pants]=model.children.filter(o=>o.isSkinnedMesh)
   // Protect fine detail in direct sunlight under the awnings.
   skin.material.color.multiplyScalar(.82)
-  skin.material.roughness=.68
+  skin.material.roughness=.55
   const unit=height/(look.frame?1.71:1.81)
   const seam=look.frame?.064:.072
   const mouth=eye.y-unit*seam
@@ -71,8 +88,20 @@ export function detail(rig,look,seed,featured){
     // expression as their underlying skin, even on the strand-based meshes.
     const eyes=model.getObjectByName('eye')
     const expression=complexion(skin.material,seam)
-    eyes.material.color.setRGB(.63,.58,.52)
-    eyes.material.roughness=.38
+    eyes.material.color.setRGB(.72,.68,.62)
+    eyes.material.roughness=.22
+    const iris=eyes.material.onBeforeCompile
+    eyes.material.customProgramCacheKey=()=> 'market-cornea-v1'
+    eyes.material.onBeforeCompile=shader=>{
+      iris(shader)
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec2 cornea=vMapUv-center;
+        float shine=1.-smoothstep(.005,.017,length(cornea-vec2(.029,.026)));
+        float reflection=1.-smoothstep(.008,.022,length((cornea-vec2(-.033,.025))*vec2(1.,2.8)));
+        outgoingLight+=vec3(.97,1.,1.03)*(.96*shine+.24*reflection);
+        #include <opaque_fragment>
+      `)
+    }
     const eyeCenter=eye.clone().setX(0).sub(r.head)
     const gaze=new T.Vector3()
     let yaw=0,pitch=0
@@ -90,12 +119,15 @@ export function detail(rig,look,seed,featured){
     }
     const brow=blend(skin,'Brow',raise)
     const hairs=blend(model.getObjectByName('brow'+look.brows),'Arch',raise)
-    const open=blend(skin,'Speech',(x,y,z)=>{
+    const jawMotion=(x,y,z)=>{
       if(z<eye.z-.03||abs(x)>.067||abs(y-mouth)>.07)return
       const m=bell(x,.030)*bell(y-mouth,.036)*S(z-eye.z,-.024,.014)
       const w=1-S(y-mouth,-.002,.002)
       return [0,m*(.0016-.009*w),m*(.002-.0036*w)]
-    })
+    }
+    const open=blend(skin,'Speech',jawMotion)
+    const beard=model.getObjectByName('Facial hair')
+    const beardMove=beard&&blend(beard,'Jaw',(x,y,z)=>jawMotion(x+r.head.x,y+r.head.y,z+r.head.z))
     const smile=blend(skin,'Smile',(x,y,z)=>{
       if(z<eye.z-.017||abs(y-mouth)>.065)return
       const w=bell(abs(x)-.022,.017)*bell(y-mouth,.016)
@@ -105,6 +137,7 @@ export function detail(rig,look,seed,featured){
       const pulse=.51+.29*sin(t*19+seed)+.2*sin(t*32+.4*seed)
       const voice=s.speak*pulse
       open(voice)
+      beardMove?.(voice)
       purse(s.speak*(.5+.5*sin(t*13+seed))*(1-.42*pulse))
       smile(s.smile)
       expression.set(voice,s.smile,seam)
@@ -120,9 +153,9 @@ export function detail(rig,look,seed,featured){
       glance((yaw+.016*Math.tanh(8*sin(2.3*t+seed)))/.14)
       lower((pitch+.009*cos(t*2))/.17)
       const blink=skin.morphTargetInfluences[0]
-      const narrow=clamp(.075+.58*pitch+.16*s.smile+.045*s.speak,0,.38)
+      const narrow=clamp(.025+.39*pitch+.14*s.smile+.013*s.speak,0,.31)
       rig.blink(blink+(1-blink)*narrow)
-      const lift=.63*s.speak+.31*s.answer+.13*sin(t*2)
+      const lift=.19+.63*s.speak+.31*s.answer+.13*sin(t*2)
       brow(lift);hairs(lift)
     })
   }

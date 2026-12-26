@@ -6,6 +6,7 @@ import {contact,dress} from './detail.js'
 import {collection,reflectVillage} from './collection.js'
 import {finishFleet,rainFilm} from './finishes.js'
 import {herd} from './livestock.js'
+import {visibility} from './visibility.js'
 import {puddleView} from './optics.js'
 import {verge} from './verge.js'
 import {mahalla,masonry,glazing} from './mahalla.js'
@@ -240,7 +241,8 @@ export async function world(scene,renderer,low){
  }
  const stock=herd(animals.scene,scene,rnd)
  const weather=sky.material.uniforms
- const pool=puddleView(renderer,scene,low,weather.rain,surfaces)
+ const culling=visibility(scene,sun,cars,cast.people.group)
+ const pool=puddleView(renderer,scene,low,weather.rain,surfaces,culling)
  for(const m of [mats.court,mats.road])rainFilm(m,tex.dust,weather.rain,breeze,pool.uniforms,m===mats.road)
  const drops=new Float32Array(9600),geo=new T.BufferGeometry()
  for(let i=0;i<drops.length;i+=6){
@@ -255,7 +257,7 @@ export async function world(scene,renderer,low){
   reflectVillage(renderer,scene,cars)
  }
  const reflections=finishFleet(cars,tex,weather.rain,weather.night)
- return {rain,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
+ return {rain,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
   const arc=clamp((minute-345)/885,0,1)*PI
   const altitude=Math.sin(arc)
   sunOffset.set(-Math.cos(arc)*49,8+37*altitude,27.5)

@@ -42,7 +42,7 @@ edit('src/phase4/panel.js', [/^ +if\(!preview\) button\('Host private session'.*
 edit('src/home/social.js', [/export function friends\(game,button\)\{[^]*$/,"export function friends(){return '<section><h2>Solo edition</h2><p>Campaign progress and home upgrades are saved in this browser. Private rooms require the local edition.</p></section>'}\n"])
 edit('src/game.js', [/ if\(\/\^#\[a-f0-9\].*\n else story.init\(\)/," story.init()"])
 edit('index.html', [/<div id="invite">.*?<\/div>/,'<div id="invite">Solo edition · Saves on this device</div>'],
-  ['<button id="share">','<button id="share" style="display:none">'])
+  ['<button id="share"','<button id="share" style="display:none"'],['Campaign &amp; co-op','Solo campaign'])
 for (const module of ['world','village','campaign','radio-world','radio','protocol']) {
   const source = readFileSync('services/campaign/src/'+module+'.ts','utf8')
   write('radio/adapter/'+module+'.js',stripTypeScriptTypes(source,{mode:'transform'}).replaceAll(".ts'",".js'"))

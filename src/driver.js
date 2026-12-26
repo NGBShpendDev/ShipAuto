@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js'
-import {smooth,angle} from './layout.js'
+import {drivingSample,wheelGrip} from './characters/vehiclePose.js'
+import {arms} from './characters/grasp.js'
+import {angle} from './layout.js'
 import {effect} from './foley.js'
 
 const V=T.Vector3
@@ -83,7 +85,7 @@ export function drivingHands(){
   arms.push({hand,sleeve,s})
  }
  let last=null
- return car=>{
+ return (car,t,manual=0)=>{
   if(car!==last){
    for(const {hand,sleeve} of arms){
     hand.removeFromParent();sleeve.removeFromParent()
@@ -92,14 +94,19 @@ export function drivingHands(){
    last=car
   }
   if(!car)return
-  const wheel=car.getObjectByName('Steering')
+  const c=car.cabin,sample=drivingSample(t)
   for(const {hand,sleeve,s} of arms){
-   const a=wheel.rotation.z+s*.44
-   hand.rotation.z=a
-   hand.position.set(s*.166,0,0).applyQuaternion(hand.quaternion).add(wheel.position)
-   const wrist=new V(s*.025,-.055,.075).applyQuaternion(hand.quaternion).add(hand.position)
-   const elbow=new V(s*.245,-.22,.365).add(wheel.position)
-   const direction=wrist.clone().sub(elbow)
+   const {a,rim,wrist,elbow}=wheelGrip(c.wheel,s,sample)
+   const pull=s<0?manual:0
+   if(pull){
+    const handle=doorGrip(c,0,true)
+    wrist.lerp(handle.wrist,pull)
+    rim.lerp(handle.rim,pull)
+    elbow.lerp(handle.elbow,pull)
+   }
+   hand.rotation.set(0,pull*1.32,a*(1-pull))
+   hand.position.copy(rim)
+   const direction=wrist.sub(elbow)
    sleeve.position.copy(elbow)
    sleeve.scale.y=direction.length()/.317
    sleeve.quaternion.setFromUnitVectors(up,direction.normalize())
@@ -107,54 +114,151 @@ export function drivingHands(){
  }
 }
 
-// Animate the visible figure separately from the authoritative seat or foot
-// position so that changing seats never sends a moving car into a doorway.
-export function passage(actor){
- const figure=actor.figure
- let move=null
- function clear(riding){
-  if(move)move.car.cabin.passage=-1
-  move=null;figure.position.set(0,0,0);figure.rotation.set(0,0,0)
-  actor.root.visible=!riding;actor.shadow.visible=true
+const {lerp,clamp,smoothstep:ramp}=T.MathUtils
+const {abs,PI}=Math
+function doorGrip(c,i,inside){
+ const s=i%2?1:-1,leaf=c.doors[i]
+ const rim=c.handles[i][inside?'inside':'grip'].clone().applyQuaternion(leaf.quaternion).add(leaf.position)
+ const wrist=rim.clone().add(new V((inside?-1:1)*s*.075,.054,.038))
+ const elbow=wrist.clone().add(new V((inside?-1:1)*s*.095,inside?-.135:.04,.31))
+ return {rim,wrist,elbow}
+}
+
+// Go around the nearest end when approaching a seat from the far side.
+function approach(car,foot,outside,s){
+ const path=[foot],z=foot.z>0?1:-1
+ if(s*foot.x<.1){
+  const end=z*((car.spec?.length||4.8)/2+.48)
+  path.push(new V(-outside.x,0,end),new V(outside.x,0,end))
+ }
+ path.push(outside)
+ return new T.CatmullRomCurve3(path)
+}
+
+// Move only the rendered rig. Physics and network ownership change on the
+// input tick, so the car remains responsive during the weight transfer.
+export function passage(actor,remote=false){
+ const {figure,root,shadow}=actor
+ let move=null,manual=null,look,solve,attached=false
+ function clear(riding=false){
+  for(const m of [move,manual])if(m)m.car.cabin.pulls.delete(m.door)
+  move=manual=null
+  if(attached){
+   root.add(figure);figure.name=''
+   figure.position.set(0,0,0);figure.rotation.set(0,0,0);figure.scale.setScalar(1)
+   figure.visible=true;attached=false
+  }
+  root.visible=!riding;shadow.visible=true
  }
  function start(car,seat,foot,enter){
+  const reverse=move?.car===car&&move.seat===seat&&move.enter!==enter?move.u:null
   clear(enter)
+  const c=car.cabin,local=car.worldToLocal(foot.clone())
+  const door=seat%c.doors.length,s=door%2?1:-1
+  const handle=c.doors[door].position.clone().add(c.handles[door].grip)
+  const outside=new V(handle.x+s*.42,.005,handle.z+.29)
+  const path=approach(car,local,outside,s)
+  const walk=path.getLength()/2.75,duration=walk+2.52
+  const time=reverse===null?0:enter?walk+reverse*2.52:(1-reverse)*2.52
+  move={car,seat,enter,path,walk,door,s,outside,time,duration,u:reverse??(enter?0:1),
+   initial:abs(c.doors[door].rotation.y)/1.15}
+  c.pulse=0;c.open=false
+ }
+ function toggle(car,riding){
+  if(move)clear(riding)
   const c=car.cabin
-  const local=car.worldToLocal(foot.clone())
-  const door=seat>=2&&c.doors.length===4?seat:local.x<0?0:1
-  const s=door%2?1:-1
-  const hinge=c.doors[door].position
-  const rear=door>=2
-  const z=rear?hinge.z+.38:c.eye.z-.09
-  const outside=new V(hinge.x+s*.47,.016,z+.26)
-  const inside=new V(s*Math.abs(c.eye.x),.02,z+.06)
-  const distance=outside.distanceTo(local)
-  move={car,enter,local,door,s,inside,outside,time:0,duration:1.37+Math.min(.58,distance*.19)}
-  c.pulse=0;c.open=false;c.passage=door
-  effect('latch')
+  c.toggleDoor()
+  let door=0
+  const local=car.worldToLocal(root.position.clone())
+  if(!riding){
+   let nearest=Infinity
+   c.doors.forEach((d,i)=>{
+    const dist=local.distanceTo(doorGrip(c,i,false).rim)
+    if(dist<nearest){nearest=dist;door=i}
+   })
+   if(nearest>1.95)return
+  }
+  if(manual)manual.car.cabin.pulls.delete(manual.door)
+  manual={car,door,local,riding,time:0,start:abs(c.doors[door].rotation.y)/1.15,weight:0}
  }
  function update(dt,t,riding,insideView){
-  if(!move)return
-  const m=move,{car,s,outside,inside,local,door,enter}=m
-  m.time+=dt
-  if(m.time>=m.duration||insideView||Math.abs(car.cabin.speed)>1.4){
-   clear(riding);effect('door');return
+  if(manual){
+   const m=manual,c=m.car.cabin
+   m.time+=dt
+   m.weight=ramp(m.time,0,.41)*(1-ramp(m.time,.76,1.17))
+   c.pulls.set(m.door,lerp(m.start,+c.open,ramp(m.time,.4,.87)))
+   if(m.time>=1.17||abs(c.speed)>1.5||m.riding!==riding)clear(riding)
   }
-  const u=enter?m.time/m.duration:1-m.time/m.duration
-  const approach=smooth(u/.34),slide=smooth((u-.44)/.4),turn=smooth((u-.56)/.31)
-  const pos=local.clone().lerp(outside,approach).lerp(inside,slide)
-  const crouch=smooth((u-.32)/.28),duck=crouch*(1-smooth((u-.76)/.19))
-  const a=Math.atan2(outside.x-local.x,outside.z-local.z)+(enter?0:Math.PI)
-  const face=a+angle(a,-s*Math.PI/2)*smooth(u/.37)
-  const heading=face+angle(face,Math.PI)*turn
-  const seated=u>.825
-  actor.root.visible=!seated;actor.shadow.visible=false
-  car.cabin.passage=u>.14&&u<.87?door:-1
-  if(seated)return
-  const world=car.localToWorld(pos)
-  figure.position.copy(actor.root.worldToLocal(world))
-  figure.rotation.y=car.rotation.y+heading-actor.root.rotation.y
-  actor.motion(dt,t,{speed:u<.3?Math.min(2,local.distanceTo(outside)*2.2):0,passage:{s,duck,crouch,u}})
+  if(!move)return
+  const m=move,c=m.car.cabin
+  m.time+=dt
+  if(m.time>=m.duration||insideView||abs(c.speed)>1.4){
+   clear(riding);if(!remote)effect('door');return
+  }
+  const u=clamp((m.enter?m.time-m.walk:m.duration-m.time)/2.52,0,1)
+  if(!remote&&((m.u<.19&&u>=.19)||(m.u>.91&&u<=.91)))effect('latch')
+  m.u=u
+  const open=ramp(u,.19,.409)*(1-ramp(u,.78,.966))
+  c.pulls.set(m.door,lerp(m.initial,open,ramp(m.time,0,.18)))
  }
- return {start,clear,update,get active(){return !!move},get side(){return move?.s||0},get phase(){return move?move.time/move.duration:0}}
+ function pose(dt,t,car,seat,cockpit=false){
+  const m=move||manual
+  if(!m&&!car){
+   if(attached)clear()
+   return
+  }
+  car=m?.car||car
+  seat=move?.seat??seat
+  const c=car.cabin,door=m?.door??seat%c.doors.length,s=door%2?1:-1
+  if(figure.parent!==car)car.add(figure)
+  attached=true
+  figure.name=seat===0?'Driver portrait':'Passenger'
+  figure.visible=!cockpit;shadow.visible=false
+  if(cockpit)return
+  if(look!==actor.look){look=actor.look;solve=arms(figure)}
+  const u=move?.u??(manual&&!manual.riding?manual.time/1.17*.4:1)
+  const enter=move?.enter??true
+  const human=look.model==='human',height=human?actor.height/1.81:1
+  const low=clamp((c.wheel.position.y+.465-c.eye.y)/.105,0,1)
+  const size=(human?.885:.742)-.058*low
+  const seated=ramp(u,.35,.79)
+  const scale=lerp(1,size/height,seated)
+  const eye=human?actor.eyeHeight/height-.412:1.868-.431
+  const pos=new V(s*abs(c.eye.x),c.eye.y-.065-eye*size,c.eye.z+.01+(seat>=2?.704:0))
+  let heading=PI,speed=0,grip=0
+  if(move){
+   const {walk,path,outside}=move
+   const phase=clamp((enter?move.time:move.duration-move.time)/Math.max(.001,walk),0,1)
+   const pathPos=path.getPointAt(phase),direction=path.getTangentAt(phase)
+   const forward=Math.atan2(direction.x,direction.z)+(enter?0:PI)
+   const facing=-s*1.98
+   const step=ramp(u,.18,.385)*(1-ramp(u,.4,.68))
+   const approachYaw=root.rotation.y-car.rotation.y
+   const turn=approachYaw+angle(approachYaw,forward)*ramp(phase,0,.4)
+   heading=turn+angle(turn,facing)*ramp(phase,.51,1)
+   heading+=angle(heading,PI)*ramp(u,.32,.72)
+   speed=2.75*(1-ramp(phase,.77,1))+1.12*step
+   pathPos.z+=.245*step
+   pathPos.x+=s*.134*step
+   pos.lerp(pathPos,1-ramp(u,.405,.78))
+   grip=ramp(u,.065,.19)*(1-ramp(u,.247,.365))
+  }else if(manual&&!manual.riding){
+   const target=doorGrip(c,door,false).rim
+   const start=root.rotation.y-car.rotation.y
+   heading=start+angle(start,-s*1.92)*manual.weight
+   pos.copy(manual.local).lerp(target.add(new V(s*.39,-target.y,.235)),manual.weight)
+   grip=manual.weight
+  }
+  figure.position.copy(pos);figure.scale.setScalar(scale);figure.rotation.set(0,heading,0)
+  const pull=manual?.riding?manual.weight:move?ramp(u,.68,.778)*(1-ramp(u,.916,.997)):0
+  const drive=drivingSample(t+root.id%5,ramp(-c.speed,0,1.4))
+  actor.motion(dt,t,{speed,passage:{u,s,enter,seat,drive,steer:c.steer,brake:clamp(-(c.drive?.ay||0)*.075,0,1),manual:pull}})
+  for(let i=0;i<2;i++){
+   const side=i?1:-1
+   if(seat===0)solve[i](car,wheelGrip(c.wheel,side,drive),ramp(u,side===s?.9:.75,side===s?1:.927))
+   if(side===s&&(grip||pull))solve[i](car,doorGrip(c,door,!!pull),pull||grip)
+  }
+ }
+ return {start,clear,toggle,update,pose,get active(){return !!(move||manual)},get side(){return move?.s||0},
+  get hand(){return manual?.riding?manual.weight:0},get phase(){return move?move.time/move.duration:0}}
 }

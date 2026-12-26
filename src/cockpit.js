@@ -88,6 +88,19 @@ function cluster(car,instruments,title){
 export function fitCar(car,title){
  const {eye,instruments}=car.getObjectByName('Cabin').userData
  const wheel=car.getObjectByName('Steering'),doors=['FL','FR','RL','RR'].map(k=>car.getObjectByName('Door_'+k)).filter(Boolean)
+ // Local grip centres travel with the actual hinged leaves.
+ const handles=doors.map((leaf,i)=>{
+  const s=i%2?1:-1,van=car.name==='Kombi'
+  const end=i<2?(doors[i+2]?.position.z??(car.name==='adriatic'?.63:.78)):(car.name==='velour'||car.name==='moor'?.94:Math.abs(leaf.position.x)+.06)
+  const span=van?1.22:end-leaf.position.z
+  const grip=new V(s*(van?.041:.06),van?.44:wheel.position.y+.049-leaf.position.y,van?1.03:span-.142)
+  if(!van){
+   const bar=new T.Mesh(new T.CapsuleGeometry(.016,.123,4,10),new T.MeshStandardMaterial({color:0x777a7c,metalness:.75,roughness:.27}))
+   bar.name='Exterior handle';bar.rotation.x=Math.PI/2;bar.position.copy(grip)
+   leaf.add(bar)
+  }
+  return {grip,inside:new V(-s*.134,grip.y-.042,span*.47)}
+ })
  const draw=cluster(car,instruments,title)
  const glass=[],optics=[]
  car.updateMatrixWorld(true)
@@ -117,6 +130,7 @@ export function fitCar(car,title){
  }
  const indicators=[-1,1].map(s=>{
   const mat=new T.MeshBasicMaterial({color:0xff990c,toneMapped:false})
+  mat.userData.blinker=s
   const ray=new T.Raycaster()
   for(const end of [-1,1]){
    const y0=end===1?h+.048:y+.044,x0=(x+width*.235)*s
@@ -135,7 +149,7 @@ export function fitCar(car,title){
   door.add(repeater)
   return mat
  })
- const state=car.cabin={glass,damage:0,shake:0,signal:0,blink:0,phase:0,passage:-1,
+ const state=car.cabin={glass,damage:0,shake:0,signal:0,blink:0,phase:0,pulls:new Map(),handles,wheel,
   indicate(value){
    if(value===state.signal)return
    state.signal=value;state.phase=0;state.turned=false
@@ -147,8 +161,9 @@ export function fitCar(car,title){
    state.pulse=Math.max(0,state.pulse-dt)
    if(Math.abs(state.speed)>1.5){state.open=false;state.pulse=0}
    doors.forEach((obj,i)=>{
-    const open=state.open||state.passage===i||(state.pulse>0&&i===state.door)
-    obj.rotation.y=damp(obj.rotation.y,open?(i%2?1:-1)*1.15:0,7,dt)
+    const open=state.open||(state.pulse>0&&i===state.door)
+    const pull=state.pulls.get(i)
+    obj.rotation.y=pull==null?damp(obj.rotation.y,open?(i%2?1:-1)*1.15:0,7,dt):(i%2?1:-1)*1.15*pull
    })
    wheel.rotation.z=state.steer*1.22
    state.blink=state.signal&&state.phase<.37?state.signal:0
@@ -161,7 +176,7 @@ export function fitCar(car,title){
    front.color.setHex(state.lights?0xfffce1:0x978777)
    tail.color.setHex(state.braking?0xff371e:state.lights?0xe50804:0x630905)
    reverse.visible=state.speed<-.3
-   draw(state.speed,state.lights,state.open||state.pulse>0||state.passage>=0,state.blink)
+   draw(state.speed,state.lights,state.open||state.pulse>0||state.pulls.size>0,state.blink)
   },x,y}
  state.update(0,false)
 }
