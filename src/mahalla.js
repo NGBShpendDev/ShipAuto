@@ -3,17 +3,19 @@ import {buildings,ground,PI} from './layout.js'
 
 // Textures are repeated at metre scale in Blender. Use a second, much
 // slower layer for runoff and lime staining that spans courses of stone.
-export function masonry(mats,tex){
+export function masonry(mats,tex,lamps){
  for(const mat of [mats.stone,mats.stucco,mats.brick,mats.oak]){
   mat.customProgramCacheKey=()=>mat===mats.stucco?'lime':'stone'
   mat.onBeforeCompile=s=>{
    s.uniforms.patina={value:tex.dust}
+   s.uniforms.mineralMap={value:tex.mineral}
+   s.uniforms.lampLevel=lamps
    s.vertexShader='varying vec3 localWall;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     localWall=position;
     #ifdef USE_INSTANCING
      localWall.y=(instanceMatrix*vec4(position,1.)).y;
     #endif`)
-   s.fragmentShader='varying vec3 localWall;uniform sampler2D patina;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   s.fragmentShader='varying vec3 localWall;uniform sampler2D patina,mineralMap;uniform float lampLevel;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec2 panel=vec2(localWall.x+localWall.z,localWall.y);
     float patches=texture2D(patina,panel*.31).x;
     float streaks=texture2D(patina,panel*vec2(1.25,.134)).r;
@@ -30,7 +32,17 @@ export function masonry(mats,tex){
      diffuseColor.rgb=mix(lime,mineral*1.18,moss*.72);
     `:''}
     diffuseColor.rgb*=mix(vec3(1.04),vec3(.54,.58,.44),min(.94,dampness+runoff));
-    diffuseColor.rgb*=.93+.53*patches;`)
+    vec4 chips=texture2D(mineralMap,panel*vec2(.67,.54));
+    diffuseColor.rgb*=(.93+.53*patches)*(1.+.38*(chips.b-.5));`)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+     roughnessFactor=clamp(roughnessFactor+.26*(chips.a-.58),.28,1.);`)
+    .replace('#include <opaque_fragment>',`
+     vec3 pos=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+     vec3 delta=vec3(abs(pos.x+4.)-3.25,(pos.y-2.39)*1.28,pos.z+5.05);
+     float fall=max(0.,1.-dot(delta,delta)*.115);
+     float front=smoothstep(-6.3,-5.95,pos.z);
+     outgoingLight+=vec3(1.,.489,.182)*diffuseColor.rgb*(1.95*lampLevel*fall*fall*front);
+     #include <opaque_fragment>`)
   }
  }
 }
@@ -57,7 +69,7 @@ export function glazing(lit,night){
  }
  return m
 }
-export function mahalla({lib,mats,tex,put,sign,box,iron}){
+export function mahalla({lib,mats,tex,put,sign,box,iron,wind}){
  const material=(base,color,props={})=>{
   const m=base?base.clone():new T.MeshStandardMaterial()
   m.vertexColors=true
@@ -95,7 +107,7 @@ export function mahalla({lib,mats,tex,put,sign,box,iron}){
   if(name==='Kulla')place('Oda',x,z,a)
   if(name==='Shtepia'&&i!==5)place('Shutters',x,z,a,[0xbddace,0xffc999,0xabc5e7,0xe3a879][i%4])
  }
- peppers(put,box)
+ peppers(put,box,wind)
  place('Porta',5.4,0)
  place('Dru',-7.14,8.32,PI)
  place('Dru',23,16.48,PI)
@@ -107,18 +119,22 @@ export function mahalla({lib,mats,tex,put,sign,box,iron}){
 }
 
 // A late-summer harvest hanging under the dry side of the balcony.
-function peppers(put,box){
+function peppers(put,box,wind){
  const profile=[[0,-.101],[.009,-.084],[.025,-.028],[.037,.017],[.035,.04],[.019,.054],[0,.051]]
- const pepper=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),8)
+ const pepper=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),14)
  const pos=pepper.attributes.position
  for(let i=0;i<pos.count;i++){
   const y=pos.getY(i)
-  pos.setX(i,pos.getX(i)+.027*(.05-y)**2/.023)
+  const angle=Math.atan2(pos.getX(i),pos.getZ(i))
+  const fold=1+.074*Math.cos(angle*4+y*14)+.042*Math.sin(angle*7)
+  pos.setXYZ(i,pos.getX(i)*fold+.027*(.05-y)**2/.023,y,pos.getZ(i)*fold)
  }
  pepper.computeVertexNormals()
- const fruit=new T.MeshStandardMaterial({roughness:.56})
+ const fruit=new T.MeshStandardMaterial({roughness:.39})
  const cord=new T.MeshStandardMaterial({color:0x695237})
- for(const [x,n] of [[-6.08,28],[-5.88,21],[-1.89,26],[-1.68,32],[-1.47,21]]){
+ const lines=[[-6.08,28],[-5.88,21],[-1.89,26],[-1.68,32],[-1.47,21]]
+ fruit.suspension=cord.suspension=wind?.line(lines.map(([x,n])=>[x,2.91,-4.386,.019*n,.136]))
+ for(const [x,n] of lines){
   box(cord,x,2.91-.018*n,-4.386,.009,n*.036,.009)
   for(let i=0;i<n;i++){
    const phase=i*2.4+x

@@ -1,4 +1,6 @@
+import {hairChains} from '../wind.js'
 import * as T from 'three'
+import {reading,delivery,poseStep} from './expression.js'
 import {rigHava} from './hava.js'
 import {combatRig,residentBones} from './combatPose.js'
 import {Rig} from '../../assets/openape/art/hero/rig.js'
@@ -17,7 +19,7 @@ export {rigHava}
 // Layer attention over the authored clips. Restore the previous mixer output
 // first, including joints with constant or missing animation tracks.
 export function residentMotion({root,animations},seed){
-  const bones=residentBones(root)
+  const bones=residentBones(root),hair=hairChains(root)
   const fight=combatRig(root,bones),hand=root.getObjectByName('Pocket hand')
   const saved=Object.values(bones).filter(Boolean).map(b=>({b,q:new T.Quaternion(),p:new T.Vector3()}))
   let restore=false
@@ -38,10 +40,11 @@ export function residentMotion({root,animations},seed){
     }})
   }
   let near=false,cooldown=0,age=10,count=0,gesture,attention=0
-  return (dt,t,{distance,look,combat})=>{
+  return (dt,t,{distance,look,combat,traversal,talking})=>{
+    hair?.restore()
     if(hand){
-      hand.visible=!!combat
-      hand.scale.y=smoothstep(combat?.weight||0,.02,.58)
+      hand.visible=!!(combat||traversal)
+      hand.scale.y=traversal?1:smoothstep(combat?.weight||0,.02,.58)
     }
     if(restore){
       for(const {b,q,p} of saved){b.position.copy(p);b.quaternion.copy(q)}
@@ -81,7 +84,7 @@ export function residentMotion({root,animations},seed){
     const error=(look??0)-attention
     attention=T.MathUtils.damp(attention,look??0,5,dt)
     const f=sample(dt,t,{speed:0,lookYaw:look,headingError:error})
-    const nod=age<1.2?.082*sin(age*7)*sin(PI*age/1.2):0
+    const nod=(age<1.2?.082*sin(age*7)*sin(PI*age/1.2):0)+.058*(talking?.beat||0)
     const [waist,chest,neck,head,left,right]=layers
     const yaw=f.twist+f.yaw,lean=f.lean-.048
     waist.add(.36*lean*weight,.42*yaw*weight,weight*(f.roll-.54*f.shift))
@@ -90,11 +93,12 @@ export function residentMotion({root,animations},seed){
     head.add((nod+.68*(f.nod+.04))*weight,.68*f.gaze*weight,.62*f.tilt*weight)
     left.add(0,-weight*f.limbs[0].glide,weight*f.limbs[0].shrug)
     right.add(0,weight*f.limbs[1].glide,-weight*f.limbs[1].shrug)
-    if(combat){
+    if(combat||traversal){
       for(const {b,q,p} of saved){p.copy(b.position);q.copy(b.quaternion)}
       restore=true
-      fight(combat,t)
+      fight(traversal||combat,t)
     }
+    hair?.move(t,dt)
   }
 }
 
@@ -136,7 +140,8 @@ export function residents(scene,models,cars){
   group.name='Residents'
   scene.add(group)
   rigHava(models.Hava.root)
-  let active=[],district
+  let active=[],district,cue,caption
+  function speak(line,t,node){cue=reading(line,t);caption=node}
   function create(name){
     let root,motion
     if(models[name]){
@@ -180,12 +185,14 @@ export function residents(scene,models,cars){
       for(let i=1;i<=steps;i++)update(t-dt+i*dt/steps,dt/steps,focus,floor)
       return
     }
+    if(cue&&(t-cue.start>=cue.end||caption?.isConnected===false))cue=null
     for(const npc of active){
       const {root,motion,stop,end}=npc,p=root.position
       const dx=focus.x-p.x,dz=focus.z-p.z,distance=hypot(dx,dz)
       root.visible=distance<74
-      if(!root.visible)continue
+      if(!root.visible){npc.due=null;npc.elapsed=0;continue}
       if(root.combat){
+        npc.elapsed=0;npc.due=null
         motion(dt,t,{speed:0,distance,floor,combat:root.combat})
         continue
       }
@@ -212,21 +219,24 @@ export function residents(scene,models,cars){
           }
         }
       }
+      const talking=cue?.name===root.name?delivery(cue,t):null
+      const step=poseStep(npc,dt,distance,!!talking)
+      if(!step)continue
       const bearing=angle(root.rotation.y,atan2(dx,dz))
       const look=distance<6&&Math.abs(bearing)<1.72?clamp(bearing,-.82,.82)*(1-smoothstep(distance,4,6)):null
       if(distance>6)npc.greeted=false
-      npc.age+=dt
+      npc.age+=step
       if(!npc.greeted&&distance<3.9&&look!=null&&npc.age>7){
         npc.age=0
         npc.greeted=true
       }
       const acknowledge=npc.age<1.15?sin(npc.age*7.8)*sin(PI*npc.age/1.15):0
-      motion(dt,t,{speed,turnRate,headingError,distance,look,floor,acknowledge})
+      motion(step,t,{speed,turnRate,headingError,distance,look,floor,acknowledge,talking})
     }
   }
   function blocked(x,z,r){
     return active.some(({root:{position:p}})=>hypot(x-p.x,z-p.z)<r+.34)
   }
   enter('Gumnshita',ground)
-  return {group,enter,update,blocked}
+  return {group,enter,update,blocked,speak}
 }

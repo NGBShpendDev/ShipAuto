@@ -17,7 +17,8 @@ export function districts(scene, world) {
         scene.children.some(light => light.target === node)) continue
     village.add(node)
   }
-  addShops(village,'Gumnshita')
+  const doors=new WeakMap()
+  doors.set(village,addShops(village,'Gumnshita'))
   scene.add(village)
   let name = 'Gumnshita', root = village, map
   const cache = new Map()
@@ -47,7 +48,7 @@ export function districts(scene, world) {
       })
       group.marketWeather=marketWeather(group.getObjectByName('Gjlian market'))
     }
-    addShops(group,city)
+    doors.set(group,addShops(group,city))
     group.visible = false
     scene.add(group)
     return { group, data }
@@ -129,6 +130,7 @@ export function districts(scene, world) {
   }
   let previousObjective
   function update(dt,focus,wet,night,objective){
+    doors.get(root)(focus,dt)
     const answer=previousObjective==='peppers'&&objective==='promise'
     previousObjective=objective
     if(name!=='Gjlian')return

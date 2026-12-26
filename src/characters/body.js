@@ -1,3 +1,4 @@
+import {strandWind} from '../wind.js'
 import * as T from 'three'
 import encoded from '../../assets/people/geometry.js'
 
@@ -29,6 +30,52 @@ function smoothLocks(points,indices){
     if(degree[i]<4)continue
     for(let k=3*i;k<3*i+3;k++)points[k]+=.34*(sum[k]/degree[i]-points[k])
   }
+}
+
+// The topology is immutable across body shapes. Share CPU arrays, but keep
+// each geometry's attribute wrappers (and GPU disposal lifetime) independent.
+const bindings=new WeakMap()
+function binding(part){
+  if(bindings.has(part))return bindings.get(part)
+  const count=part.uv.length/2,indices=new Uint16Array(count*4)
+  const values=new Float32Array(count*4),uv=new Float32Array(count*2)
+  for(let i=0;i<count;i++){
+    const w=part===base?weights[base.refs[i]]:part.skin[i]
+    let total=0
+    for(let j=1;j<w.length;j+=2)total+=w[j]
+    if(!total)values[4*i]=1
+    else for(let j=0;j<w.length;j+=2){
+      indices[4*i+j/2]=w[j]
+      values[4*i+j/2]=w[j+1]/total
+    }
+    uv[2*i]=part.uv[2*i]/65535
+    uv[2*i+1]=part.uv[2*i+1]/65535
+  }
+  const data={indices,values,uv,index:part===base?null:new Uint16Array(part.tri)}
+  bindings.set(part,data)
+  return data
+}
+
+// Accumulate face areas directly into the original vertex ids, so a UV
+// split cannot leave a lighting seam or bias the result towards thin faces.
+function normals(pos,index,refs){
+  const out=new Float32Array(pos.length),sum=refs?new Float32Array(base.xyz.length):out
+  for(let i=0;i<index.length;i+=3){
+    const a=index[i],b=index[i+1],c=index[i+2],p=a*3,q=b*3,r=c*3
+    const x=pos[q]-pos[p],y=pos[q+1]-pos[p+1],z=pos[q+2]-pos[p+2]
+    const u=pos[r]-pos[p],v=pos[r+1]-pos[p+1],w=pos[r+2]-pos[p+2]
+    const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u
+    for(let j=i;j<i+3;j++){
+      const k=(refs?refs[index[j]]:index[j])*3
+      sum[k]+=nx;sum[k+1]+=ny;sum[k+2]+=nz
+    }
+  }
+  for(let i=0;i<out.length;i+=3){
+    const j=refs?refs[i/3]*3:i,x=sum[j],y=sum[j+1],z=sum[j+2]
+    const d=1/(Math.sqrt(x*x+y*y+z*z)||1)
+    out[i]=x*d;out[i+1]=y*d;out[i+2]=z*d
+  }
+  return new T.BufferAttribute(out,3)
 }
 
 function sculpt(a,sex){
@@ -146,39 +193,25 @@ export function body(a){
   }
   function mesh(name,pos,mat,tri){
     const skin=name==='skin',part=skin?base:parts[name]
-    const count=pos.length/3,indices=new Uint16Array(count*4),values=new Float32Array(count*4)
-    for(let i=0;i<count;i++){
-      pos[3*i]*=scale;pos[3*i+1]=(pos[3*i+1]-ground)*scale;pos[3*i+2]*=scale
-      const w=skin?weights[base.refs[i]]:part.skin[i]
-      for(let j=0;j<w.length;j+=2){
-        indices[i*4+j/2]=w[j]
-        values[i*4+j/2]=w[j+1]/10000
-      }
+    const count=pos.length/3,{uv,index,indices,values}=binding(part)
+    for(let i=0;i<pos.length;i+=3){
+      pos[i]*=scale;pos[i+1]=(pos[i+1]-ground)*scale;pos[i+2]*=scale
     }
     const g=new T.BufferGeometry()
-    g.setIndex(tri||part.tri)
+    g.setIndex(new T.BufferAttribute(tri||index,1))
     g.setAttribute('position',new T.BufferAttribute(pos,3))
-    g.setAttribute('uv',new T.Float32BufferAttribute(part.uv,2))
-    const uv=g.attributes.uv
-    for(let i=0;i<uv.array.length;i++)uv.array[i]/=65535
+    g.setAttribute('uv',new T.BufferAttribute(uv,2))
     g.setAttribute('skinIndex',new T.BufferAttribute(indices,4))
     g.setAttribute('skinWeight',new T.BufferAttribute(values,4))
-    g.computeVertexNormals()
     if(name==='hair2'){
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(pos.length),3))
       // Light the curls as one volume instead of shading each card edge.
       const normal=g.attributes.normal
       for(let i=0;i<count;i++){
         normal.setXYZ(i,pos[3*i],pos[3*i+1]-eyePosition.y,pos[3*i+2]-rest.head.z)
       }
       g.normalizeNormals()
-    }
-    if(skin){
-      // Weld normals across UV seams without welding the texture coordinates.
-      const n=g.attributes.normal.array,sums=new Float32Array(p.length)
-      for(let i=0;i<count;i++)for(let k=0;k<3;k++)sums[base.refs[i]*3+k]+=n[3*i+k]
-      for(let i=0;i<count;i++)for(let k=0;k<3;k++)n[3*i+k]=sums[base.refs[i]*3+k]
-      g.normalizeNormals()
-    }
+    }else g.setAttribute('normal',normals(pos,g.index.array,skin?base.refs:null))
     // The actor disposes each unique fitted material on rebuild.
     mat.addEventListener('dispose',()=>g.dispose())
     if(skin||name==='fineLashes')eyelids(g,pos)
@@ -186,9 +219,10 @@ export function body(a){
     if(obj.morphTargetInfluences)lids.push(obj)
     obj.name=name
     obj.bind(skeleton,new T.Matrix4())
-    obj.normalizeSkinWeights()
+    // Cover extended arms, weapons and a full stride without skinning every
+    // vertex for a bounding sphere. The model origin is between the feet.
+    obj.boundingSphere=new T.Sphere(new V(0,height*.52,0),height*.91)
     obj.castShadow=obj.receiveShadow=true
-    obj.frustumCulled=false
     model.add(obj)
     return obj
   }
@@ -206,17 +240,18 @@ export function body(a){
     if(top==='tunic')cover('shirt',(y,x)=>y>.5&&(x>.68||y<3.7))
     cover(bottom==='cargo'?'jeans':bottom,y=>y<=.5)
     cover(shoe,()=>true)
-    const skin=new Float32Array(base.refs.length*3),tri=[]
+    const skin=new Float32Array(base.refs.length*3),tri=new Uint16Array(base.tri.length)
+    let used=0
     base.refs.forEach((id,i)=>{
       const y=base.xyz[id*3+1]
       if(y<1.9&&y>(bottom==='shorts'?-.25:-6.6)&&Math.abs(base.xyz[3*id])<3)hide[id]=1
-      skin.set(p.subarray(3*id,3*id+3),i*3)
+      skin[i*3]=p[id*3];skin[i*3+1]=p[id*3+1];skin[i*3+2]=p[id*3+2]
     })
     for(let i=0;i<base.tri.length;i+=3){
       const x=base.tri[i],y=base.tri[i+1],z=base.tri[i+2]
-      if(!(hide[base.refs[x]]&&hide[base.refs[y]]&&hide[base.refs[z]]))tri.push(x,y,z)
+      if(!(hide[base.refs[x]]&&hide[base.refs[y]]&&hide[base.refs[z]])){tri[used++]=x;tri[used++]=y;tri[used++]=z}
     }
-    mesh('skin',skin,material('skin',sex),tri)
+    mesh('skin',skin,material('skin',sex),tri.subarray(0,used))
     for(const [part,area] of [[top,'top'],[bottom,'bottom'],[shoe,'shoes'],['eye','eyes'],['brow'+a.brows,'brows'],['fineLashes','lashes']]){
       const points=area==='shoes'?shoes:fit(part)
       if(part==='stripe'){
@@ -242,6 +277,7 @@ export function body(a){
       if([10,11,16].includes(cut))smoothLocks(positions,parts[hair].tri)
       if(a.hat)for(let i=1;i<positions.length;i+=3)positions[i]=Math.min(positions[i],p[881*3+1]-.03)
       const strands=mesh(hair,positions,material('hair',hair))
+      strandWind(strands,eyePosition.y)
       if([3,5,6,10,11,12,15,16].includes(cut)){
         // Let the lengths fall over the garment instead of following the
         // bare back. Ease the offset in below the nape to keep the roots fixed.

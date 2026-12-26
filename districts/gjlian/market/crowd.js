@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js'
 import {rebuild,portraitMaps} from '../portraits.js'
 import {detail,reachArm} from './performance.js'
-import {conversation,sample,pepper} from './exchange.js'
+import {conversation,sample,pepper,contact} from './exchange.js'
 async function standalone(paints){
   const [{human},{initial},{palette},shapes]=await Promise.all([
     import('./people/human.js'),import('./people/catalog.js'),import('./people/surfaces.js'),import('./people/shapes.js')
@@ -140,16 +140,17 @@ export async function crowd(paletteOverride,library){
       }
       const {speak,answer,down,reach:amount}=beat
       state.lookYaw=beat.side*.37+.062*sin(1.71*t)
-      let pose,tilt,pressure
+      let pose,tilt,pressure,turn
       if(reach){
         const pass=sample(beat.t)
         const S=T.MathUtils.smoothstep
         const close=(a,b)=>S(beat.t,a,a+.31)*(1-S(beat.t,b-.28,b))
-        pressure=seller?close(1.64,6.43)+close(9.62,11.98):close(5.07,10.66)
+        pressure=seller?close(1.64,6.43)+close(9.81,11.98):close(5.07,10.66)
         tilt=pass[3]*.42
+        turn=.45*S(beat.t,7.1,8.58)*(1-S(beat.t,8.65,9.62))
         if(seller){
           fruit.position.set(pass[0],pass[1],pass[2])
-          fruit.rotation.set(0,.13+.51*S(beat.t,7.1,8.58)*(1-S(beat.t,9.8,11.1)),tilt,'ZXY')
+          fruit.rotation.set(0,.13+turn,tilt,'ZXY')
         }
         const h=seller?.044:-.047
         target.set(pass[0]-sin(tilt)*h,pass[1]+cos(tilt)*h,pass[2])
@@ -184,7 +185,7 @@ export async function crowd(paletteOverride,library){
         }
         if(reach){
           const gap=Math.abs(fruit.position.z-pz)
-          const bend=amount*(.063+T.MathUtils.smoothstep(gap,.46,.9)*.66)
+          const bend=amount*(.063+T.MathUtils.smoothstep(gap,.46,.9)*.71)
           f.lean+=bend
           // Counter-rotate at the neck as the torso leans. The shopper
           // alternates between the vendor's eyes and the sample in her hand.
@@ -205,7 +206,7 @@ export async function crowd(paletteOverride,library){
         if(bag){l.arm*=.44;l.elbow=-.16;l.spread=.208;l.curl=1.3}
       }
       rig.motion(dt,time,state)
-      if(reach)reach(target,amount,root,pressure,seller,tilt)
+      if(reach)reach(target,amount,root,pressure,seller,tilt,turn)
       animate(dt,t,beat,pose)
       if(bag){
         const palm=rig.bones.hand_l
@@ -226,6 +227,8 @@ export async function crowd(paletteOverride,library){
     return update
   })
   group.add(fruit)
+  const shadeContact=contact(fruit,[group.children[0],group.children[7]])
+  shadeContact()
   await Promise.all([paints?.ready(),maps.ready()])
   let time=0,replyAge=Infinity
   const pedestrians=group.children.filter((_,i)=>residents[i]&&residents[i][3]!=='seller')
@@ -238,5 +241,6 @@ export async function crowd(paletteOverride,library){
     replyAge+=dt
     const reply=T.MathUtils.smoothstep(replyAge,0,.34)*(1-T.MathUtils.smoothstep(replyAge,4.2,4.85))
     for(const pose of people)pose(dt,time,focus,reply)
+    shadeContact()
   }}
 }

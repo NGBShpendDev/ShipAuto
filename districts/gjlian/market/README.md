@@ -2,7 +2,9 @@
 
 The local ShipAuto campaign loads this market in Gjlian. Run `node server.mjs` from the project root and continue to the pepper stall in **The travelling microphone**. On foot, press **V** for eye level and hold the right mouse button to focus. Scroll while holding it to adjust the close-up between 10° and 38°. The next press starts at 24°. Press **E** at the recording prompt for Rrahman’s reply. Press **V** again to return to third person. The original district remains available separately. Deployment is unchanged.
 
-[Close-up campaign walkthrough](../../../previews/Gjlian-Portraits.mp4) · [Shopper](../../../previews/Gjlian-Shopper.jpg) · [Vendor](../../../previews/Gjlian-Vendor.jpg) · [Handoff](../../../previews/Gjlian-Exchange.jpg)
+[In-game contact and portrait walkthrough](../../../previews/Gjlian-Counter.mp4) · [Grip](../../../previews/Gjlian-Grip.jpg) · [Shopper](../../../previews/Gjlian-Inspection.jpg) · [Rrahman](../../../previews/Gjlian-Reply.jpg)
+
+[Previous close-up campaign walkthrough](../../../previews/Gjlian-Portraits.mp4) · [Shopper](../../../previews/Gjlian-Shopper.jpg) · [Vendor](../../../previews/Gjlian-Vendor.jpg) · [Handoff](../../../previews/Gjlian-Exchange.jpg)
 
 [Earlier full-game walkthrough](../../../previews/Gjlian-Gameplay.mp4) · [Handoff](../../../previews/Gjlian-Handoff.jpg) · [Campaign reply](../../../previews/Gjlian-Rrahman.jpg)
 
@@ -12,7 +14,11 @@ The silent recording uses a fresh solo campaign on a temporary SQLite database. 
 
 [Portraits](../portraits.js) adds geometry to the dressed, skinned meshes before the expression targets are built. Shared edge midpoints carry interpolated weights, UVs and eyelid deltas. The fitted meshes include asymmetric cheeks, lower lids, folds by the nose and changes in depth around the lips. Each actor receives the shape pass. The 13 at the stalls have extra topology, with the most detail on the three people at the pepper counter.
 
-[Grooming](../groom.js) fits the hairline, sweeps the fringe back from the eyes and layers curved, tapered fibers over the mapped hairstyles. The vendor’s jaw motion follows his speech. [The apron](../apron.js) samples the underlying posed shirt weights for the woven bib, straps, stitching, pocket and hardware. The fabric shader adds filtered weave at close range. The script places wrinkles at elbows, knees and waist level. This uses fitted meshes and scripted deformations. Clipping and visible hair cards remain possible.
+[Grooming](../groom.js) traces the vendor’s and shopper’s short hairs to the forehead and temple triangles. A shared distance field blends the scalp tint and the edge of the longer locks. The braid uses the shared wind motion. [Skin shading](performance.js) softens the light at the boundary of the lit and shaded parts of the face. It models the longer scattering distance of red light with an approximation per light. Pore normals fade with distance.
+
+[The handoff](exchange.js) uses the same lobed surface for the visible pepper and the contact tests. The wrists turn with the sample during inspection. The fingers open before the wrist withdraws. Local shadows track the ten distal finger joints. Run `node --test tests/gjlian-market.test.mjs` at the project root to check the posed palm and finger vertices during approach and release. At each transfer the test checks that each of the ten pads has a vertex within 2 mm of the modeled peel. It allows up to 2.5 mm of penetration during the sampled frames. The test uses a radial estimate and does not simulate soft tissue.
+
+The shopper’s fringe sweeps back from the eyes. The vendor’s jaw motion follows his speech. [The apron](../apron.js) samples the underlying posed shirt weights for the woven bib, straps, stitching, pocket and hardware. The fabric shader adds filtered weave at close range. The script places wrinkles at elbows, knees and waist level. This uses fitted meshes and scripted deformations. Clipping and visible hair cards remain possible.
 
 [Gjlian-Pedestrians.blend](Gjlian-Pedestrians.blend) contains a separate editable, static study of the two main characters and the sample at 5.70 s. It includes 25 meshes in three collections and 14 packed images. The source of animation, custom materials and final lighting is the game. Blender’s materials approximate the live shaders.
 
@@ -30,11 +36,11 @@ From this directory, run `node ../preview-server.mjs` and open [the walkable pre
 
 ![The handoff at the pepper stall](stills/three-exchange.jpg)
 
-[Play the 24-second walkthrough](http://127.0.0.1:4384/market/index.html?tour) or [open the recorded MP4](stills/market-walk.mp4). Click the canvas or press a movement key to leave the tour. The recording uses the same scene, camera path and animations, advanced at a fixed 30 frames per second. The continuous live camera rate depends on hardware.
+[Play the standalone 24-second walkthrough](http://127.0.0.1:4384/market/index.html?tour) or [open the earlier standalone recording](stills/market-walk.mp4). Click the canvas or press a movement key to leave the tour. The recording uses the same scene, camera path and animations, advanced at a fixed 30 frames per second. The continuous live camera rate depends on hardware.
 
 Use WASD or the arrows to move, drag to look and hold Shift to walk faster. On touch screens hold Walk or Back while dragging the scene. Press 1–6 for the square, Rrahman's stall, the café entrance, the bar, the fountain and the close view of the exchange. T cycles daylight, sunset, night and rain. H hides or restores the interface. Walking is confined to the review block.
 
-Inspect the [square](stills/three-square.jpg), [shopper](stills/three-inspection.jpg), [pepper stand](stills/three-peppers.jpg), [square at sunset](stills/three-dusk.jpg) and [café entrance](stills/three-sunset.jpg). The MP4 and the Three.js stills are captures of the running scene in Chrome. The [square](stills/square.jpg), [fountain approach](stills/pazari.jpg), [peppers](stills/peppers.jpg) and [café](stills/cafe.jpg) stills are separate offline Cycles renders of the same market geometry. Only the Three.js preview includes the neighboring Phase 3 blocks, people and animated wind. The first-person camera sits 1.66 m above the paving.
+Inspect the [square](stills/three-square.jpg), [shopper](stills/three-inspection.jpg), [pepper stand](stills/three-peppers.jpg), [square at sunset](stills/three-dusk.jpg) and [café entrance](stills/three-sunset.jpg). These standalone stills and the standalone MP4 show a previous build in Chrome. The [square](stills/square.jpg), [fountain approach](stills/pazari.jpg), [peppers](stills/peppers.jpg) and [café](stills/cafe.jpg) stills are separate offline Cycles renders of the same market geometry. Only the Three.js preview includes the neighboring Phase 3 blocks, people and animated wind. The first-person camera sits 1.66 m above the paving.
 
 ## Street details
 

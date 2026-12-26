@@ -1,36 +1,67 @@
 ;(()=>{
   const front=document.getElementById('loading')
-  const play=document.getElementById('startGame')
+  const nav=document.getElementById('frontActions')
   const line=document.getElementById('loadline')
-  let queued=false
-  const ready=()=>{
-    if(!front.classList.contains('ready'))return
-    observer.disconnect()
-    performance.mark('village-ready')
-    play.removeEventListener('click',queue,true)
-    window.removeEventListener('keydown',enter,true)
-    if(queued&&!front.hidden)play.click()
+  const items=[...nav.children]
+  let queued=null
+  const title=document.body.classList.contains('atTitle')
+  function select(item){
+    for(const button of items)button.classList.toggle('picked',button===item)
   }
-  const observer=new MutationObserver(ready)
-  observer.observe(front,{attributes:true,attributeFilter:['class']})
-  function queue(event){
+  function queue(item){
+    if(queued)delete queued.dataset.queued
+    queued=item
+    if(item){
+      select(item)
+      item.dataset.queued=''
+      line.dataset.action=item.textContent.trim()
+    }else delete line.dataset.action
+    line.dispatchEvent(new Event('progress'))
+  }
+  function click(event){
+    const item=event.target.closest('button')
+    if(!items.includes(item))return
     event.preventDefault()
     event.stopImmediatePropagation()
-    queued=true
-    play.lastChild.textContent='Starting…'
+    queue(item)
   }
-  function enter(event){
-    if(event.key==='Enter'&&!event.repeat)queue(event)
+  function key(event){
+    if(!['Enter','ArrowDown','ArrowUp','Escape'].includes(event.key))return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if(event.repeat)return
+    const index=Math.max(0,items.indexOf(document.activeElement))
+    if(event.key==='Enter')queue(items[index])
+    else if(event.key==='Escape')queue(null)
+    else items[(index+items.length+(event.key==='ArrowDown'?1:-1))%items.length].focus()
   }
-  if(document.body.classList.contains('atTitle')){
-    play.classList.add('picked')
-    play.addEventListener('click',queue,true)
-    window.addEventListener('keydown',enter,true)
+  function focus(event){select(event.target)}
+  function cleanup(){
+    observer.disconnect()
+    nav.removeEventListener('click',click,true)
+    nav.removeEventListener('focusin',focus)
+    window.removeEventListener('keydown',key,true)
+    if(queued)delete queued.dataset.queued
+  }
+  const observer=new MutationObserver(()=>{
+    if(!front.classList.contains('ready'))return
+    const choice=queued
+    cleanup()
+    performance.mark('village-ready')
+    if(choice&&!front.hidden)choice.click()
+  })
+  observer.observe(front,{attributes:true,attributeFilter:['class']})
+  if(title){
+    front.append(line)
+    select(items[0])
+    nav.addEventListener('click',click,true)
+    nav.addEventListener('focusin',focus)
+    window.addEventListener('keydown',key,true)
     performance.mark('play-available')
   }
   function failed(error){
     console.error(error)
-    observer.disconnect()
+    cleanup()
     line.dataset.failed='true'
     line.textContent='Could not load the game. '
     const retry=document.createElement('a')
@@ -38,8 +69,7 @@
     retry.textContent='Retry'
     retry.onclick=e=>{e.preventDefault();location.reload()}
     line.append(retry)
-    play.hidden=true
-    window.removeEventListener('keydown',enter,true)
+    nav.hidden=true
   }
-  import('./src/packs.js').then(()=>import('./src/game.js')).catch(failed)
+  Promise.all([import('./src/packs.js'),import('./src/game.js')]).catch(failed)
 })()

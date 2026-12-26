@@ -28,7 +28,7 @@ function icon(el,id,label){
  el.insertAdjacentHTML('afterbegin','<svg class="uiIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[id]+'"/></svg>')
 }
 const controls={
- 'On foot':[['W A S D','Move'],['Shift','Sprint'],['Space','Jump'],['Mouse','Drag to look, click to capture'],['← →','Turn camera'],['V','Change view'],['E','Interact at the gold marker'],['F','Enter a nearby vehicle'],['U','Locate the clothing shop or barber'],['C','Character and wardrobe']],
+ 'On foot':[['W A S D','Move'],['Shift','Sprint'],['Space','Jump, vault or catch a ledge'],['W / S','Pull up or drop from a ledge'],['Mouse','Drag to look, click to capture'],['← →','Turn camera'],['V','Change view'],['E','Interact at the gold marker'],['F','Enter a nearby vehicle'],['U','Locate the clothing shop or barber'],['C','Character and wardrobe']],
  Driving:[['W S','Accelerate and reverse'],['A D','Steer'],['Space','Brake'],['Shift','Tap in a turn to drift, then countersteer'],['V','Change view'],['O','Doors'],['L','Headlights'],['Z X','Left and right signals'],['J','Hazards'],['G','Repair when stopped'],['R','Recover a village car outside a campaign'],['F','Exit when stopped']],
  'Story & co-op':[['M','Story, routes, journal and photos'],['Q','Follow a nearby route'],['E','Interact or travel at a gate'],['F','Take an available seat'],['E','Take a vacant wheel as a passenger'],['H','Home, garage and friends'],['I','Atlas, neighbours and postcards'],['Enter','Talk to a neighbour or use the radio desk'],['Y','Touring action'],['P','Auto play or take over'],['Space','Pause or resume Auto play'],['T','Rain'],['N','Day or night']],
  Melee:[['3','Fighting stance'],['LMB K','Punch'],['J','Front kick'],['RMB L','Hold block'],['A D + X','Dodge left or right'],['0','Relax']],

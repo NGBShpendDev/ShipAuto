@@ -1,3 +1,4 @@
+import {pavingDetail,pavingNormal,lamplight} from '../surfaces.js'
 import * as T from 'three'
 
 // One shared low-resolution mirror for city streets. Project the last
@@ -55,7 +56,8 @@ export function streetMirror(renderer,scene,low){
 }
 
 export function pavement(m,u,mirror,tex,road){
- m.customProgramCacheKey=()=>road?'street-tarmac-2':'street-stone-2'
+ const tiles=m.name==='Pavers'
+ m.customProgramCacheKey=()=>road?'street-tarmac-3':tiles?'street-tile-3':'street-stone-3'
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,mirror,{aggregate:{value:road?tex.road:tex.court},grit:{value:tex.dust}})
   s.vertexShader='varying vec3 streetPoint;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -64,21 +66,24 @@ export function pavement(m,u,mirror,tex,road){
   `)
   s.fragmentShader=`
    varying vec3 streetPoint;
-   uniform sampler2D streetImage,aggregate,grit,streetPools;
+   uniform sampler2D streetImage,aggregate,grit,streetPools,groundLight,mineralMap;
+   uniform float lampLevel;
    uniform float streetWet,streetDark,streetTime,mirrorFade;
    uniform mat4 streetVP;
   `+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    vec2 p=streetPoint.xz;
+   ${pavingDetail(road,tiles)}
    float speck=texture2D(aggregate,p*.24).r;
    float coarse=texture2D(grit,p*.079).g;
    float silt=texture2D(grit,p*.37+vec2(.51,.33)).r;
    float basin=clamp((coarse*.67+silt*.33)*4.5,0.,1.);
-   float sheen=streetWet*smoothstep(.17,.79,basin);
+   float sheen=streetWet*smoothstep(.22,.84,basin+.21*(stoneVeil.a-.5));
    diffuseColor.rgb*=clamp(.74+1.37*speck+.43*coarse,.6,1.22)*(1.-.28*streetWet-.26*sheen);
-   roughnessFactor=mix(clamp(.79+speck*.35,.64,.95),.14+.09*speck,sheen);
+   roughnessFactor=mix(clamp(${road?'.87':'.73'}-.42*polish+.1*speck-.18*streetWet,.26,.92),.105+.11*speck,sheen);
   `).replace('#include <normal_fragment_maps>',`
    #include <normal_fragment_maps>
+   ${pavingNormal(road)}
    vec2 flow=vec2(0.);
    if(streetWet>.02){
     vec2 cell=p*2.25;
@@ -92,8 +97,7 @@ export function pavement(m,u,mirror,tex,road){
     normal=normalize(mix(normal,water,sheen*.81));
    }
   `).replace('#include <opaque_fragment>',`
-   vec3 pool=texture2D(streetPools,(p+128.)/256.).rgb;
-   outgoingLight+=pool*(.028+streetDark*.52)*(.21+diffuseColor.rgb*1.64);
+   ${lamplight}
    if(mirrorFade>.01&&streetWet>.02){
     vec4 projected=streetVP*vec4(streetPoint,1.);
     vec2 uv=projected.xy/projected.w*.5+.5;

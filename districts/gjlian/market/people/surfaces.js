@@ -18,14 +18,16 @@ export function surfaces(a,{eye,rest,height},texture){
     if(kind==='skin')skin(mat,a,eye,rest,height)
     else if(kind==='eyes'){
       // The atlas puts the clear corneal shell in the lower right corner.
-      // Shade the iris beneath it, including a small soft reflected light.
+      // A shaded iris underneath and a view-dependent glint in animateFace.
       mat.roughness=.29
       shade(mat,'iris',{eye},`
         if(vMapUv.x>.84 && vMapUv.y<.16)discard;
         vec2 center=vMapUv.x+vMapUv.y>1.?vec2(.707,.702):vec2(.29,.29);
-        float highlight=1.-smoothstep(.006,.022,length(vMapUv-center-vec2(.038,.041)));
-        float lid=1.-.56*smoothstep(.0,.006,bindPoint.y-eye.y);
-        diffuseColor.rgb=diffuseColor.rgb*1.25*lid+highlight*.88;`)
+        float radius=length(vMapUv-center);
+        float ring=smoothstep(.075,.103,radius)*(1.-smoothstep(.103,.13,radius));
+        float lid=1.-.48*smoothstep(.0,.006,bindPoint.y-eye.y);
+        diffuseColor.rgb*=1.26*lid*(1.-.28*ring);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.95,.88,.86),smoothstep(.11,.25,radius));`)
     }else if(strands){
       mat.side=T.DoubleSide
       mat.alphaTest=kind==='hair'?.19:kind==='beard'?.33-.002*(a.beardDensity??50):.29

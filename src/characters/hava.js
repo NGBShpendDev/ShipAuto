@@ -4,14 +4,21 @@ const {smoothstep}=MathUtils
 // Identify the two boots below the crotch seam, then the sleeves below the
 // armpits. The scan has crossed legs and UV splits, so a left/right plane
 // alone would bind parts of the same boot to opposite ankles.
-function regions(geometry,cut){
+function seamIds(geometry){
   const p=geometry.attributes.position,tri=geometry.index.array
   const weld=new Map(),id=new Int32Array(p.count)
   for(let i=0;i<p.count;i++){
-    const key=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*1e5)).join()
+    // The scan spans less than one metre on X and Z. Pack its 10 µm
+    // grid into an exact integer (17 bits each for X and Z, 18 for Y).
+    const key=(Math.round(p.getY(i)*1e5)*131072+Math.round(p.getX(i)*1e5))*131072+Math.round(p.getZ(i)*1e5)
     if(!weld.has(key))weld.set(key,i)
     id[i]=weld.get(key)
   }
+  return id
+}
+
+function regions(geometry,cut,welded){
+  const p=geometry.attributes.position,tri=geometry.index.array,id=welded.slice()
   function find(i){
     while(id[i]!==i){id[i]=id[id[i]];i=id[i]}
     return i
@@ -34,12 +41,12 @@ function regions(geometry,cut){
 
 // Diffuse the shoulder weights across connected triangles, including
 // duplicate vertices along UV seams. Keep nearby jacket surfaces separate.
-function soften(g,ids,weights){
+function soften(g,ids,weights,welded){
   const p=g.attributes.position,tri=g.index.array,seams=new Map(),vertices=[]
   for(let i=0;i<p.count;i++){
     const y=p.getY(i)
     if(y<1.06||y>1.39)continue
-    const key=[p.getX(i),y,p.getZ(i)].map(v=>Math.round(v*1e5)).join()
+    const key=welded[i]
     if(!seams.has(key))seams.set(key,{ids:[i],adjacent:new Set()})
     else seams.get(key).ids.push(i)
     vertices[i]=seams.get(key)
@@ -48,21 +55,45 @@ function soften(g,ids,weights){
     const a=vertices[tri[i+k]],b=vertices[tri[i+(k+1)%3]]
     if(a&&b){a.adjacent.add(b);b.adjacent.add(a)}
   }
+  // Eight neighbouring triangles usually touch the same few bones. Reuse
+  // the scratch space for all six diffusion passes, keeping tie order stable.
+  const totals=new Float64Array(24),touched=new Uint8Array(24)
+  let n=0
+  function include(index,w){
+    for(let j=4*index;j<4*index+4;j++){
+      if(!weights[j])continue
+      const id=ids[j]
+      if(!totals[id])touched[n++]=id
+      totals[id]+=w*weights[j]
+    }
+  }
+  const nextIds=new Uint16Array(ids.length),nextWeights=new Float32Array(weights.length)
   for(let pass=0;pass<6;pass++){
     for(const node of seams.values()){
-      const sum=new Map(),i=node.ids[0]
-      function include(index,w){
-        for(let j=4*index;j<4*index+4;j++)if(weights[j])sum.set(ids[j],(sum.get(ids[j])||0)+w*weights[j])
-      }
+      const i=node.ids[0]
       include(i,node.adjacent.size||1)
       for(const other of node.adjacent)include(other.ids[0],1)
-      node.next=Array.from(sum).sort((a,b)=>b[1]-a[1]).slice(0,4)
+      for(let j=1;j<n;j++){
+        const id=touched[j]
+        let k=j
+        while(k&&totals[touched[k-1]]<totals[id]){
+          touched[k]=touched[k-1];k--
+        }
+        touched[k]=id
+      }
+      let total=0
+      for(let k=0;k<Math.min(n,4);k++)total+=totals[touched[k]]
+      for(let k=0;k<4;k++){
+        nextIds[4*i+k]=k<n?touched[k]:0
+        nextWeights[4*i+k]=k<n?totals[touched[k]]/total:0
+      }
+      while(n)totals[touched[--n]]=0
     }
-    for(const {ids:list,next} of seams.values()){
-      const total=next.reduce((n,a)=>n+a[1],0)
-      for(const i of list)for(let j=0;j<4;j++){
-        ids[4*i+j]=next[j]?.[0]||0
-        weights[4*i+j]=(next[j]?.[1]||0)/total
+    for(const {ids:list} of seams.values()){
+      const start=4*list[0]
+      for(const i of list)for(let k=0;k<4;k++){
+        ids[4*i+k]=nextIds[start+k]
+        weights[4*i+k]=nextWeights[start+k]
       }
     }
   }
@@ -103,7 +134,7 @@ export function rigHava(root){
   ])
   joint('LeftKnuckle',left.palm,.16,.759,.15)
   joint('RightKnuckle',right.palm,-.172,.97,.124)
-  const leg=regions(g,.80),sleeve=regions(g,1.19)
+  const welded=seamIds(g),leg=regions(g,.80,welded),sleeve=regions(g,1.19,welded)
   const ids=new Uint16Array(p.count*4),weights=new Float32Array(ids.length)
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=Math.abs(x)
@@ -145,8 +176,9 @@ export function rigHava(root){
   }
   for(const key of ['position','normal','uv']){
     const attr=g.getAttribute(key)
-    palmGeometry.setAttribute(key,new BufferAttribute(new Float32Array(triangles.flatMap(i=>
-      Array.from({length:attr.itemSize},(_,k)=>attr.getComponent(i,k)))),attr.itemSize))
+    const size=attr.itemSize,values=new Float32Array(triangles.length*size)
+    for(let j=0;j<triangles.length;j++)for(let k=0;k<size;k++)values[j*size+k]=attr.getComponent(triangles[j],k)
+    palmGeometry.setAttribute(key,new BufferAttribute(values,size))
   }
   palmGeometry.translate(-.167,-.835,-.135)
   const hand=new Mesh(palmGeometry,mesh.material)
@@ -155,7 +187,7 @@ export function rigHava(root){
   hand.quaternion.setFromUnitVectors(new Vector3(.007,-.076,.015).normalize(),new Vector3(0,-.034,.07).normalize())
   hand.visible=false
   right.palm.add(hand)
-  soften(g,ids,weights)
+  soften(g,ids,weights,welded)
   g.setAttribute('skinIndex',new BufferAttribute(ids,4))
   g.setAttribute('skinWeight',new BufferAttribute(weights,4))
   const skin=new SkinnedMesh(g,mesh.material)

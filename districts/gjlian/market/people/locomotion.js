@@ -1,3 +1,5 @@
+import {combatRig} from './combatPose.js'
+import {weaponPose} from './weaponPose.js'
 import {vehiclePose} from './vehiclePose.js'
 import {sampler} from './capture.js'
 import {maneuvers} from './maneuvers.js'
@@ -134,6 +136,7 @@ export function locomotion(seed=0,scale=1){
     }
     applyActions(frame,dt,state,speed,landed,launch,lead)
     if(state.passage)vehiclePose(frame,state.passage)
+    else if(state.weapon)weaponPose(frame,state.weapon)
     return frame
   }
 }
@@ -164,7 +167,7 @@ export function groundFoot(sole,root,state,dt,limb,x,z){
 export function anchor(sole,root,state,dt,limb,x=limb.x,z=limb.z){
   const p=root?.position
   const yaw=root?.rotation.y||0,c=cos(yaw),s=sin(yaw)
-  if(!p||!state.floor||state.airborne||state.passage){
+  if(!p||!state.floor||state.airborne||state.traversal||state.passage){
     sole.dx=sole.dz=sole.twist=0
     sole.fixed=false
     return
@@ -195,6 +198,7 @@ export function anchor(sole,root,state,dt,limb,x=limb.x,z=limb.z){
 // The ape binds with horizontal arms. Convert a bend in the hanging arm's
 // frame back to the bind axes so the elbow follows the shoulder through turns.
 export function apeMotion(rig,root,seed=0){
+  const combat=combatRig(rig.root,rig.bones)
   const sample=locomotion(seed),pose=new Map(),e=new Euler(),inv=new Quaternion()
   const hip=new Vector3(),pelvis=rig.bones.pelvis,rest=pelvis.position.clone()
   pose.local=new Map()
@@ -205,6 +209,7 @@ export function apeMotion(rig,root,seed=0){
   const soles={l:{pitch:0,bank:0},r:{pitch:0,bank:0}}
   return (dt,t,state)=>{
     const f=sample(dt,t,state)
+    if(state.combat)for(const limb of f.limbs)limb.curl+=(1.28-limb.curl)*state.combat.weight
     pelvis.position.copy(rest)
     pelvis.position.x+=f.shift
     pelvis.position.y-=f.sink+f.drop
@@ -256,6 +261,7 @@ export function apeMotion(rig,root,seed=0){
       thigh.multiply(inv.copy(hips).invert())
     }
     rig.apply(pose)
+    if(state.traversal||state.combat)combat(state.traversal||state.combat,t,state.speed)
     return f.contact
   }
 }

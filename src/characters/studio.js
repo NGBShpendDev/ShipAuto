@@ -1,3 +1,4 @@
+import {menuBrand,choiceKeys} from '../ui/menus.js'
 import {icon} from './icons.js'
 import {applyPreset,presets,outfit,options,body,face,hair,dyes} from './catalog.js'
 import {profile,current,saveProfiles} from './profiles.js'
@@ -31,6 +32,10 @@ export function studio(source,onApply){
   el.id='studio'
   el.setAttribute('aria-label','Character studio')
   document.body.append(el)
+  choiceKeys(el,'nav [data-do^="view:"]')
+  choiceKeys(el,'.subnav [data-do^="tab:"]')
+  choiceKeys(el,'.identity button')
+  choiceKeys(el,'.swatches [data-do^="pick:"]',undefined,b=>b.dataset.do.split(':')[1])
   let data,view,group,stage,original,full,shopping
   const $=s=>el.querySelector(s)
   const person=()=>data.profiles[data.active], look=()=>current(data)
@@ -40,7 +45,7 @@ export function studio(source,onApply){
     $('.stage').classList.toggle('portrait',!full)
     $('[data-do="zoom"]').textContent=full?'Face view':'Full body'
   }
-  function open(saved,start='Wardrobe',store=null){
+  function open(saved,start='Wardrobe',store=null,roomStage=store?.fitting){
     if(el.open)return
     delete el.dataset.shop
     el.setAttribute('aria-label','Character studio')
@@ -48,7 +53,7 @@ export function studio(source,onApply){
     data=structuredClone(saved)
     el.innerHTML=`
       <div class="topline">
-        <div class="brand">Ship<span>Auto</span></div>
+        <div class="brand">${menuBrand}</div>
         <nav>${views.map(v=>button('view:'+v,v,v.toLowerCase(),v)).join('')}</nav>
         ${button('close','Cancel changes','close','<span>Esc</span>')}
       </div>
@@ -61,6 +66,7 @@ export function studio(source,onApply){
         <div class="actions">${button('reset','Reset changes','reset','Reset')}${button('apply','Save and play','check','Save & play')}</div>
       </section>
       <div class="stage">
+        <div class="lookCaption"><span></span><b></b></div>
         <div class="sun"></div><div class="ticks"></div>
         <canvas aria-label="3D character preview. Drag to rotate and scroll to zoom."></canvas>
         <div class="camera">
@@ -71,10 +77,11 @@ export function studio(source,onApply){
       </div>`
     el.showModal()
     el.focus()
-    stage=preview($('canvas'),source,look())
+    el.toggleAttribute('data-fitting',!!roomStage)
+    stage=roomStage?roomStage($('.stage')):preview($('canvas'),source,look())
     if(store){
       view='Store'
-      shopping=counter({el,stage,focus,store,data,onApply})
+      shopping=counter({el,stage,focus,store,data,onApply,close})
       return
     }
     $('.overline select').onchange=e=>{data.active=Number(e.target.value);stage.change(look());navigate(view)}
@@ -116,6 +123,8 @@ export function studio(source,onApply){
     $('.overline select').replaceChildren(...data.profiles.map((item,i)=>new Option(item.name,i,false,i===data.active)))
     for(const v of views)$('[data-do="view:'+v+'"]').setAttribute('aria-pressed',v===view)
     $('h2').textContent=view
+    $('.lookCaption span').textContent=p.model==='ape'?'Ape':'Human'
+    $('.lookCaption b').textContent=p.name
     $('[data-do="shuffle"]').hidden=view==='Outfits'||view==='Character'&&p.model==='ape'
     $('.subnav').innerHTML=view==='Wardrobe'?tabs(['Clothing','Gear'],group):view==='Character'&&p.model==='human'?tabs(['Body','Face','Hair'],group):''
     if(view==='Outfits'){
@@ -168,6 +177,7 @@ export function studio(source,onApply){
     }else if(e.target.matches('.identity input')){
       person().name=e.target.value.trim()||'Player '+(data.active+1)
       $('.overline select').selectedOptions[0].textContent=person().name
+      $('.lookCaption b').textContent=person().name
     }
   }
   el.onchange=e=>{
@@ -192,7 +202,7 @@ export function studio(source,onApply){
     const target=e.target.closest('[data-do]')
     if(!target)return
     const [action,key,value]=target.dataset.do.split(':'),p=person(),a=look(),schema=options[a.model]
-    if(shopping&&['try','category','purchase','shade'].includes(action))return shopping(action,key)
+    if(shopping&&['try','category','purchase','shade','walk'].includes(action))return shopping(action,key)
     switch(action){
       case 'close':return close()
       case 'apply':
@@ -239,5 +249,5 @@ export function studio(source,onApply){
     if(action==='wear')$('[role=status]').textContent='Equipped '+p.sets[key].name
     if(e.detail===0)el.querySelector('[data-do="'+target.dataset.do+'"]')?.focus({preventScroll:true})
   }
-  return {open,get active(){return el.open},frame(dt,t){stage?.frame(dt,t)}}
+  return {open,close,get active(){return el.open},frame(dt,t){stage?.frame(dt,t)}}
 }

@@ -1,6 +1,8 @@
 import {combatRig} from './combatPose.js'
 import {whiskers} from './whiskers.js'
 import {Vector3 as V,Quaternion,MathUtils} from 'three'
+import {expression} from './expression.js'
+import {animateFace} from './face.js'
 import {body} from './body.js'
 import {surfaces} from './surfaces.js'
 import {joint,finish} from './shapes.js'
@@ -12,6 +14,12 @@ export function human(root,a,seed=root.id){
   const {bones:b,rest:r,eye,model,height}=rig
   rig.dress(surfaces(a,rig))
   whiskers(a,rig)
+  const controls=expression(seed)
+  animateFace(rig,controls,a)
+  const lashes=model.getObjectByName('fineLashes'),fibers=model.getObjectByName('Facial hair')
+  const brows=model.getObjectByName('brow'+a.brows)
+  // Subpixel features sit inside the head's existing shadow silhouette.
+  for(const mesh of [lashes,brows,model.getObjectByName('eye')])mesh.castShadow=false
   const scale=height/1.81
   function mount(name,point,size,decorate){
     const g=joint(b[name])
@@ -53,25 +61,34 @@ export function human(root,a,seed=root.id){
     const thigh=delta('thigh','calf'),shin=delta('calf','foot')
     const align=v=>new Quaternion().setFromUnitVectors(v.clone().normalize(),down)
     const foreBind=foreQ.multiply(upperQ)
-    return {side,sole:{bank:0},upperQ,undoUpper:upperQ.clone().invert(),foreBind,undoFore:foreBind.clone().invert(),
+    const fingers=['index','middle','ring','pinky'].flatMap((digit,i)=>[1,2,3].map((j)=>({
+      bone:b[digit+'_0'+j+side],bend:[.53,.84,.49][j-1]*[.75,.96,1.09,1.18][i],fan:j===1?(i-1.3)*.027:0
+    })))
+    return {side,fingers,sole:{bank:0},upperQ,undoUpper:upperQ.clone().invert(),foreBind,undoFore:foreBind.clone().invert(),
       handBind:handQ.multiply(foreBind),u:thigh.length(),v:shin.length(),thighQ:align(thigh),shinQ:align(shin)}
   })
   root.add(model)
   const offset=new V(),undo=new Quaternion(),inverse=new Quaternion(),hip=b.pelvis.position.clone()
   return {bones:b,rig,joints:rig.skeleton.bones.length,height,eyeHeight:eye.y,motion(dt,t,state){
+    if(Number.isFinite(state.distance)){
+      lashes.visible=state.distance<10
+      brows.visible=state.distance<29
+      if(fibers)fibers.visible=state.distance<15
+    }
     const f=sample(dt,t,state)
     state.pose?.(f)
-    const phase=(t+.63*seed)%(3.85+.45*Math.sin(seed))
-    rig.blink(MathUtils.smoothstep(phase,0,.076)*(1-MathUtils.smoothstep(phase,.096,.205)))
+    rig.blink(controls.update(dt,t,state,f))
     if(state.combat)for(const limb of f.limbs)limb.curl+=(1.28-limb.curl)*state.combat.weight
     b.pelvis.position.copy(hip)
     b.pelvis.position.x+=f.shift*scale
     b.pelvis.position.y-=Math.max(0,f.sink-.019)*scale+f.drop
     b.pelvis.rotation.set(0,f.yaw,f.roll)
     undo.copy(b.pelvis.quaternion).invert()
-    for(const name of ['spine_01','spine_02','spine_03']){
-      b[name].rotation.set((f.lean-.045)/3,f.twist/3,f.bank/3,'YXZ')
-    }
+    // The lumbar spine carries the lean. Most rotation is thoracic.
+    const lean=f.lean-.045
+    b.spine_01.rotation.set(.42*lean,.19*f.twist,.26*f.bank,'YXZ')
+    b.spine_02.rotation.set(.34*lean,.34*f.twist,.34*f.bank,'YXZ')
+    b.spine_03.rotation.set(.24*lean,.47*f.twist,.40*f.bank,'YXZ')
     b.neck_01.rotation.set(.4*(f.nod+.038),.38*f.gaze,.4*f.tilt)
     b.head.rotation.set(.6*(f.nod+.038),.62*f.gaze,.6*f.tilt)
     for(let i=0;i<2;i++){
@@ -87,8 +104,9 @@ export function human(root,a,seed=root.id){
       const hand=b['hand'+side]
       hand.rotation.set(.6*wrist,0,-s*.024)
       hand.quaternion.premultiply(undoFore).multiply(handBind)
-      for(const digit of ['index','middle','ring','pinky']){
-        for(let j=1;j<=3;j++)b[digit+'_0'+j+side].rotation.z=-s*curl*.68
+      const grip=state.weapon||state.combat||state.passage||state.traversal||state.pose
+      for(const {bone,bend,fan} of limbs[i].fingers){
+        bone.rotation.set(grip?0:fan*(1-Math.min(1,curl)),0,-s*curl*(grip?.68:bend))
       }
       // Solve the two-link leg using this character's own bind lengths.
       const thigh=b['thigh'+side],shin=b['calf'+side],foot=b['foot'+side]
@@ -111,7 +129,7 @@ export function human(root,a,seed=root.id){
       shin.quaternion.premultiply(inverse.copy(thigh.quaternion).invert())
       thigh.quaternion.premultiply(undo)
     }
-    if(state.combat)combat(state.combat,t,state.speed)
+    if(state.traversal||state.combat)combat(state.traversal||state.combat,t,state.speed)
     return f.contact
   }}
 }

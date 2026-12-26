@@ -1,3 +1,4 @@
+import {poseStep} from '../characters/expression.js'
 import {actor} from '../characters/actor.js'
 import {initial,applyPreset} from '../characters/catalog.js'
 import {contact} from '../detail.js'
@@ -36,10 +37,12 @@ export function walkers(scene,map,occupied){
    const route=paths[i],last=route.length-1,q=a.root.position
    if(a.city!==map.name){
     a.city=map.name;a.index=i===2?0:1;a.step=1;a.timer=i*1.6
+    a.velocity=0;a.spin=0;a.elapsed=0;a.due=null
     const [x,z]=route[a.index]
     q.set(x,map.ground(x,z),z)
    }
    if(a.root.combat){
+    a.velocity=0;a.spin=0;a.elapsed=0;a.due=null
     a.motion(dt,t,{speed:0,combat:a.root.combat,floor:map.ground})
     continue
    }
@@ -51,16 +54,23 @@ export function walkers(scene,map,occupied){
    const walking=left>.06&&a.timer<=0&&near>1.48
    const aim=walking?{x,z}:near<4?p:loc
    const turn=angle(a.root.rotation.y,Math.atan2(aim.x-q.x,aim.z-q.z))
-   const spin=clamp(turn*5,-3,3)
-   a.root.rotation.y+=spin*dt
+   // Turn into the route, then push off. Brake over the last half metre
+   // and slow before entering another person's space.
+   const target=clamp(turn*4.5,-2.64,2.64)
+   a.spin+=(target-a.spin)*(1-Math.exp(-13*dt))
+   a.root.rotation.y+=a.spin*dt
+   const alignment=clamp((.79-Math.abs(turn))/.61,0,1)
+   const pace=Math.min(day.wet?1.95:1.28+i*.13,Math.sqrt(4.2*left),Math.max(.2,(near-1.4)*2.4))
+   const goal=walking?pace*alignment:0
+   a.velocity+=clamp(goal-a.velocity,-3.9*dt,2.7*dt)
    let speed=0
-   if(walking&&Math.abs(turn)<.45){
-    const stride=Math.min(left,dt*(day.wet?1.95:1.28+i*.13))
+   if(walking&&a.velocity>0){
+    const stride=Math.min(left,dt*a.velocity)
     const nx=q.x+(x-q.x)*stride/left,nz=q.z+(z-q.z)*stride/left
     const other=pool.some(b=>b!==a&&b.root.visible&&Math.hypot(nx-b.root.position.x,nz-b.root.position.z)<.85)
     if(!other&&!occupied(nx,nz)&&!map.blocked(nx,nz,.27)){
      q.set(nx,map.ground(nx,nz),nz);speed=stride/Math.max(dt,.0001)
-    }
+    }else a.velocity=0
    }
    a.timer-=dt
    if(left<.06&&a.timer<=0){
@@ -70,8 +80,13 @@ export function walkers(scene,map,occupied){
     }else if(!a.index){a.step=1;a.timer=3+i}
     a.index+=a.step
    }
+   const step=poseStep(a,dt,near)
+   if(!step)continue
    const bearing=angle(a.root.rotation.y,Math.atan2(p.x-q.x,p.z-q.z))
-   a.motion(dt,t,{speed,turnRate:spin,headingError:turn,lookYaw:near<5?clamp(bearing,-.8,.8):0,floor:map.ground})
+   const watching=near<5&&Math.abs(bearing)<1.48
+   const lookYaw=watching?clamp(bearing,-.8,.8):null
+   const lookPitch=watching?clamp(Math.atan2(p.y+1.62-q.y-a.eyeHeight,near),-.27,.27):0
+   a.motion(step,t,{speed,turnRate:a.spin,headingError:turn,lookYaw,lookPitch,distance:near,rain:day.wet,floor:map.ground})
   }
  }
 }

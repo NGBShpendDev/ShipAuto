@@ -9,7 +9,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:
 .atTitle :is(#hud,#tourChip,#watchRun,.routeChip){visibility:hidden}
 #loading:not([hidden]){display:block;isolation:isolate;background:#0a1418;color:var(--paper);overflow:hidden}
 .frontArt,.frontArt:after{position:absolute;inset:0;z-index:-1}
-.frontArt{background:url(../../assets/gumnshita-pass.png) 92% 51% / cover no-repeat;animation:arrive .8s ease-out}
+.frontArt{background:#09131b;animation:arrive .8s ease-out}
 .frontArt:after{content:'';background:linear-gradient(90deg,rgba(5,10,14,.78),rgba(5,12,17,.54) 22%,transparent 56%),linear-gradient(0deg,#080e15ed,transparent 22%,transparent 80%,#080f181f)}
 @keyframes arrive{from{opacity:.45}to{opacity:1}}
 @keyframes reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}

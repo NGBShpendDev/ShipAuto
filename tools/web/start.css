@@ -1,4 +1,20 @@
-.atTitle #loading:not(.ready) #startGame{visibility:visible}
-.atTitle #loadline{margin-top:clamp(34px,6.9dvh,94px);transform:translateY(clamp(58px,10dvh,100px));z-index:2}
-#loadline:after{animation:none;width:var(--loaded,3%);transition:width .2s ease}
-#loadline a{color:var(--sun)}
+.atTitle #loading:not(.ready) #frontActions{visibility:visible}
+.atTitle #loading:not(.ready) #frontActions button{visibility:visible}
+.atTitle #loading #loadline{
+ position:absolute;top:auto;bottom:4.8dvh;left:var(--edge);right:var(--edge);
+ width:auto;margin:0;max-width:none;text-align:left;
+ font:700 clamp(11px,1.45dvh,16px) system-ui;letter-spacing:.15em;text-transform:uppercase
+}
+#loading #loadline:after{animation:none;width:var(--loaded,1%);transition:width .23s ease-out}
+#loadline a{color:var(--gold)}
+#loading #frontActions button[data-queued]:after{
+ opacity:1;content:'';margin-left:auto;border:2px solid #12151a50;border-right-color:currentColor;background:none;
+ width:.72em;height:.72em;border-radius:50%;animation:turn .75s linear infinite
+}
+#loading #frontActions #startGame[data-queued]:after{
+ width:.72em;height:.72em;background:none;border:2px solid #12151a50;border-right-color:currentColor
+}
+@keyframes turn{to{transform:rotate(1turn)}}
+@media(max-height:490px){
+ .atTitle #loading #loadline{left:55%;bottom:5dvh;letter-spacing:.04em}
+}

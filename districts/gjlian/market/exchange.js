@@ -18,8 +18,8 @@ export function conversation(index,time,seed){
     phrase(t,1.1,2.75)+phrase(t,4.05,6.93,.63)+phrase(t,7.04,8.8,.47)+phrase(t,9.48,11.55,.6):stall?phrase(t,1.1,2.72)+phrase(t,3.4,8.6,.74)+phrase(t,9.95,11.29):0
   const side=paired?sin(t*1.1)*.17:sin(time*.82+seed)*.53
   const smile=paired?phrase(t,6.52,8.55)+phrase(t,11.8,13.98):.09
-  const reach=index===0?phrase(t,1.12,7.03,.82)+phrase(t,9.13,12.26,.67):
-    index===7?phrase(t,4.28,11.2,.70):0
+  const reach=index===0?phrase(t,.82,7.29,.82)+phrase(t,9.13,12.73,.67):
+    index===7?phrase(t,4.28,11.44,.70):0
   return {speak,answer,down,side,smile,reach,paired,stall,first,t}
 }
 // Vendor lifts a red pepper, offers it, then receives it back after inspection.
@@ -43,17 +43,28 @@ export function sample(t){
   const s=k===0?0:S(t,a[0],b[0])
   return a.slice(1).map((v,i)=>v+(b[i+1]-v)*s)
 }
+// Smooth asymmetric lobes. Distance along a radial slice is also used
+// when fitting the posed finger pads to this exact surface.
+function radius(f,a){
+  return .034*Math.sin(PI*f)**.29*(.58+.61*f)*(1+.059*sin(3*a+f)+.027*sin(5*a))
+}
+export function pepperGap(x,y,z){
+  const f=T.MathUtils.clamp((y+.102)/.206,0,1)
+  x-=.012*(1-f)**2
+  return Math.hypot(x,z)-radius(f,Math.atan2(z,x))
+}
+
 export function pepper(){
   const root=new T.Group()
   root.name='Pepper for inspection'
-  const points=[],triangles=[],rings=20
+  const points=[],triangles=[],rings=56,segments=48
   for(let k=0;k<=rings;k++){
-    const f=k/rings,r=.042*Math.pow(Math.max(0,sin(Math.PI*f)),.29)*(.49+.72*f)
-    for(let j=0;j<24;j++){
-      const a=j*PI/12,d=r*(1+.092*sin(3*a+f)+.047*sin(5*a))
-      points.push(d*cos(a)+.022*(1-f)**2,.206*f-.102+.004*sin(3*a)*sin(f*PI),d*sin(a))
-      const i=k*24+j,n=k*24+(j+1)%24
-      if(k<rings)triangles.push(i,i+24,n,n,i+24,n+24)
+    const f=k/rings
+    for(let j=0;j<segments;j++){
+      const a=j*2*PI/segments,d=radius(f,a)
+      points.push(d*cos(a)+.012*(1-f)**2,.206*f-.102,d*sin(a))
+      const i=k*segments+j,n=k*segments+(j+1)%segments
+      if(k<rings)triangles.push(i,i+segments,n,n,i+segments,n+segments)
     }
   }
   const g=new T.BufferGeometry()
@@ -63,4 +74,68 @@ export function pepper(){
   const stem=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0,.09,0),new T.Vector3(.004,.119,0),new T.Vector3(.021,.135,0)]),8,.006,7),new T.MeshStandardMaterial({color:0x586930}))
   for(const m of [fruit,stem]){m.castShadow=m.receiveShadow=true;root.add(m)}
   return root
+}
+
+// Track the distal bones in fruit space. Near-field occlusion follows both
+// hands during the pass without a second shadow map or an extra draw call.
+export function contact(fruit,hands){
+  const pads=[],joints=[],local=new T.Matrix4(),prev=new T.Vector3()
+  for(const actor of hands){
+    for(const digit of ['thumb','index','middle','ring','pinky']){
+      joints.push([2,3].map(n=>actor.getObjectByName(digit+'_0'+n+'_r')))
+      pads.push(new T.Vector3())
+    }
+    const skin=actor.getObjectByName('skin').material,base=skin.onBeforeCompile
+    const key=skin.customProgramCacheKey()
+    skin.customProgramCacheKey=()=>key+'-contact'
+    skin.onBeforeCompile=shader=>{
+      base(shader)
+      shader.uniforms.toSample={value:local}
+      shader.vertexShader='uniform mat4 toSample; varying vec3 atFruit;\n'+shader.vertexShader
+        .replace('#include <skinning_vertex>',`
+          #include <skinning_vertex>
+          atFruit=(toSample*modelMatrix*vec4(transformed,1.)).xyz;
+        `)
+      shader.fragmentShader='varying vec3 atFruit;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float f=clamp((atFruit.y+.102)/.206,0.,1.);
+        vec2 radial=atFruit.xz-vec2(.012*(1.-f)*(1.-f),0.);
+        float r=.034*pow(max(0.,sin(3.14159265*f)),.29)*(.58+.61*f);
+        float gap=max(abs(atFruit.y-.001)-.103,length(radial)-r);
+        float touch=1.-smoothstep(-.001,.012,gap);
+        outgoingLight*=mix(vec3(1.),vec3(.78,.58,.52),touch);
+        #include <opaque_fragment>
+      `)
+    }
+  }
+  const mat=fruit.children[0].material
+  mat.customProgramCacheKey=()=> 'gjlian-pepper-pads'
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.pads={value:pads}
+    shader.vertexShader='varying vec3 peel;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n peel=position;')
+    shader.fragmentShader='uniform vec3 pads[10]; varying vec3 peel;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        float stipple=fract(52.982*fract(dot(floor((peel.xy+peel.z*.32)*1340.),vec2(.06711,.005837))));
+        float ridges=sin(atan(peel.z,peel.x)*3.+peel.y*5.);
+        diffuseColor.rgb*=.94+.15*ridges+.1*stipple;
+        roughnessFactor+=.12*stipple;
+      `)
+      .replace('#include <opaque_fragment>',`
+        float gap=.1;
+        for(int k=0;k<10;k++)gap=min(gap,distance(pads[k],peel));
+        outgoingLight*=.45+.55*smoothstep(.009,.030,gap);
+        #include <opaque_fragment>
+      `)
+  }
+  return ()=>{
+    fruit.updateWorldMatrix(true,false)
+    local.copy(fruit.matrixWorld).invert()
+    for(let i=0;i<joints.length;i++){
+      const [mid,end]=joints[i]
+      end.updateWorldMatrix(true,false)
+      pads[i].setFromMatrixPosition(end.matrixWorld)
+        .lerp(prev.setFromMatrixPosition(mid.matrixWorld),-.32).applyMatrix4(local)
+    }
+  }
 }

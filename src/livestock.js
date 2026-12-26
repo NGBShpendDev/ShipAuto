@@ -23,6 +23,29 @@ function pelt(type){
  fabric.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 furPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfurPoint=coatPos;')
   s.vertexShader='attribute vec3 coatPos;\n'+s.vertexShader
+  // Use the same CPU-composed matrices as individually drawn animals.
+  // Rounding the world position first can move subpixel wool highlights.
+  if(type==='Sheep'||type==='Cow'){
+   s.vertexShader=`#ifdef USE_INSTANCING
+    attribute mat4 flockView;
+    attribute mat3 flockNormal;
+   #endif
+   `+s.vertexShader.replace('#include <project_vertex>',`
+   #ifdef USE_INSTANCING
+    vec4 mvPosition=flockView*vec4(transformed,1.);
+    gl_Position=projectionMatrix*mvPosition;
+   #else
+    #include <project_vertex>
+   #endif`).replace('#include <defaultnormal_vertex>',`
+   #ifdef USE_INSTANCING
+    vec3 transformedNormal=flockNormal*objectNormal;
+    #ifdef FLIP_SIDED
+     transformedNormal=-transformedNormal;
+    #endif
+   #else
+    #include <defaultnormal_vertex>
+   #endif`)
+  }
   s.fragmentShader=grain+'\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec3 pt=furPoint;
     float fleck=coatNoise(pt*vec3(218.,132.,157.));

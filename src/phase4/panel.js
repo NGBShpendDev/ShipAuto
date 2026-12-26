@@ -1,3 +1,4 @@
+import {menuBrand} from '../ui/menus.js'
 import {storage,signedIn} from '../home/account.js'
 const shelf='shipauto.campaign.v1.'
 const active=shelf+'current'
@@ -42,8 +43,8 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
   dialog.id='campaign'
   dialog.setAttribute('aria-labelledby','campaignTitle')
   document.body.append(dialog)
-  let busy=false, error, roster, rosterVersion, page
-  function add(tag,text,parent=dialog) {
+  let busy=false, error, roster, rosterVersion, progressVersion, page, content=dialog
+  function add(tag,text,parent=content) {
     const node=document.createElement(tag)
     node.textContent=text
     parent.append(node)
@@ -51,15 +52,26 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
   }
   function screen(kind,tag,title) {
     page=kind
+    dialog.dataset.page=kind
     dialog.replaceChildren()
+    content=dialog
+    if(kind==='lobby'){
+      content=add('section','')
+      content.className='campaignArt'
+      content.innerHTML=menuBrand
+    }
     add('div',tag).className='area'
     add('h2',title).id='campaignTitle'
+    if(kind==='lobby'){
+      content=add('section','',dialog)
+      content.className='campaignForm'
+    }
     error=add('p','')
     error.setAttribute('role','alert')
     pause()
     if(!dialog.open) dialog.showModal()
   }
-  function button(label,task,primary=false,parent=dialog) {
+  function button(label,task,primary=false,parent=content) {
     const b=add('button',label,parent)
     if(primary) b.className='primary'
     b.onclick=async()=>{
@@ -87,13 +99,16 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
     screen('lobby','GUMNSHITA   /   CAMPAIGN',invite?'Join the cousins':'A postcard with no picture')
     error.textContent=warning
     const unlock=canStart()
+    add('h3',invite?'Private session':preview?'Solo campaign':'Campaign & co-op').className='campaignMode'
     add('p',invite?'Choose a name for this private session.':unlock?
       'Follow Drita’s story or explore all three districts. Press M to switch between the 17 main chapters and 18 free-roam routes. Neighbours can unlock two extra chapters in the same save.':
       'Start the shared story and free roam now, or finish the five village jobs first. Press M in a session for routes, photos and travel.')
     if (invite||unlock||!preview) {
+      add('label','Cousin name').htmlFor='campaignName'
       const name=add('input','')
+      name.id='campaignName'
       name.setAttribute('aria-label','Cousin name')
-      name.placeholder='Cousin name'
+      name.placeholder='Enter your name'
       name.maxLength=24
       name.autocomplete='off'
       name.value=storage.getItem('shipauto.lastCousin')||''
@@ -124,7 +139,7 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
         button('Continue',async()=>{await connect(s);close()},false,row)
       }
     }
-    button('Back to village',()=>{if(invite)history.replaceState(null,'',location.pathname+location.search);close()})
+    button('Back to village',()=>{if(invite)history.replaceState(null,'',location.pathname+location.search);close()}).className='back'
   }
 
   function confirmAction(title,text,action) {
@@ -136,6 +151,7 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
 
   function updateRoster(state) {
     if (!dialog.open||page!=='controls') return
+    updateProgress(state)
     const version=JSON.stringify([state.cousins.map(p=>[p.id,p.online]),state.savedAt,state.epoch])
     if (version===rosterVersion) return
     rosterVersion=version
@@ -157,13 +173,35 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
     }
   }
 
+  function updateProgress(state) {
+    const title=state.quest.active?.title??'The family tape'
+    const stats=[['Missions',state.quest.completed.length,5],['Objectives',state.quest.journal.length,15]]
+    if(state.radio)stats.push(['Radio Ura',state.radio.chapter,chapterCount?.()??12],
+      ['Routes',Object.values(state.radio.runs).filter(r=>r.wins).length,18])
+    const version=JSON.stringify([title,stats])
+    if(version===progressVersion)return
+    progressVersion=version
+    dialog.querySelector('#campaignTitle').textContent=title
+    const summary=dialog.querySelector('.campaignProgress')
+    summary.replaceChildren()
+    function stat(label,value,max){
+      const item=add('div','',summary)
+      add('span',label,item)
+      add('b',value+' / '+max,item)
+      const bar=add('progress','',item)
+      bar.setAttribute('aria-label',label)
+      bar.max=max
+      bar.value=value
+    }
+    for(const row of stats)stat(...row)
+  }
+
   function controls() {
     const game=client(), {state}=game
-    screen('controls',state.mode==='solo'?'SOLO CAMPAIGN':'PRIVATE SESSION',
-      state.quest.active?.title??'The family tape')
-    add('p',state.quest.completed.length+' / 5 missions complete · '+state.quest.journal.length+' / 15 objectives')
+    screen('controls',state.mode==='solo'?'SOLO CAMPAIGN':'PRIVATE SESSION','')
+    add('div','').className='campaignProgress'
+    progressVersion=null
     if(state.radio){
-      add('p','Radio Ura · '+state.radio.chapter+' / '+(chapterCount?.()??12)+' chapters · '+Object.values(state.radio.runs).filter(r=>r.wins).length+' / 18 routes')
       add('small','Press M in the game for the route book and the full journal.')
     }
     roster=add('section','')

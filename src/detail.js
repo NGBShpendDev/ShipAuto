@@ -1,4 +1,6 @@
+import {gust as breeze} from './wind.js'
 import * as T from 'three'
+import {boxes as gardenBoxes} from './streets/loggia.js'
 import {sin,cos,PI,ground} from './layout.js'
 const plane=new T.PlaneGeometry()
 let falloff
@@ -15,18 +17,13 @@ export function contact(parent,w,d,opacity=.7){
 }
 export function dress({mesh,box,put,tex,mats,wood,iron,black,cream,solid,rnd,scene,sign}){
  const red=solid(0xb73121),copper=solid(0x975139),brass=solid(0xd79940,{metalness:.51,roughness:.32}),green=solid(0x344329)
- const pot=new T.CylinderGeometry(.52,.39,1,14),tube=new T.CylinderGeometry(.5,.5,1,14),ball=new T.IcosahedronGeometry(.5,0)
+ const pot=new T.CylinderGeometry(.52,.39,1,14),tube=new T.CylinderGeometry(.5,.5,1,14)
  const curtain=new T.PlaneGeometry(1.72,1.24,28,14)
  const flag=mesh(curtain,solid(0xad9391,{map:tex.flag,roughness:.99,side:T.DoubleSide}),-4,3.53,-4.16)
  flag.castShadow=true
- for(let [x,y,z,w] of [[-7.17,4.05,-4.17,1.48],[-.88,4.05,-4.17,1.42],[-7.03,.68,-5.65,1.4],[-.96,.68,-5.65,1.4],[-8,.28,-3.25,1.42],[3.95,.28,-3.32,1.19]]){
-  box(copper,x,y,z,w,.22,.26);box(iron,x,y+.11,z,w+.035,.037,.287)
-  for(let i=0;i<75;i++){
-   let a=x+(rnd()-.5)*w,b=y+.14+rnd()*.184,c=z+.25*rnd()
-   put(ball,green,a,b,c,.18,.088,.17,rnd(),rnd(),rnd(),new T.Color().setScalar(.6+rnd()*1.8))
-   if(i%3===0)put(ball,i%4?red:cream,a,b+.067,c+.057,.102,.087,.095,0,rnd(),rnd())
-  }
- }
+ // Keep the seeded world stream aligned when replacing the old flower
+ // clusters. This preserves all subsequent tree and grass placements.
+ for(let i=0;i<gardenBoxes.length*(75*7+25);i++)rnd()
  // Two low cups, a copper coffee pot and keys within reach of the entry.
  for(let x of [-4.5,-3.6]){
   put(tube,cream,x,.479,-10.36,.234,.023,.234);put(pot,cream,x,.548,-10.36,.13,.13,.13)
@@ -82,7 +79,7 @@ export function dress({mesh,box,put,tex,mats,wood,iron,black,cream,solid,rnd,sce
   const p=curtain.attributes.position
   for(let i=0;i<p.count;i++){
    const x=i%29/28*1.72-.86,y=.62-Math.floor(i/29)*1.24/14
-   const reach=(.62-y)/1.24,gust=.64+.29*sin(1.24*t+.53)+wet*.43
+   const reach=(.62-y)/1.24,gust=.16+breeze(x-4,-4.16,t-.19*reach,wet)
    const fold=.051*sin(12*x+t*1.7+y)+.021*sin(24*x-t*1.3)+.011*sin(39*x+t*2.1-y)
    const lift=.13*gust*reach*reach*(1.+.32*sin(5*x+4*y-2.7*t))
    p.setXYZ(i,x+lift*.49,y+lift*lift*.7,.019+reach*(.095+fold*gust)+lift)

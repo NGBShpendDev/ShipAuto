@@ -1,3 +1,4 @@
+import {leafLight} from './surfaces.js'
 import {sin,cos,PI,hypot,abs,road,ground,block,buildings} from './layout.js'
 export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
  const C=T.Color
@@ -29,6 +30,7 @@ export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
    diffuseColor.rgb*=lightField*mix(vec3(.58,.73,.54),vec3(.84,.85,.86),lightField);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
    normal=normalize(normal*.64+mat3(viewMatrix)*vec3(.04,1.,.03));`)
+  leafLight(s)
  }
  const distant=new T.MeshLambertMaterial({map:tex.tree,side:T.DoubleSide,alphaTest:.38})
  const billboard=new T.PlaneGeometry()

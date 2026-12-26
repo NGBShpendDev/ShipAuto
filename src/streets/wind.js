@@ -1,3 +1,4 @@
+import {leafLight} from '../surfaces.js'
 import * as T from 'three'
 import {buildings,ground} from '../layout.js'
 
@@ -10,18 +11,25 @@ export function lindens(tree,uniforms){
  tree.customDepthMaterial=depth
  function bind(shader){
   Object.assign(shader.uniforms,uniforms)
-  shader.vertexShader='uniform float streetTime,streetWet;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='varying vec3 canopyTint; uniform float streetTime,streetWet;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    float phase=dot(instanceMatrix[3].xz,vec2(-.32,.18));
    float t=streetTime;
    float gust=.7+.43*sin(t*1.24+phase)+streetWet*.76;
    float tip=smoothstep(2.1,6.45,position.y);
+   float edge=smoothstep(.45,2.16,length(position.xz));
+   float sunlit=clamp(.09+.66*tip+.39*edge+.09*sin(phase+position.x*5.2+position.z*2.),.0,1.);
+   canopyTint=mix(vec3(.49,.64,.61),vec3(1.21,1.15,.89),sunlit);
+   canopyTint.r+=.12*cos(phase*6.);
    float ripple=position.x*3.9+position.y*.84+phase;
    transformed.x+=tip*gust*(.103+.067*sin(t*2.1+phase+position.y*.83));
    transformed.z+=gust*(.045*tip*cos(ripple*.72+t*1.8)+.018*sin(ripple+8.4*t));
    transformed.y+=.027*gust*cos(ripple+7.6*t)*tip;
   `)
   if(shader.fragmentShader.includes('#include <normal_fragment_begin>')){
+   leafLight(shader)
+   shader.fragmentShader='varying vec3 canopyTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+     '#include <color_fragment>\n diffuseColor.rgb*=canopyTint;')
    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
     #include <normal_fragment_begin>
     normal=normalize(normal*.77+mat3(viewMatrix)*vec3(.02,.54,.01));

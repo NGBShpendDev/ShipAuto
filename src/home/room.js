@@ -31,6 +31,7 @@ export function neighborhood(r){
  }
  function spawn(p,id){
   leaveSeat(p)
+  p.shopping=null
   const h=homes.get(id)
   const points=[[ -1.21,5.45],[-4,-7.42],[-12.6,-1.94],[-3,-3.65],[.34,3.3],[-4,-6.95]]
   const choice=id===p.id?h.spawn:0
@@ -184,6 +185,13 @@ export function neighborhood(r){
  function snapshot(p){
   const group=inside(p.space),list=cars(p),h=homes.get(p.id)
   const state=r.campaign&&!p.space?{}:{players:group,step:r.step,cars:list,car:list[0]}
+  if(!p.space&&group.some(q=>q.shopping)){
+   state.shoppers=group.filter(q=>q.shopping&&q!==p).map(q=>{
+    const {id,shopping,revision,look}=q
+    const together=p.shopping?.city===shopping.city&&p.shopping.kind===shopping.kind
+    return {id,cousin:homes.get(id)?.cousin,shopping,revision,look:together?look:undefined}
+   })
+  }
   if(!h)return state
   const now=Date.now(),roster=[]
   for(const other of homes.values()){

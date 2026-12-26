@@ -3,7 +3,7 @@ import {dyes,hairColors} from '../characters/catalog.js'
 import {current,saveProfiles} from '../characters/profiles.js'
 import {balance,checkout,owns,stock,finishes,baseDyes} from './stock.js'
 
-export function counter({el,stage,focus,store,data,onApply}){
+export function counter({el,stage,focus,store,data,onApply,close}){
   const $=s=>el.querySelector(s)
   const barber=store.kind==='barber'
   const catalog=stock(current(data).model,store.kind)
@@ -17,13 +17,19 @@ export function counter({el,stage,focus,store,data,onApply}){
   $('.overline b').textContent=customer().name
   $('.heading').innerHTML='<h2>'+(barber?'Barber':'Boutique')+'</h2>'
   const leave=$('[data-do=reset]')
-  leave.textContent=leave.title='Leave'
+  leave.textContent=leave.title=store.fitting?'Back':'Leave'
   leave.removeAttribute('aria-label')
   leave.dataset.do='close'
   const pay=$('[data-do=apply]')
   pay.removeAttribute('aria-label')
   pay.removeAttribute('title')
   pay.dataset.do='purchase'
+  if(stage.walk){
+    const walk=document.createElement('button')
+    walk.textContent='Try on floor'
+    walk.dataset.do='walk'
+    pay.before(walk)
+  }
   const note=document.createElement('div')
   note.className='shop-note'
   note.textContent='Earn €1 per career XP · Each profile starts with €500'
@@ -53,6 +59,7 @@ export function counter({el,stage,focus,store,data,onApply}){
       <b>${owns(customer(),o.id)?'Owned':o.price?'€'+o.price:'Free'}</b></button>`).join('')
     rows.scrollTop=savedScroll
     pay.disabled=same&&!price||price>funds
+    if(stage.walk)$('[data-do=walk]').disabled=same
     pay.textContent=price>funds?'Need €'+(price-funds)+' more':price?'Buy & wear · €'+price:same?'Equipped':barber?'Apply style':'Wear now'
     $('[role=status]').textContent=price>funds?'Complete jobs or drive to earn more.':price?'€'+(funds-price)+' left after purchase'+(item.color?' · Unlocks '+finishes[item.color-baseDyes]+' dye':''):barber?'Your hat comes off for styling.':'Already in your wardrobe.'
     stage.change(trying)
@@ -65,8 +72,13 @@ export function counter({el,stage,focus,store,data,onApply}){
     focus(barber?'face':'full')
     render()
   }
-  select(tab)
+  select(categories.includes(store.tab)?store.tab:tab)
+  if(store.index!=null){index=store.index;render()}
   return (action,key)=>{
+    if(action==='walk'){
+      stage.walk({tab,index,item:catalog[tab][index]})
+      return close()
+    }
     if(action==='category')return select(key)
     if(action==='shade'){
       tint=Number(key)
@@ -88,6 +100,7 @@ export function counter({el,stage,focus,store,data,onApply}){
       }
       data=next
       onApply(next)
+      stage.purchased?.(name)
       render()
       $('[role=status]').textContent=name+' equipped · Saved to this profile'
     }

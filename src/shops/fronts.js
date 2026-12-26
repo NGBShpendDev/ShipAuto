@@ -2,6 +2,7 @@ import * as T from 'three'
 import {paths} from '../characters/icons.js'
 import {joint,box,oval,ring,line,finish} from '../characters/shapes.js'
 import {shops} from './locations.js'
+import {brand} from './finishes.js'
 
 const ink='#162329',cream='#f7efdc',gold='#edbd75',wood='#9c5b39'
 const graphics={}
@@ -66,6 +67,7 @@ function chair(g,x){
   box(g,ink,x,1,.44,.7,.14,.3)
 }
 export function addShops(parent,city){
+  const doors=[]
   for(const s of shops[city]){
     const root=joint(parent,s.bx,s.y,s.bz),g=joint(root)
     root.name=s.title+' · '+s.label
@@ -76,11 +78,20 @@ export function addShops(parent,city){
     if(city==='Prishtina')box(g,ink,0,3.47,-.69,7.58,1.48,2)
     box(g,ink,0,3.18,.3,6.8,.95,.68)
     box(g,accent,0,2.67,.39,6.84,.12,.93)
-    box(g,'#37494d',0,1.29,.135,1.28,2.56,.1)
-    box(g,gold,.45,1.12,.26,.043,.51,.09)
-    box(g,cream,0,1.84,.21,.51,.19,.025)
-    box(g,accent,0,1.84,.23,.37,.045,.02)
+    box(g,wood,0,.54,.119,1.24,1.08,.055)
+    box(g,cream,0,1.81,.118,1.24,1.47,.052)
+    box(g,gold,0,.017,.379,1.19,.034,.55)
+    const signIn=new T.Mesh(new T.PlaneGeometry(1.08,.451),new T.MeshBasicMaterial({map:brand(s,barber),toneMapped:false}))
+    signIn.position.set(0,1.92,.165)
+    root.add(signIn)
     for(const d of [-1,1]){
+      const door=joint(root,d*.306,0,.69)
+      box(door,ink,0,1.292,0,.613,2.584,.068)
+      box(door,'#435357',0,1.474,.039,.529,2.058,.018)
+      for(const y of [.505,2.428])box(door,accent,0,y,.052,.527,.027,.014)
+      box(door,gold,-d*.219,1.217,.086,.035,.597,.075)
+      finish(door)
+      doors.push({s,door,d})
       for(const x of [.685,3.305])box(g,accent,d*x,1.3,.305,.17,2.6,.59)
       box(g,wood,d*2,.25,.33,2.52,.5,.54)
       box(g,gold,d*2,.47,.599,2.48,.05,.02)
@@ -95,6 +106,13 @@ export function addShops(parent,city){
     }
     finish(g)
     sign(root,s)
+  }
+  return (p,dt)=>{
+    for(const {s,door,d} of doors){
+      const distance=Math.hypot(p.x-s.x,p.z-s.z)
+      const target=.306+.607*(1-T.MathUtils.smoothstep(distance,1.04,2.23))
+      door.position.x=T.MathUtils.damp(door.position.x,d*target,11,dt)
+    }
   }
 }
 

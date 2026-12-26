@@ -1,7 +1,10 @@
+import {suspension,weatherWind} from './wind.js'
+import {stores} from './traversal.js'
+import {meadowSurface} from './surfaces.js'
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js'
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js'
-import {buildings,walls,block,road,ground,sin,cos,PI,abs,min,max,hypot,smooth,clamp} from './layout.js'
+import {buildings,walls,block,road,ground,sin,cos,PI,abs,min,max,hypot,smooth} from './layout.js'
 import {contact,dress} from './detail.js'
 import {collection,reflectVillage} from './collection.js'
 import {finishFleet,rainFilm} from './finishes.js'
@@ -9,6 +12,7 @@ import {wildlife} from './wildlife.js'
 import {herd} from './livestock.js'
 import {visibility,terrainRange} from './visibility.js'
 import {puddleView} from './optics.js'
+import {skyShader,sunPhase,illuminate,hangLanterns} from './daylight.js'
 import {verge} from './verge.js'
 import {mahalla,masonry,glazing} from './mahalla.js'
 import {grow} from './woods.js'
@@ -25,7 +29,12 @@ async function load(id){
 export async function world(scene,renderer,low){
  const maps={stone:3.2,brick:2.6,tile:2.7,oak:2.5,lime:3.4,grass:6.1,road:4.5,dust:3.4,court:2.38}
  const ids=['tree','flag','sky','alps','bark','leaf','fir',...Object.keys(maps).flatMap(k=>[k,k+'N',k+'R'])]
- const [kit,animals,ape,grove,trim,fauna,cast]=await Promise.all(['village','stock','openape/art/hero/ape','grove','mahalla','wildlife'].map(id=>gltf.loadAsync('assets/'+id+'.glb')).concat(collection(scene),ids.map(load)))
+ const [kit,animals,ape,grove,trim,fauna,cast,fixture,mineral,beds,geraniums]=await Promise.all(['village','stock','openape/art/hero/ape','grove','mahalla','wildlife'].map(id=>gltf.loadAsync('assets/'+id+'.glb')).concat(collection(scene),
+  gltf.loadAsync('assets/craft/lantern.glb'),loader.loadAsync('assets/craft/mineral.png'),
+  gltf.loadAsync('assets/craft/terrace.glb'),gltf.loadAsync('assets/craft/loggia.glb'),ids.map(load)))
+ mineral.wrapS=mineral.wrapT=T.RepeatWrapping
+ mineral.anisotropy=low?1:4
+ tex.mineral=mineral
  const mats={}
  for(const [key,size] of Object.entries(maps)){
   let [map,normalMap,roughnessMap]=['','N','R'].map(k=>tex[key+k])
@@ -36,32 +45,15 @@ export async function world(scene,renderer,low){
  mats.stucco=mats.lime
  mats.stucco.normalScale.set(.58,.58)
  const sky=new T.Mesh(new T.SphereGeometry(610,64,36),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{cloud:{value:tex.sky},alps:{value:tex.alps},rain:{value:0},night:{value:0},sunDir:{value:new V(.82,.37,.49)},drift:{value:0}},
+  side:T.BackSide,depthWrite:false,uniforms:{cloud:{value:tex.sky},alps:{value:tex.alps},rain:{value:0},night:{value:0},gold:{value:0},twilight:{value:0},practicals:{value:0},sunDir:{value:new V(.82,.37,.49)},drift:{value:0}},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 v;uniform sampler2D cloud,alps;uniform float rain,night,drift;uniform vec3 sunDir;
-   void main(){vec3 d=normalize(v);vec2 uv=vec2(.5+atan(d.z,d.x)/6.283185,.5+asin(d.y)/3.14159);
-   vec3 a=texture2D(alps,vec2(uv.x+.23,clamp(.5+(uv.y-.5)*.81,.494,.99))).rgb;
-   vec3 b=texture2D(cloud,vec2(uv.x+.32+drift,.5+abs(uv.y-.5))).rgb;
-   float air=smoothstep(.175,.32,a.b-a.r*.48)*smoothstep(.498,.525,uv.y);
-   vec3 mountains=mix(a*vec3(.53,.57,.65),vec3(.71,.67,.58),.34);
-   vec3 col=mix(mountains,b*vec3(1.76,1.38,1.04),max(air,smoothstep(.573,.63,uv.y)));
-   float facing=max(0.,dot(d,normalize(sunDir)));
-   col+=vec3(1.76,1.08,.42)*pow(facing,24.)+vec3(5.,3.42,1.37)*pow(facing,380.)+vec3(21.,16.,8.)*smoothstep(.99989,.99996,facing);
-   vec2 cell=vec2(uv.x*741.,uv.y*395.);
-   float seed=fract(sin(dot(floor(cell),vec2(19.33,78.21)))*43210.5);
-   float stars=smoothstep(.993,1.,seed)*(1.-smoothstep(.0,.28,length(fract(cell)-.5)))*smoothstep(.15,.52,d.y);
-   float moon=max(0.,dot(d,normalize(vec3(-.53,.47,.78))));
-   vec3 skyNight=vec3(.005,.013,.035)+col*.012+vec3(.53,.68,.92)*(stars+pow(moon,150.)*.19+smoothstep(.99977,.99987,moon)*2.)*(1.-rain);
-   gl_FragColor=vec4(mix(mix(col,vec3(.18,.226,.27)+col*.16,rain),skyNight,night),1.);
-   #include <tonemapping_fragment>
-   #include <colorspace_fragment>
-  }`}))
+  fragmentShader:skyShader
+ }))
  // Let depth testing reject hidden sky pixels before sampling the panorama.
  sky.renderOrder=1000;scene.add(sky)
  const env=document.createElement('canvas');env.width=1024;env.height=512;env.getContext('2d').drawImage(tex.sky.image,0,0,1024,512)
  scene.environment=new T.CanvasTexture(env);scene.environment.mapping=T.EquirectangularReflectionMapping;scene.environment.colorSpace=T.SRGBColorSpace;scene.environmentIntensity=.39
- const nightFog=new T.Color(0x182943),dusk=new C(0xffcc94),moon=new C(0x99b7f8),overcast=new C(0xe2efff)
- const sunOffset=new V(46,20.7,27.5)
+ const sunOffset=new V(46,20.7,27.5),moon=new V(-31.8,28.2,46.8)
  const windowLights=[]
  for(const [x,y,z] of [[-4,2.5,-4.98],[-10.4,2.45,0],[24,2.76,-8.08],[2.4,3.9,-.4]]){
   const lamp=new T.PointLight(0xffad56,0,9,2);lamp.position.set(x,y,z)
@@ -109,6 +101,7 @@ export async function world(scene,renderer,low){
   return groundMesh
  }
  mats.grass.color.set(0xd3ed9d)
+ meadowSurface(mats.grass,tex,sky.material.uniforms.rain)
  surface(mats.grass,320,240,(u,v)=>{
   let x=u*430-215,z=v*540-305
   return [x,z,-.053-.19*(1-smooth((abs(x-road(z))-5)/2))*smooth((abs(z)-30)/18),x+.35*sin(z*.6),z+.51*cos(x*.39),.85+.18*sin(.25*x)*cos(.34*z)+rnd()*.29]
@@ -131,7 +124,7 @@ export async function world(scene,renderer,low){
   })
  }
  yard(-2.6,-3.5,18.4,25);yard(20,-10.5,13,15);yard(-12.2,0,3,6)
- masonry(mats,tex)
+ masonry(mats,tex,sky.material.uniforms.practicals)
  const glass=glazing(false,sky.material.uniforms.night),lit=glazing(true,sky.material.uniforms.night)
  kit.scene.traverse(o=>{
   if(!o.isMesh)return
@@ -164,7 +157,36 @@ export async function world(scene,renderer,low){
   const o=mesh(new T.PlaneGeometry(w,h),solid(0xffffff,{map:t,side:T.DoubleSide}),x,y,z);o.rotation.y=rot
  }
  verge({put,box,iron,mats,low})
- mahalla({lib:trim.scene,mats,tex,put,sign,box,iron})
+ const wind=suspension()
+ mahalla({lib:trim.scene,mats,tex,put,sign,box,iron,wind})
+ // Timber stores beside the workshop and pasture. The top board and
+ // collision use the same dimensions so the lip can support a character.
+ const siding=mats.oak.clone(),cap=mats.oak.clone()
+ siding.color.setHex(0xa09179)
+ cap.color.setHex(0xdec39a)
+ for(const {x,z,w,d,h} of stores){
+  block(x,z,w,d,h)
+  texturedBox(mats.stone,x,.095,z,w-.03,.19,d-.03)
+  box(black,x,h*.5,z,w-.105,h-.12,d-.105)
+  for(const sign of [-1,1]){
+   for(let i=0;i<13;i++){
+    const y=.19+(i+.5)*(h-.32)/13,size=(h-.32)/13-.008
+    box(siding,x,y,z+sign*(d/2-.038),w-.07,size,.058)
+    box(siding,x+sign*(w/2-.038),y,z,.058,size,d-.07)
+   }
+   for(const face of [-1,1])box(wood,x+sign*(w*.5-.069),h/2,z+face*(d*.5-.069),.138,h-.085,.138)
+   const X=x+sign*w*.245
+   for(let i=0;i<8;i++)box(cap,X+(i-3.5)*(w*.45/8),1.036,z-d/2-.01,w*.45/8-.007,1.79,.055)
+   for(const y of [.34,1.73]){
+    box(wood,X,y,z-d/2-.054,w*.45,.128,.046)
+    box(iron,X+sign*w*.16,y,z-d/2-.087,.45,.058,.023)
+   }
+   box(wood,X,1.035,z-d/2-.051,Math.hypot(1.28,.42*w),.1,.04,0,0,sign*Math.atan2(1.28,.42*w))
+   box(iron,x+sign*.154,1.05,z-d/2-.117,.042,.244,.067)
+  }
+  for(let i=0;i<16;i++)box(cap,x,h-.062,z+d*((i+.5)/16-.5),w+.012,.124,d/16-.006)
+  for(const s of [-1,1])box(iron,x,h-.161,z+s*d/2,w,.064,.027)
+ }
  sign(24,3.39,-8.29,5.5,.99,['ARMË  •  FADIL'],0,'#652e20')
  sign(-10.81,3.14,0,4.21,.71,['AUTO SERVIS'],PI/2,'#324251')
  const cars=cast.cars,car=cars[0],wheels=car.wheels
@@ -175,10 +197,7 @@ export async function world(scene,renderer,low){
  }
  const light=new T.PointLight(0xffad60,13,7);light.position.set(-4,2.51,-10);scene.add(light)
  const shopLight=light.clone();shopLight.position.set(24,2.6,-10.6);scene.add(shopLight)
- const lampMat=solid(0xffe0aa,{emissive:0xffb259,emissiveIntensity:2.2})
- for(const [x,y,z] of [[-4,2.7,-10],[24,2.73,-10.6],[-4,2.58,-5.1],[-12,2.72,0]]){
-  box(iron,x,y+.14,z,.47,.1,.47);box(lampMat,x,y,z,.28,.2,.28)
- }
+ const lanternLight=hangLanterns(scene,fixture.scene,wind)
  const wires=[]
  for(let i=-7;i<=5;i++){
   let z=i*27+6,x=road(z)+4.7,y=ground(x,z)
@@ -229,6 +248,10 @@ export async function world(scene,renderer,low){
  function instance(g,m,items){
   const batch=new T.InstancedMesh(g,m,items.length)
   items.forEach(([matrix,tint],i)=>{batch.setMatrixAt(i,matrix);if(tint)batch.setColorAt(i,tint)})
+  if(m.suspension){
+   batch.name='Balcony · '+(g===cube?'cords':'peppers')
+   wind.bind(batch,m.suspension)
+  }
   if(g.userData.groundCover)surfaces.push(batch)
   batch.receiveShadow=true;batch.castShadow=!g.userData.groundCover&&!g.userData.distant;scene.add(batch)
  }
@@ -249,17 +272,17 @@ export async function world(scene,renderer,low){
  const meadow=wildlife(scene,fauna.scene,postTops)
  const weather=sky.material.uniforms
  const culling=visibility(scene,sun,cars,cast.people.group)
- const pool=puddleView(renderer,scene,low,weather.rain,surfaces,culling)
- for(const m of [mats.court,mats.road])rainFilm(m,tex.dust,weather.rain,breeze,pool.uniforms,m===mats.road)
+ const receivers=surfaces.filter(o=>o.material===mats.road||o.material===mats.court)
+ const pool=puddleView(renderer,scene,low,weather.rain,surfaces,culling,receivers)
+ for(const m of [mats.court,mats.road])rainFilm(m,tex.dust,weather.rain,breeze,pool.uniforms,m===mats.road,mineral,weather.practicals)
  if(!low&&renderer.extensions.has('EXT_color_buffer_float')){
   sun.position.copy(sunOffset)
   reflectVillage(renderer,scene,cars)
  }
  const reflections=finishFleet(cars,tex,weather.rain,weather.night)
- return {woodland,scans:tex,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
-  const arc=clamp((minute-345)/885,0,1)*PI
-  const altitude=Math.sin(arc)
-  sunOffset.set(-Math.cos(arc)*49,8+37*altitude,27.5)
+ return {woodland,geraniums:geraniums.scene.getObjectByProperty('isMesh',true).geometry,flower:beds.scene.getObjectByProperty('isMesh',true).geometry,scans:tex,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
+  const phase=sunPhase(minute),{arc,elevation:altitude}=phase
+  sunOffset.set(-Math.cos(arc)*49,6+43*altitude,27.5).lerp(moon,weather.night.value)
   weather.sunDir.value.copy(sunOffset)
   weather.drift.value=t*.00027
   const x=Math.round(focus.x*8)/8,z=Math.round(focus.z*8)/8
@@ -270,16 +293,13 @@ export async function world(scene,renderer,low){
   a.value+=((wet?1:0)-a.value)*(1-Math.exp(-dt*1.7))
   const n=sky.material.uniforms.night
   n.value+=(Number(night)-n.value)*(1-Math.exp(-dt*3))
-  sun.intensity=(4.68-4.33*a.value)*(1-.946*n.value)
-  sun.color.copy(dusk).lerp(overcast,altitude*.62).lerp(overcast,a.value).lerp(moon,n.value)
-  hemi.intensity=1.02-.59*n.value+.26*a.value
-  scene.environmentIntensity=.63-.46*n.value
-  for(const [i,lamp] of windowLights.entries())lamp.intensity=(i===3?14:26)*n.value+(i===3?0:1.6+3.9*a.value)
+  const glow=illuminate(scene,sun,hemi,weather,phase)
+  weatherWind(t,a.value);wind.step(t,dt,a.value)
+  lanternLight(glow)
+  for(const [i,lamp] of windowLights.entries())lamp.intensity=(i===3?15:24)*glow+(i===3?0:1.3+2.5*a.value)
   reflections()
-  scene.fog.color.setHex(0xe8d5bc).lerp(nightFog,n.value)
-  scene.fog.density=.0044+.014*a.value
   for(let m of [mats.stone]){
-   m.roughness=.96-.72*a.value;m.metalness=.03+.24*a.value
+   m.roughness=.92-.51*a.value;m.metalness=0
    m.color.setScalar(1-.48*a.value)
   }
  }}

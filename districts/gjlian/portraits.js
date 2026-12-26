@@ -97,6 +97,7 @@ function sculpt(g,eye,unit,look,i){
   const seam=look.frame?.064:.072,age=look.age*.01
   if(featured||i<=12)refine(g,(x,y,z,d)=>y>eye.y-.145&&d>(featured?.000007:.000065))
   if(featured)refine(g,(x,y,z,d)=>y>eye.y-.124&&z>eye.z-.017&&d>.000009)
+  if(i===0||i===7)refine(g,(x,y,z,d)=>x<-.405*unit&&z>.157&&d>.000016)
   const {position:p,normal:n}=g.attributes
   for(let j=0;j<p.count;j++){
     const X=p.getX(j)/unit,y=(p.getY(j)-eye.y)/unit,z=(p.getZ(j)-eye.z)/unit

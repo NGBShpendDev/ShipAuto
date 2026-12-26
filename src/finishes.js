@@ -1,3 +1,4 @@
+import {pavingDetail,pavingNormal} from './surfaces.js'
 import {asphalt} from './verge.js'
 // Preserve each GLB's baked panel seams and decals. Use the base colour to
 // distinguish paint from rubber and chrome within the shared body atlas.
@@ -55,23 +56,26 @@ export function finishFleet(cars,tex,wet,night){
    }
   })
  }
- return ()=>{for(const [m,i] of mirrors)m.envMapIntensity=i*(1-.86*night.value)*(1-.35*wet.value)}
+ return ()=>{for(const [m,i] of mirrors)m.envMapIntensity=i*(1-.78*night.value)*(1-.29*wet.value)}
 }
 
-export function rainFilm(mat,noise,wet,clock,pool,road=false){
+export function rainFilm(mat,noise,wet,clock,pool,road,mineral,lamps){
  mat.customProgramCacheKey=()=>road?'asphalt':'cobbles'
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,pool)
+  Object.assign(s.uniforms,pool,{lampLevel:lamps,mineralMap:{value:mineral}})
   s.uniforms.saturation=wet;s.uniforms.noiseTex={value:noise};s.uniforms.clock=clock
   s.vertexShader='varying vec3 wetPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwetPoint=position;')
   if(road){
    s.vertexShader='varying vec2 lane;\n'+s.vertexShader.replace('wetPoint=position;','wetPoint=position;lane=uv;')
    s.fragmentShader='varying vec2 lane;\n'+s.fragmentShader.replace('#include <map_fragment>',asphalt)
   }
-  s.fragmentShader='uniform sampler2D noiseTex,poolImage; uniform mat4 poolVP; uniform float poolStrength; uniform float clock, saturation; varying vec3 wetPoint;\n'+s.fragmentShader
+  s.fragmentShader='uniform sampler2D noiseTex,poolImage,mineralMap; uniform mat4 poolVP; uniform float poolStrength; uniform float clock, saturation,lampLevel; varying vec3 wetPoint;\n'+s.fragmentShader
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    vec2 p=wetPoint.xz;
+    ${pavingDetail(road,false)}
     float puddle=0.;
     ${road?'roughnessFactor=clamp(.86-tire*.16+edge*.108-repair*.16,.39,.99);':''}
+    roughnessFactor=clamp(roughnessFactor-.32*polish-${road?"0.":".09"},.34,1.);
     if(saturation>.005){
      float noiseLevel=texture2D(noiseTex,wetPoint.xz*.071).r+.27*texture2D(noiseTex,wetPoint.xz*.286).g;
      puddle=saturation*smoothstep(.10,.205,noiseLevel);
@@ -80,6 +84,7 @@ export function rainFilm(mat,noise,wet,clock,pool,road=false){
     }
    `)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    ${pavingNormal(road)}
     if(puddle>.01){
      vec2 cell=wetPoint.xz*2.8;
      float seed=fract(sin(dot(floor(cell),vec2(91.19,17.35)))*12936.);
@@ -90,6 +95,13 @@ export function rainFilm(mat,noise,wet,clock,pool,road=false){
      normal=normalize(mix(normal,water,puddle*.91));
     }
    `).replace('#include <opaque_fragment>',`
+    ${road?'':`
+    vec2 porch=vec2(abs(wetPoint.x+4.)-3.26,wetPoint.z+4.78);
+    float spill=pow(max(0.,1.-dot(porch,porch)*.067),3.);
+    vec3 source=mat3(viewMatrix)*vec3(-sign(wetPoint.x+4.)*porch.x,2.49,-porch.y);
+    float glint=pow(max(0.,dot(normal,normalize(normalize(source)+normalize(vViewPosition)))),56.);
+    outgoingLight+=vec3(1.,.54,.22)*lampLevel*(spill*diffuseColor.rgb*.93+glint*(.24+polish)*sqrt(spill));
+    `}
     float cover=puddle*poolStrength*(1.-smoothstep(22.,29.,abs(wetPoint.z)));
     if(cover>.005){
      vec4 projected=poolVP*vec4(wetPoint,1.);

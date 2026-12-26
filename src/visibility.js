@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {closedPanels} from './bodywork.js'
 import {buildings,ground} from './layout.js'
 
 // A sun caster can be behind the player while its shadow is in front. Test
@@ -95,7 +96,7 @@ const shadowLayer=3
 function patch(mesh){
  const bounds=[],g=mesh.geometry
  mesh.computeBoundingSphere()
- const pad=g.userData.tileSize||mesh.customDepthMaterial ? .65 : g.userData.groundCover ? .32 : .01
+ const pad=g.userData.tileSize||mesh.customDepthMaterial||/^(Gallery|Terrace) · /.test(mesh.name) ? .65 : g.userData.groundCover ? .32 : .01
  mesh.boundingSphere.radius+=pad
  for(let i=0;i<mesh.count;i++){
   mesh.getMatrixAt(i,matrix)
@@ -242,11 +243,84 @@ function batchTrim(root){
  }
 }
 
+// The flock uses the same body, head and limb meshes with a different
+// animated transform per animal. Keep the original pose graph for gameplay
+// and pack just the visible transforms for each render pass.
+function herdDraws(scene,stock){
+ const byGeometry=new Map(),groups=[]
+ const mv=new T.Matrix4(),normal=new T.Matrix3()
+ const depthMaterial=new T.MeshDepthMaterial()
+ depthMaterial.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
+   vec4 mvPosition=instanceMatrix*vec4(transformed,1.);
+   gl_Position=projectionMatrix*mvPosition;`)
+ }
+ for(const parent of stock){
+  if(!/^(Cow|Sheep) /.test(parent.name))continue
+  for(const part of parent.children){
+   if(!part.isMesh||!part.geometry.hasAttribute('coatPos')||part.material.transparent)continue
+   if(!byGeometry.has(part.geometry))byGeometry.set(part.geometry,[])
+   byGeometry.get(part.geometry).push(part)
+  }
+ }
+ const batches=[]
+ for(const [g,parts] of byGeometry){
+  const source=parts[0]
+  if(parts.length<2||parts.some(o=>o.material!==source.material))continue
+  const views=new T.InstancedBufferAttribute(new Float32Array(parts.length*16),16).setUsage(T.DynamicDrawUsage)
+  const normals=new T.InstancedBufferAttribute(new Float32Array(parts.length*9),9).setUsage(T.DynamicDrawUsage)
+  g.setAttribute('flockView',views)
+  g.setAttribute('flockNormal',normals)
+  const mesh=new T.InstancedMesh(g,source.material,parts.length)
+  mesh.name='Herd '+source.name
+  mesh.receiveShadow=true
+  const depth=new T.InstancedMesh(g,source.material,parts.length)
+  depth.customDepthMaterial=depthMaterial
+  depth.name='Herd shadow '+source.name
+  depth.castShadow=true
+  depth.layers.set(shadowLayer)
+  for(const o of [mesh,depth]){
+   o.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   o.frustumCulled=false
+   o.matrixAutoUpdate=false
+   o.visible=false
+   scene.add(o)
+  }
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  batches.push({parts,mesh,depth,views,normals,local:g.boundingSphere})
+  for(const part of parts)if(!groups.includes(part.parent))groups.push(part.parent)
+ }
+ const bound=new T.Sphere()
+ return {draw(view,sunView,shadow,hide,camera,light){
+  for(const group of groups)if(group.visible)group.updateMatrixWorld(true)
+  for(const {parts,mesh,depth,views,normals,local} of batches){
+   let n=0,k=0
+   for(const part of parts){
+    if(!part.parent.visible||!part.visible)continue
+    bound.copy(local).applyMatrix4(part.matrixWorld)
+    if(part.layers.mask===1&&view.intersectsSphere(bound)){
+     mv.multiplyMatrices(camera.matrixWorldInverse,part.matrixWorld).toArray(views.array,n*16)
+     normal.getNormalMatrix(mv).toArray(normals.array,n*9)
+     mesh.setMatrixAt(n++,part.matrixWorld)
+    }
+    if(shadow&&part.castShadow&&sunView.intersectsSphere(bound))
+     depth.setMatrixAt(k++,mv.multiplyMatrices(light.matrixWorldInverse,part.matrixWorld))
+    hide(part)
+   }
+   mesh.count=n;depth.count=k
+   if(n){views.needsUpdate=normals.needsUpdate=mesh.instanceMatrix.needsUpdate=true;mesh.visible=true}
+   if(k){depth.instanceMatrix.needsUpdate=true;depth.visible=true}
+  }
+ },restore(){
+  for(const {mesh,depth} of batches)mesh.visible=depth.visible=false
+ }}
+}
+
 export function visibility(scene,sun,cars,people){
  for(const car of cars)batchTrim(car)
  // A vehicle hidden behind masonry can still cast a visible shadow.
  // Use a shadow-only layer only for the duration of the main pass.
- const casters=[]
+ const casters=[],panels=closedPanels(shadowLayer)
  sun.shadow.camera.layers.enable(shadowLayer)
  function shadowOnly(o){
   if(o.isMesh&&o.layers.mask===1){
@@ -257,6 +331,8 @@ export function visibility(scene,sun,cars,people){
  const skipped=[],view=new T.Frustum(),stock=[],tiles=[]
  const hide=o=>{skipped.push(o);o.visible=false}
  const restore=()=>{
+  herd.restore()
+  panels.restore()
   for(const o of skipped)o.visible=true
   skipped.length=0
   for(const o of casters)o.layers.set(0)
@@ -267,10 +343,11 @@ export function visibility(scene,sun,cars,people){
   }
  }
  function register(o){
-  if(o.isInstancedMesh&&o.count>1&&!o.material.transparent)tiles.push(patch(o))
+  if(o.isInstancedMesh&&o.count>1&&!o.userData.swing&&!o.material.transparent)tiles.push(patch(o))
   if(o.isGroup&&/^(Cow|Sheep|Dog|Hare|Dove) /.test(o.name))stock.push(o)
  }
  scene.children.forEach(register)
+ const herd=herdDraws(scene,stock)
  const districts=new WeakMap()
  let traffic,active=tiles
  function cityBatches(root){
@@ -280,7 +357,9 @@ export function visibility(scene,sun,cars,people){
    // Parking manages its own changing instance buffers. Only reorder
    // fixed, world-space batches from the district geometry.
    for(const item of root.children){
-    if(!['Gjlian center','Countryside'].includes(item.name)&&!item.name.startsWith('Linden'))continue
+    // Balcony pots refill their own visible prefix as the player moves.
+    if(item.name==='Gallery · balcony flowers')continue
+    if(!['Gjlian center','Countryside'].includes(item.name)&&!/^(Linden|Gallery · |Terrace · )/.test(item.name))continue
     item.traverseVisible(o=>{
      if(o.isInstancedMesh&&o.count>1&&!o.material.transparent&&o.matrixWorld.equals(identity))batches.push(o)
     })
@@ -294,6 +373,12 @@ export function visibility(scene,sun,cars,people){
  const identity=new T.Matrix4()
  function prepare(camera,shadow,root,projection=camera.projectionMatrix){
   const village=!root||root.name==='Gumnshita'
+  // Street planting is installed after the village has been grouped.
+  // Pick up only its immutable batches, never traffic or live effect pools.
+  if(village&&root&&!districts.has(root)){
+   for(const o of root.children)if(o.name==='Gallery · ivy and geraniums'||o.name==='Gallery · masonry and fittings')register(o)
+   districts.set(root,tiles)
+  }
   active=village?tiles:cityBatches(root)
   camera.updateMatrixWorld()
   view.setFromProjectionMatrix(matrix.multiplyMatrices(projection,camera.matrixWorldInverse))
@@ -316,6 +401,7 @@ export function visibility(scene,sun,cars,people){
     else o.traverseVisible(shadowOnly)
     return
    }
+   if(car)panels.prepare(o,hide)
    if(village&&car&&!o.cabin?.doors?.some(door=>Math.abs(door.rotation.y)>.02)){
     const c=Math.abs(Math.cos(o.rotation.y)),s=Math.abs(Math.sin(o.rotation.y))
     if(hidden(camera,p,c*1.35+s*3.1,s*1.35+c*3.1)){
@@ -335,7 +421,10 @@ export function visibility(scene,sun,cars,people){
   if(village)for(const o of cars)test(o,3.6,1,2.8,true)
   traffic??=scene.getObjectByName('Road traffic')
   if(traffic)for(const o of traffic.children)test(o,3.6,1,2.8,true)
-  if(village)projectWalls(camera.position,view)
+  if(village){
+   herd.draw(view,sunView,shadow,hide,camera,sun.shadow.camera)
+   projectWalls(camera.position,view)
+  }
   for(const tile of active){
    const o=tile.mesh
    if(!o.visible)continue

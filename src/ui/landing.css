@@ -1,0 +1,88 @@
+/* Gumnshita at blue hour. The actual frame stays still for reduced motion. */
+#loading{--edge:clamp(28px,5.9vw,150px);--gold:#ffbc28}
+.atTitle #loading .frontArt{
+ background:url(../../assets/title.webp) 72% 50% / cover no-repeat;
+ animation:push-in 25s cubic-bezier(.22,.61,.36,1) both;transform-origin:72% 45%
+}
+@keyframes push-in{from{transform:scale(1)}to{transform:scale(1.035)}}
+.atTitle #loading .frontArt:after{
+ background:linear-gradient(90deg,#030b13eb,#061019c9 19%,#06111c6b 38%,transparent 62%),
+ linear-gradient(0deg,#040b13f5,transparent 25%,transparent 80%,#02061070),
+ radial-gradient(ellipse at 69% 53%,transparent 37%,#070b1878 98%)
+}
+#loading .frontTop,#loading .frontFoot{left:var(--edge);right:var(--edge)}
+#loading .frontTop{top:4dvh}
+#loading .frontTop .utilities button{background:#07111991;border-color:#fff4;border-radius:50%}
+#loading .frontTop .utilities button:is(:hover,:focus-visible){background:var(--gold);color:#071119}
+#loading .frontFoot{bottom:3.8dvh;padding-top:2dvh;border-top-color:#fff3}
+#loading .navHelp{font-size:clamp(12px,1.48dvh,17px);color:#fffdebdf}
+#loading .place{letter-spacing:.2em;font-size:clamp(11px,1.3dvh,17px)}
+#loading .frontFocus{
+ left:var(--edge);width:min(36vw,55dvh,760px);bottom:auto;top:49%;
+ transform:translateY(-50%);isolation:isolate
+}
+#loading .frontFocus h1{
+ width:92%;max-width:none;margin:0 0 0 -1%;transform:rotate(-4deg);
+ filter:drop-shadow(0 .052em 0 #160e08a6) drop-shadow(0 .08em .17em #0105085c)
+}
+.titleType{display:block;width:100%;height:auto}
+#loading .edition{display:none}
+#loading #frontActions{margin:4.1dvh 0 0;width:91%;gap:.25dvh;animation:none}
+#loading #frontActions button{
+ height:clamp(33px,5.35dvh,80px);font:750 clamp(15px,min(1.54vw,2.42dvh),35px)/1 var(--display);
+ padding:0 6.8%;gap:.92em;letter-spacing:.032em;transition:transform .2s,color .18s;
+ color:#f7f8f9f2;outline-offset:3px
+}
+#loading #frontActions #startGame{height:clamp(42px,7.35dvh,106px);margin-bottom:1.2dvh;font-weight:900;font-style:italic;font-size:clamp(20px,min(2.25vw,3.65dvh),52px);letter-spacing:.012em;gap:.66em}
+#loading #frontActions button:before{clip-path:polygon(3.2% 0,100% 0,96.8% 100%,0 100%);background:linear-gradient(110deg,#ffdb56,#ffb423 65%,#ff9e1a)}
+#loading #frontActions button.picked{color:#12151a;transform:translateX(1.2%)}
+#loading #frontActions .uiIcon{color:var(--gold);width:1.15em;height:1.15em}
+#loading #frontActions .picked .uiIcon{color:inherit}
+#loading #frontActions #startGame .uiIcon{width:.89em;height:.89em}
+#loading #frontActions #startGame:after{
+ width:1em;height:.72em;border:0;transform:skewX(-13deg);
+ background:linear-gradient(90deg,transparent 5%,#12151a40 5% 22%,transparent 22% 34%,#12151a80 34% 52%,transparent 52% 64%,#12151a 64% 84%,transparent 84%)
+}
+#loading #frontActions button:focus-visible{outline:2px solid #fff}
+#loading #frontActions button.picked:focus:not(:focus-visible){outline:none}
+.atTitle #loading #loadline{position:absolute;width:90%;max-width:none;left:0;margin-top:4dvh}
+@media(min-aspect-ratio:2/1){
+ .atTitle #loading .frontArt{background-size:auto 100%;background-color:#06101b;background-position:85% 50%;animation:none}
+ .atTitle #loading .frontArt:after{background:linear-gradient(90deg,#06101b 15%,transparent 50% 78%,#06101b),linear-gradient(0deg,#06101b,transparent 26%)}
+}
+@media(max-aspect-ratio:11/10){
+ #loading{--edge:6vw}
+ .atTitle #loading .frontArt{background-size:auto 65%;background-position:83% top;background-color:#06101b;transform-origin:75% 24%}
+ .atTitle #loading .frontArt:after{background:linear-gradient(0deg,#06101b 35%,transparent 61%,#0000 87%,#030817c4),linear-gradient(90deg,#050c1877,transparent 66%)}
+ #loading .frontFocus{width:min(88vw,54dvh);top:auto;bottom:12dvh;transform:none}
+ #loading .frontFocus h1{width:min(55vw,35dvh)}
+ #loading #frontActions{margin-top:3.4dvh;width:100%}
+ #loading #frontActions button{font-size:clamp(16px,2.15dvh,25px);height:5.6dvh}
+ #loading #frontActions #startGame{font-size:clamp(20px,3dvh,34px);height:7dvh}
+ #loading .frontTop{top:3dvh}
+ #loading .frontFoot{bottom:3dvh;padding-top:1.6dvh}
+ #loading .navHelp{gap:3vw;font-size:clamp(10px,2.9vw,14px)}
+}
+@media(min-aspect-ratio:11/10) and (max-height:630px){
+ #loading .frontFocus{width:min(40vw,70dvh);top:52%}
+ #loading .frontFocus h1{width:60%}
+ #loading #frontActions{margin-top:3dvh}
+ #loading #frontActions button{height:6.2dvh;font-size:clamp(12px,3.25dvh,17px)}
+ #loading #frontActions #startGame{height:8dvh;font-size:4.7dvh}
+ #loading .frontFoot{bottom:2.5dvh;padding-top:1.2dvh}
+}
+@media(max-height:490px){
+ #loading .frontFoot{display:none}
+ #loading .frontFocus{top:56%}
+ #loading #frontActions button{height:8dvh}
+ #loading #frontActions #startGame{height:9dvh}
+}
+@media(prefers-reduced-motion:reduce){
+ .atTitle #loading .frontArt{animation:none}
+}
+/* Selection and keyboard focus share the cut edge of the button. */
+#loading #frontActions button.picked:focus-visible{outline:0;filter:drop-shadow(0 3px 8px #ffb31d2e)}
+@media(min-aspect-ratio:2/1){
+ .atTitle #loading .frontArt{background-position:72% 50%;background-size:auto 100%;background-color:#06101b}
+ .atTitle #loading .frontArt:after{background:linear-gradient(90deg,#06101b calc(72% - 85dvh),#06101bea calc(72% - 72dvh),transparent calc(72% - 23dvh),transparent 76%,#06101b calc(72% + 49dvh)),linear-gradient(0deg,#06101b,transparent 25%)}
+}

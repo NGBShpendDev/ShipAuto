@@ -1,0 +1,354 @@
+/* Shared game menus. Colour and typography come from the title screen. */
+:is(#estate,#studio,#campaign,dialog.routeBook){
+ --gold:var(--sun);--edge:clamp(22px,5vw,96px);--bar:clamp(64px,9dvh,96px);
+ --head:clamp(35px,min(4.3vw,7dvh),78px);--shell:linear-gradient(115deg,#172831,#0b131a 65%);
+ --slant:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);
+ color:var(--paper);color-scheme:dark;scrollbar-color:#52616a transparent;scrollbar-width:thin
+}
+:is(#estate,#studio,#campaign,.routeBook) .menuBrand{width:clamp(112px,11vw,202px);height:auto;display:block;stroke:none;flex:none}
+#estate .estateTop,#studio .topline,.routeBook[data-page=board] .routeHead{
+ display:flex;align-items:center;gap:clamp(16px,3vw,64px);padding:0 var(--edge);margin:0;height:var(--bar);
+ border-bottom:var(--thin);background:#0a1219e8;flex-wrap:nowrap
+}
+:is(#estate,#studio) nav,.routeBook nav{
+ align-items:stretch;gap:clamp(8px,2.1vw,42px);height:100%;margin-right:auto;flex-wrap:nowrap;
+ border:0;padding:0
+}
+:is(#estate,#studio) nav button,.routeBook nav button{
+ display:flex;align-items:center;gap:8px;border:0;border-radius:0;background:none;margin:0;
+ font:750 clamp(15px,1.35vw,23px)/1 var(--display);text-transform:uppercase;
+ letter-spacing:.02em;color:var(--mist);height:100%;padding:0 3px;white-space:nowrap
+}
+:is(#estate,#studio) nav button:is([aria-pressed=true],.chosen,.selected),.routeBook nav button:is([aria-pressed=true],.chosen,.selected){
+ color:var(--sun);background:linear-gradient(transparent 40%,#ffbf320f);box-shadow:inset 0 -3px var(--sun);border:0
+}
+:is(#estate,#studio) nav button:hover:not(:disabled),.routeBook nav button:hover:not(:disabled){color:var(--paper);background:#ffffff0a}
+:is(#estate,#campaign) button,.routeBook button,#studio .actions button{
+ color:var(--paper);background:#e6f3ff0c;border:var(--thin);border-radius:3px;
+ font:650 14px/1.25 system-ui;transition:background .16s,color .16s,border-color .16s
+}
+:is(#estate,#campaign) button:hover:not(:disabled),.routeBook button:hover:enabled,#studio .actions button:hover{border-color:var(--sun);color:var(--sun);background:#ffbf3212}
+#estate .actions button.chosen,#studio .actions [data-do=apply],#studio form button,#studio .rows [data-do="view:Wardrobe"],#studio [data-do=purchase]:enabled,#campaign button.primary,.routeBook button.gold{
+ font:800 17px/1.1 var(--display);letter-spacing:.035em;text-transform:uppercase;
+ background:var(--sun);color:#10161b;border:0;clip-path:var(--slant);padding-inline:22px
+}
+#estate .actions button.chosen:hover:enabled,#studio .actions [data-do=apply]:hover,#studio form button:hover,#campaign button.primary:hover:enabled,.routeBook button.gold:hover:enabled{background:#ffdc85;color:#0d1215}
+:is(#estate,#studio,#campaign,.routeBook) :is(button,select,input):focus-visible{outline:2px solid white;outline-offset:-3px}
+#estate h2,#studio h2,#campaign h2,.routeBook .routeScore h2,.routeBook .routeFeature h3{
+ font:italic 900 var(--head)/.98 var(--display);letter-spacing:-.026em;text-transform:uppercase;transform:none;text-wrap:balance
+}
+#estate .eyebrow,#campaign .area,.routeBook .routeFeature small,.lookCaption span{
+ font:800 11px/1.35 system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--sun)
+}
+#estate .eyebrow:before,#campaign .area:before,.routeFeature small:before{
+ content:'';display:inline-block;width:5px;height:10px;transform:skew(-18deg);background:currentColor;
+ box-shadow:8px 0 currentColor;margin:0 17px 0 2px
+}
+/* The property tour keeps its full live view on the right. */
+dialog#estate{--gold:var(--sun);--rule:var(--thin);--muted:var(--mist);background:var(--shell)}
+#estate[open]{grid-template-rows:auto minmax(0,1fr) auto}
+#estate[data-tab=Home]{background:linear-gradient(90deg,#070f16fa 4%,#0b141bef 23%,#0b141bbd 37%,transparent 70%),linear-gradient(0deg,#060d14ef,transparent 38%)}
+#estate .estateTop>button{padding:10px}
+#estate main{padding:3.6dvh var(--edge);gap:5vw}
+#estate .property h2{margin-bottom:16px}
+#estate .summary{margin-bottom:3dvh}
+#estate .choices button{padding:9px 12px}
+#estate .choices button.chosen{background:#ffbf3217;color:var(--sun);border-color:var(--sun)}
+#estate button:disabled{opacity:.63}
+#estate .upNext{border:0;border-left:3px solid var(--sun);padding:15px 18px;background:linear-gradient(90deg,#20313cdd,#15232ac9);margin-top:3dvh}
+#estate .upNext h4{font:800 24px/1.12 var(--display)}
+#estate .xpTrack{border-radius:0;height:4px;transform:skewX(-18deg);mask:repeating-linear-gradient(90deg,black 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
+#estate .xpTrack>div{background:var(--sun)}
+#estate .tour{gap:16px;font:800 23px/1.15 var(--display);text-transform:uppercase}
+#estate .tour small{font:750 10px/1.2 system-ui}
+#estate .viewSteps{display:flex;gap:3px;margin-top:9px;transform:skew(-17deg)}
+#estate .viewSteps span{flex:1;height:4px;background:#ffffff55}
+#estate .viewSteps .current{background:var(--sun)}
+#estate footer{background:#0a1219e8;height:clamp(46px,6.8dvh,76px)}
+#estate footer button{padding:7px 11px}
+#estate[data-tab=Garage]{background:radial-gradient(ellipse at 73% 40%,#25323b,#111c25 44%,#0a1118 80%)}
+#estate[data-tab=Garage] main{grid-template-columns:minmax(300px, .66fr) minmax(360px,1.34fr);grid-template-rows:minmax(0,1fr)}
+#estate .roster{display:flex;flex-direction:column;min-height:0;height:100%}
+#estate .carList{overflow:auto;min-height:0;scrollbar-width:thin;padding-right:6px;overscroll-behavior:contain}
+#estate .roster button{background:#0a131ca8;gap:12px;white-space:nowrap;min-height:55px;margin:0 0 6px;font-size:15px}
+#estate .roster img{width:clamp(60px,9dvh,124px);mix-blend-mode:lighten}
+#estate .roster button.chosen{background:#ffbf3212;color:var(--sun);border-color:var(--sun);box-shadow:inset 3px 0 var(--sun)}
+#estate .roster small{letter-spacing:.09em}
+#estate main .vehicle{max-width:980px}
+#estate .vehicleStage{position:relative;margin-bottom:1.5dvh}
+#estate .vehicleStage span{position:absolute;right:6%;top:-2%;font:italic 950 min(22vw,31dvh)/1 var(--display);color:#ffffff0b;letter-spacing:-.04em}
+#estate .vehicleStage img{
+ display:block;position:relative;width:auto;max-width:100%;height:min(38dvh,28vw);margin:auto;
+ mask-image:radial-gradient(ellipse 56% 57%,black 63%,transparent 88%)
+}
+#estate .vehicle h2{margin:6px 0 16px}
+#estate .specs{display:flex;gap:4vw;margin:0 0 2dvh;padding-top:1.6dvh;border-top:var(--thin)}
+#estate dt{text-transform:uppercase;letter-spacing:.13em;font-size:10px;font-weight:750;color:var(--mist)}
+#estate dd{margin:3px 0 0;font:italic 800 clamp(24px,2.2vw,42px)/1 var(--display)}
+#estate dd span{font:650 13px system-ui;color:var(--sun)}
+#estate .timeline b{border-radius:3px;transform:skew(-6deg)}
+
+/* The turntable is still transparent. The light and dial sit behind the model. */
+#studio{
+ --accent:var(--sun);--ink:var(--paper);--line:#f5f6ee29;--fog:#111d25;
+ --panel:clamp(350px,32vw,500px);
+ background:radial-gradient(ellipse at 70% 47%,#394a52,#1a2a34 38%,#0a131b 72%)
+}
+#studio::backdrop{background:#0a131b}
+#studio .topline{grid-column:1/-1}
+#studio .controls{margin:3.8dvh 0 4dvh var(--edge)}
+#studio .overline{color:var(--sun)}
+#studio option{background:#101b22;color:var(--paper)}
+#studio :is([data-do=add],[data-do=shuffle],.stepper button,.camera button){border:var(--thin);background:#0b141b90}
+#studio .stepper .choice,#studio input:not([type=range]),#studio :is(.subnav,.identity>div){border-radius:3px;background:#edf5ff0c}
+#studio :is(.subnav,.identity) button{border-radius:2px;color:var(--mist)}
+#studio :is(.subnav,.identity) button[aria-pressed=true]{color:var(--ink);background:#34444c;box-shadow:inset 0 -2px var(--sun)}
+#studio :is(.stepper>svg,[role=status]){color:var(--sun)}
+#studio .stepper .choice:hover,#studio :is(.stepper,.camera,.subnav,.identity) button:hover{color:var(--sun);background:#25343f}
+#studio .rows{scrollbar-color:#627582 transparent}
+#studio .swatches button{box-shadow:inset 0 0 0 1px #ffffff4d}
+#studio .swatches button[aria-pressed=true]{outline-color:var(--sun)}
+#studio .swatches button:focus-visible{outline:2px solid white;outline-offset:2px}
+#studio .sun{background:linear-gradient(155deg,#ffe5a3,#ffbd31 52%,#e57018);box-shadow:0 0 50px #ffbc3538}
+#studio .ticks{background:repeating-conic-gradient(#ffefcf6b 0deg .22deg,transparent .22deg 3deg)}
+#studio[data-shop] .lookCaption{display:none}
+#studio .lookCaption{position:absolute;right:var(--edge);top:5%;text-align:right;max-width:28%;pointer-events:none;z-index:1;text-shadow:0 2px 6px #000}
+#studio .lookCaption b{display:block;font:italic 850 clamp(20px,2.1vw,36px)/1.2 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+#studio .camera [data-do=zoom]{border-radius:3px}
+#studio p,#studio .shop-note,#studio .product small{color:var(--mist)}
+#studio[data-shop]{--shop-ink:#394651;--accent:var(--sun)}
+#studio[data-shop] .product[aria-pressed=true]{box-shadow:inset 3px 0 var(--sun)}
+#studio[data-shop=barber] .sun{background:linear-gradient(155deg,#96ffdb,#15847b 72%,#004340)}
+/* Campaign lobby and checkpoint summary. */
+#campaign,#campaign[data-page=lobby] .campaignForm{padding:clamp(24px,3.2vw,64px)}
+#campaign{width:min(570px,94vw);background:var(--shell);font:500 15px/1.55 system-ui}
+#campaign h2{font-size:clamp(32px,3vw,48px)}
+#campaign button{padding:12px 16px}
+#campaign p,.routeBook p{color:var(--mist);line-height:1.55}
+#campaign h3,#campaign label{color:var(--sun);font:800 11px/1.5 system-ui;text-transform:uppercase;letter-spacing:.11em}
+#campaign[data-page=lobby][open]{
+ display:grid;grid-template-columns:1.13fr 1fr;grid-template-rows:minmax(0,1fr);overflow:hidden;
+ width:min(1150px,92vw);max-width:none;max-height:90dvh;padding:0;border:var(--thin);background:#101c25
+}
+.campaignArt{
+ background:linear-gradient(0deg,#060c12f5,transparent 48%,transparent 78%,#050d157d),url(../../assets/family-tape.png) 23% center/cover;
+ display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(25px,3vw,56px)
+}
+#campaign .campaignArt .menuBrand{margin-bottom:auto;filter:drop-shadow(0 2px 10px #0006)}
+#campaign .campaignArt h2{font-size:clamp(44px,4.7vw,76px);margin-bottom:0}
+#campaign .campaignForm{min-height:0;overflow:auto;align-content:safe center;background:var(--shell)}
+#campaign h3.campaignMode{margin:0 0 15px;color:var(--paper);font:italic 900 clamp(26px,2.6vw,44px)/1 var(--display);letter-spacing:-.02em}
+#campaign .campaignForm p{margin-bottom:24px}
+#campaign .campaignForm input{padding:14px 16px;margin-bottom:16px}
+#campaign input:focus{border-color:var(--sun);outline:none}
+#campaign .campaignForm>button{display:block;width:100%;padding:14px;margin:8px 0}
+#campaign .campaignForm .back{background:none;border-color:transparent;color:var(--mist);margin-bottom:0}
+#campaign .campaignForm .back:hover{color:var(--sun)}
+#campaign .household span{overflow-wrap:anywhere}
+#campaign .household button{margin-left:12px}
+#campaign .campaignProgress{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px;margin:24px 0;font-size:13px}
+#campaign .campaignProgress b{float:right;color:var(--sun)}
+#campaign progress{width:100%;height:6px;display:block;accent-color:var(--sun);margin-top:6px}
+#campaign .campaignProgress+small{color:var(--mist)}
+#campaign[data-page=controls] section{border-block:var(--thin);padding:0 0 14px;margin:20px 0 12px}
+/* Radio Ura */
+dialog.routeBook{--gold:var(--sun);--mint:#93e9cd}
+dialog.routeBook[open][data-page=board]{
+ display:grid;grid-template-rows:auto minmax(0,1fr);padding:0;margin:0;
+ width:100%;max-width:none;height:100dvh;max-height:none;border:none;border-radius:0;overflow:hidden;background:var(--shell)
+}
+.routeBook[data-page=board] .routeHead{gap:clamp(10px,2.2vw,42px)}
+.routeBook .routeHead .handoff{margin-right:-1vw}
+.routeBook .routeContents{width:100%;max-height:none;padding:0 var(--edge) 4dvh;scrollbar-width:thin}
+.routeBook .routeScore{padding:3dvh 0;color:var(--mist);font-weight:650}
+.routeScore span{border-left:var(--thin);padding-left:18px}
+.routeBook .routeScore h2{margin:0 auto 0 0;color:var(--paper)}
+.routeBook .routeFeature{
+ border:var(--thin);border-radius:4px;padding:clamp(25px,4vw,90px);align-content:center;min-height:clamp(40dvh,29vw,56dvh);
+ background:linear-gradient(90deg,#060b12fa,#0b161ee8 20%,#0b161e95 44%,transparent 78%),url(../../assets/gumnshita-pass.png) center 57%/cover
+}
+.routeBook .routeFeature h3{font-size:clamp(36px,4vw,64px);max-width:min(11em,56%);margin:14px 0}
+.routeBook .routeFeature p{font-size:clamp(15px,1.1vw,20px);max-width:45ch;color:var(--paper);margin:0 0 22px}
+.routeBook .routeFeature button{padding:14px 22px;margin-right:8px}
+.routeSupport{display:flex;gap:28px;align-items:center;justify-content:space-between;box-shadow:inset 3px 0 var(--sun);background:#fff1;padding:12px 20px}
+.routeSupport p{margin:0}
+.routeSupport button{flex:none}
+.routeBook .routeContents>p{margin:15px 0;max-width:100ch}
+.routeBook .routeFilter{gap:6px}
+.routeBook .routeFilter button{margin:0}
+.routeBook .routeFilter button:last-child{margin-left:auto}
+.routeBook .routeFilter button.selected{background:#ffbf3215;color:var(--sun);border-color:var(--sun)}
+.routeGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.6vw,35px)}
+.routeBook .routeItem{border:var(--thin);border-radius:4px;background:#192630;overflow:hidden;margin:0 0 10px;padding:18px 22px;transition:border-color .16s}
+.routeGrid .routeItem{padding:0 0 18px;align-items:stretch;margin:0}
+.routeGrid .routeItem>:not(.routeArt){margin-inline:clamp(14px,1.4vw,28px)}
+.routeBook .routeItem:is(:hover,:focus-within,.pinned){border-color:var(--sun)}
+.routeGrid .routeItem>div.routeArt{margin-top:0;position:relative;overflow:hidden;aspect-ratio:2.5;background:#101820}
+.routeArt:before{
+ content:'';position:absolute;width:100%;aspect-ratio:2;top:50%;transform:translateY(-50%);
+ background:url(../../assets/route-book.png) var(--col,.5%) var(--row,.25%)/202% 303%
+}
+:is(.emptyBook .routeArt,.routeItem):is([data-kind=photo],[data-kind=drive],[data-kind=courier]){--col:99.5%}
+:is(.emptyBook .routeArt,.routeItem):is([data-kind=dial],[data-kind=drive]){--row:50%}
+.routeItem:is([data-kind=run],[data-kind=courier]){--row:99.75%}
+.routeItem .routeMeta{margin-top:16px;width:auto;gap:4px;color:var(--sun)}
+.routeItem .routeMeta small{text-transform:uppercase;font-size:10px;color:var(--mist)}
+.routeBook .routeItem h3{font:italic 850 clamp(23px,2vw,37px)/1.05 var(--display);text-transform:uppercase;margin:10px 0 0}
+.routeItem>div:not(.routeMeta,.routeArt){padding-top:12px;border-top:var(--thin);color:var(--paper);line-height:1.45}
+.routeBook footer{gap:6px;margin-top:12px}
+.routeBook footer button{margin:0}
+.routeBook .routeContents>h3{margin:20px 0 10px}
+.routeBook .routeContents>small[lang=sq]{padding-bottom:14px;border-bottom:var(--thin);color:var(--sun)}
+.routeBook .routeContents>p[lang=en]{color:var(--paper);font-size:17px;margin-bottom:6px}
+
+
+/* Tabs have a persistent gold selection and a separate keyboard focus cue. */
+:is(#estate,#studio,.routeBook) nav button:focus-visible{
+ outline:none;box-shadow:inset 0 -3px var(--sun),inset 0 3px var(--paper);
+ background:linear-gradient(transparent,#ffbf3224)
+}
+.shuttleStops,.emptyBook{display:grid;gap:18px;margin:24px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.shuttleStops .routeItem{border-top:3px solid #75838a;padding:clamp(18px,2.5vw,50px)}
+.shuttleStops .routeItem[aria-current]{border-color:var(--sun);background:linear-gradient(135deg,#43392c,#18232c)}
+.shuttleStops .routeItem small,.emptyBook small{color:var(--sun);font-size:11px;letter-spacing:.14em}
+.shuttleStops .routeItem h3{margin:24px 0 10px}
+.emptyBook{border:var(--thin);border-radius:4px;overflow:hidden;background:#14232e;grid-template-columns:1fr 1fr;gap:0}
+.emptyBook .routeArt{position:relative;overflow:hidden}
+.emptyBook .routeArt:before{min-width:100%;height:100%;width:auto;min-height:25vw;left:50%;transform:translate(-50%,-50%)}
+.emptyBook>div:last-child{align-content:center;padding:clamp(22px,3.5vw,64px)}
+.emptyBook h3{font:italic 900 clamp(26px,3vw,52px)/1 var(--display);text-transform:uppercase}
+@media(max-width:760px){
+ .shuttleStops,.emptyBook{grid-template-columns:1fr}
+ .shuttleStops{gap:4px}
+ .shuttleStops .routeItem h3{margin:6px 0}
+ .emptyBook .routeArt{aspect-ratio:2}
+}
+/* Smaller screens keep one scroll area per list, with navigation in reach. */
+@media(max-width:1120px){
+ :is(#estate,#studio,#campaign,dialog.routeBook){--edge:3vw}
+ #estate .estateTop,#studio .topline,.routeBook[data-page=board] .routeHead{gap:2vw}
+ #estate nav,.routeBook nav{gap:1.4vw}
+ #estate .levelMeter{gap:6px}
+ #estate .levelMeter>div{width:100px}
+ #estate .roster button{font-size:13px}
+ #estate main{gap:3vw}
+ #estate[data-tab=Garage] main{grid-template-columns:minmax(270px,.82fr) minmax(350px,1.18fr)}
+ .routeBook .routeHead button{padding:10px}
+ .routeBook .routeHead nav button{padding:0 2px}
+ .routeBook .routeFilter button{padding:10px}
+}
+@media(max-width:920px){
+ #estate .levelMeter>div,.routeBook .routeHead>div{display:none}
+ .routeGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #estate .roster img{width:54px}
+ #estate .roster button{gap:7px}
+ #studio{--panel:320px}
+ #studio .stepper{gap:6px}
+ #studio .stepper span{min-width:6em}
+ #campaign[data-page=lobby][open]{grid-template-columns:1fr 1.08fr;width:96vw}
+ #campaign .campaignArt h2{font-size:36px}
+ #campaign .campaignForm p{font-size:14px}
+}
+@media(max-width:760px){
+ :is(#estate,#studio,#campaign,dialog.routeBook){--edge:4.6vw;--bar:54px}
+ #estate .menuBrand,#studio .brand{display:none}
+ #estate .estateTop,#studio .topline{padding:0 12px}
+ #estate nav,#studio nav{justify-content:space-between;flex:1;gap:4px}
+ #estate nav button,#studio nav button{font-size:14px;padding:0 3px;gap:4px}
+ #estate .estateTop>button{padding:6px}
+ #estate[data-tab=Home]{background:linear-gradient(#07111906,#0b151e1c 21%,#0b141bf5 43%,#0b141b)}
+ #estate[data-tab=Home] main{padding-top:23dvh;gap:18px}
+ #estate .tour{order:-1;gap:10px;margin:0 0 0 auto;font-size:18px}
+ #estate .tour button{padding:5px 12px}
+ #estate main{padding-block:15px;gap:18px}
+ #estate main .property{max-width:none}
+ #estate .property h2{margin:6px 0 12px}
+ #estate .actions button,#estate .actions button.chosen{font-size:13px;padding:10px;gap:5px}
+ #estate .summary{margin-bottom:14px;font-size:12px}
+ #estate .choices button{font-size:12px;padding:8px;gap:4px}
+ #estate h3,#estate .upNext{margin-top:16px}
+ #estate .roster{height:auto;flex:none}
+ #estate .roster h2{margin:4px 0}
+ #estate .carList{display:flex;gap:6px;overflow-x:auto;padding:0}
+ #estate .roster button{flex:none;width:114px;gap:3px;min-height:0;padding:4px 2px 8px;font-size:12px}
+ #estate .roster img{display:block;width:70px}
+ #estate .roster small{margin:0}
+ #estate .vehicleStage img{height:min(30dvh,50vw)}
+ #estate .vehicleStage span{font-size:33vw}
+ #estate .specs{gap:8vw}
+ #estate footer{padding:0 14px;font-size:11px}
+ #estate output{font-size:11px;max-width:54%}
+ #studio .controls{margin:0 var(--edge) 12px}
+ #studio .lookCaption{top:7%;left:var(--edge);right:auto;text-align:left}
+ #studio .lookCaption b{font-size:17px}
+ #studio .lookCaption span{font-size:9px}
+ #studio .actions button{padding:10px 12px}
+ #studio .field,#studio .slider{padding:7px 0}
+ #studio .swatches{padding-top:6px}
+ .routeBook[data-page=board] .routeHead{flex-wrap:wrap;height:98px;gap:6px;padding:10px var(--edge) 0}
+ .routeBook .routeHead>div{display:block;margin-right:auto}
+ .routeBook .routeHead .handoff{margin:0}
+ .routeBook .routeHead nav{order:1;justify-content:space-between;width:100%;gap:3px;height:42px}
+ .routeBook .routeHead nav button{font-size:13px}
+ .routeBook .routeHead button{margin:0;font-size:12px}
+ .routeBook .routeScore{padding:16px 0;gap:8px;font-size:11px}
+ .routeBook .routeScore h2{width:100%}
+ .routeScore span{padding-left:8px}
+ .routeScore span:first-of-type{padding:0;border:0}
+ .routeBook .routeFilter{gap:4px}
+ .routeBook .routeFilter button{padding:9px 7px;font-size:11px}
+ .routeBook .routeFeature{padding:22px;background-position:70% 50%}
+ .routeBook .routeFeature h3{max-width:90%;font-size:32px}
+ .routeBook .routeFeature button{padding:12px 14px;font-size:13px}
+ .routeSupport{flex-wrap:wrap;gap:8px}
+}
+@media(max-width:700px){
+ #studio[open]{grid-template:var(--bar) minmax(130px,39%) minmax(0,1fr)/100%}
+ #campaign[data-page=lobby][open]{width:94vw;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);max-height:94dvh}
+ #campaign .campaignArt{min-height:min(25dvh,260px);padding:18px;background-position:28% 53%}
+ #campaign .campaignArt .menuBrand{margin-bottom:auto}
+ #campaign .campaignArt h2{font-size:clamp(26px,7vw,40px);margin:6px 0 0}
+ #campaign[data-page=lobby] .campaignForm{padding:22px}
+ #campaign .campaignForm p{margin-bottom:12px}
+ #campaign h3.campaignMode{margin-bottom:8px}
+ .routeGrid{grid-template-columns:1fr}
+ .routeBook .routeFeature{background-image:linear-gradient(0deg,#050b11f7, #0b131ae0 39%,transparent 93%),url(../../assets/gumnshita-pass.png);padding-top:20dvh}
+}
+@media(min-width:761px) and (max-height:630px){
+ :is(#estate,#studio,#campaign,dialog.routeBook){--bar:48px;--head:32px}
+ #estate .estateTop>button{padding:6px}
+ #estate footer{height:36px}
+ #estate main{padding-block:12px}
+ #estate h2,#estate .vehicle h2{margin:4px 0 9px}
+ #estate .vehicleStage img{height:29dvh}
+ #estate .vehicle .actions button{padding-block:7px}
+ #estate .vehicle p{margin:4px 0;font-size:12px}
+ #estate .roster button{min-height:44px}
+ #studio .controls{margin-block:10px}
+ #studio .heading{margin:2px 0 6px}
+ #studio .actions button,#studio .subnav button,#studio [data-do=shuffle]{padding:6px}
+ #studio .camera{bottom:1%}
+ #studio .camera button{padding:5px}
+ #studio canvas{height:83%}
+ #campaign .campaignArt h2{font-size:32px}
+}
+@media(min-width:701px) and (max-height:510px){
+ #campaign[data-page=lobby] .campaignForm{padding:16px 22px}
+ #campaign h3.campaignMode{margin-bottom:6px;font-size:24px}
+ #campaign .campaignForm p{font-size:13px;line-height:1.35;margin:6px 0}
+ #campaign .campaignForm input{padding:9px;margin:2px 0}
+ #campaign .campaignForm>button{padding:9px;margin:5px 0}
+ #campaign .campaignForm>button.back{margin:0}
+}
+@media(max-width:380px){
+ #studio nav svg,#estate .levelMeter{display:none}
+ #estate nav button,#studio nav button,.routeBook .routeHead nav button{font-size:12px}
+ .routeBook .routeHead .menuBrand{width:88px}
+ #estate .actions button svg{display:none}
+ .routeBook .routeFilter button{padding:9px 4px}
+ #studio .stepper>svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ #estate main section{animation:none}
+ :is(#estate,#studio,#campaign,.routeBook) button{transition:none}
+}

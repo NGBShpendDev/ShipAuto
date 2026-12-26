@@ -167,7 +167,7 @@ export function groundFoot(sole,root,state,dt,limb,x,z){
 export function anchor(sole,root,state,dt,limb,x=limb.x,z=limb.z){
   const p=root?.position
   const yaw=root?.rotation.y||0,c=cos(yaw),s=sin(yaw)
-  if(!p||!state.floor||state.airborne||state.passage){
+  if(!p||!state.floor||state.airborne||state.traversal||state.passage){
     sole.dx=sole.dz=sole.twist=0
     sole.fixed=false
     return
@@ -261,7 +261,7 @@ export function apeMotion(rig,root,seed=0){
       thigh.multiply(inv.copy(hips).invert())
     }
     rig.apply(pose)
-    if(state.combat)combat(state.combat,t,state.speed)
+    if(state.traversal||state.combat)combat(state.traversal||state.combat,t,state.speed)
     return f.contact
   }
 }

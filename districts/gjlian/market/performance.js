@@ -1,6 +1,7 @@
 // All offsets are in bind-space metres. The GPU applies them before skinning,
 // so the same deformations reach the visible surface and its shadow.
 import * as T from '../vendor/three.module.min.js'
+import {rootShader} from '../groom.js'
 const {sin,cos,abs,exp}=Math
 const {smoothstep:S,clamp}=T.MathUtils
 const bell=(u,w)=>exp(-(u*u)/(w*w))
@@ -22,18 +23,77 @@ function blend(mesh,key,displace){
 
 // Keep the original pores, facial hair and cosmetics. Add warm perfusion,
 // orbital shadows and folds in the same fitted, unposed coordinates.
-function complexion(mat,seam){
+function complexion(mat,seam,roots){
   const base=mat.onBeforeCompile
   const expression=new T.Vector3(0,0,seam)
-  mat.customProgramCacheKey=()=> 'market-skin-v3'
+  mat.customProgramCacheKey=()=> roots?'market-skin-roots-v4':'market-skin-v4'
   mat.onBeforeCompile=shader=>{
     base(shader)
-    shader.uniforms.expression={value:expression}
+    shader.uniforms.marketExpression={value:expression}
+    // The shared rig also has a casual gaze. Keep the local tracked gaze
+    // authoritative for performers watching the same moving sample.
+    if(shader.uniforms.eyeTurn)shader.uniforms.eyeTurn={value:new T.Vector3()}
+    // Broader red than blue scattering at the terminator. Work per light
+    // after shadow attenuation so an awning still shields the face.
+    const physical=T.ShaderChunk.lights_physical_pars_fragment.replace(
+      'vec3 irradiance = dotNL * directLight.color;',`
+      vec3 irradiance = dotNL * directLight.color;
+      float incident=dot(geometryNormal,directLight.direction);
+      vec3 wrap=vec3(.38,.18,.105);
+      vec3 softened=clamp((incident+wrap)/(1.+wrap),0.,1.);
+      reflectedLight.directDiffuse+=skinScatter*directLight.color*
+        (softened-vec3(dotNL))*.31831;
+    `)
+    shader.fragmentShader='vec3 skinScatter;\n'+shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>',physical)
+      .replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor-.062*smoothstep(.012,.024,q.z)*
+          (1.-smoothstep(.005,.019,abs(q.x))),.38,.8);
+      `)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        // In millimetres on the unposed surface. Filter the pore pattern
+        // before it becomes smaller than the pixel footprint.
+        vec2 dermis=vec2(q.x+.56*q.z,q.y-.31*q.z)*1000.;
+        vec2 dx=dFdx(dermis),dy=dFdy(dermis);
+        float pixel=max(length(dx),length(dy));
+        float nearSkin=1.-smoothstep(.28,1.6,pixel);
+        vec2 cell=dermis*.98+.25*sin(dermis.yx*1.35);
+        vec2 h=fract(sin(vec2(dot(floor(cell),vec2(13.27,78.19)),dot(floor(cell),vec2(72.13,19.53))))*5432.7);
+        vec2 offset=fract(cell)-.5-.53*(h-.5);
+        float pore=exp(-dot(offset,offset)*38.)*nearSkin*(.43+.57*h.x);
+        vec3 Tskin=normalize(cross(abs(normal.y)<.95?vec3(0.,1.,0.):vec3(1.,0.,0.),normal));
+        vec3 Bskin=cross(normal,Tskin);
+        normal=normalize(normal-.34*pore*(Tskin*offset.x+Bskin*offset.y));
+        diffuseColor.rgb*=1.-.085*pore;
+        roughnessFactor=clamp(roughnessFactor+.096*pore,.37,.78);
+        skinScatter=diffuseColor.rgb*.72;
+      `)
+      .replace('#include <opaque_fragment>',`
+        float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+        outgoingLight-=totalSpecular*vec3(.24,.28,.30);
+        outgoingLight+=diffuseColor.rgb*vec3(.023,.031,.021)*grazing*grazing;
+        #include <opaque_fragment>
+      `)
+    if(roots){
+      rootShader(shader)
+      shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`
+        float fringe=smoothstep(-.076,-.049,q.z)*smoothstep(-.041,-.016,q.y);
+        float fuzz=fract(dot(floor(q.xy*2090.+q.z*632.),vec2(.754877,.56984)));
+        float roots=fringe*smoothstep(-.004,.016,vRoot+.005*(fuzz-.5));
+        diffuseColor.rgb*=1.-.18*fringe*smoothstep(-.014,.002,vRoot);
+        diffuseColor.rgb=mix(diffuseColor.rgb,scalpTint*(.36+fuzz),roots*(.7+.27*fuzz));
+        roughnessFactor+=.14*roots;
+        #include <metalnessmap_fragment>
+      `)
+    }
     // Break the painted beard boundary into irregular stubble. Keep the
     // layer underneath the tapered physical hairs so it never reads solid.
     shader.fragmentShader=shader.fragmentShader.replace('area*strength);',
-      'area*strength*(.48+.36*grain));')
-    shader.fragmentShader='uniform vec3 expression;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      'area*strength*(.38+.44*grain));')
+      .replace('1.-.44*cheekMask*step(.91,n)','1.-.16*cheekMask*step(.91,n)')
+    shader.fragmentShader='uniform vec3 marketExpression;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       vec3 face=(bindPoint-vec3(0.,eye.y,eye.z))/faceScale;
       if(face.y>-.119&&face.y<.085&&face.z>-.025){
@@ -46,13 +106,13 @@ function complexion(mat,seam){
           smoothstep(.042,.048,x)*(1.-smoothstep(.047,.061,x))*(1.-smoothstep(.0,.011,abs(y+.003)));
         float d=length((vec2(x,y)-vec2(eye.x/faceScale,-.002))*vec2(.85,1.26));
         float socketShade=1.-smoothstep(.006,.022,d);
-        float lipY=y+expression.z+.0016*smoothstep(.008,.019,x)-.0009*cos(250.*x);
+        float lipY=y+marketExpression.z+.0016*smoothstep(.008,.019,x)-.0009*cos(250.*x);
         float corners=1.-smoothstep(.015,.024,x);
         float lips=corners*(1.-smoothstep(.003,.009,abs(lipY)))*smoothstep(.009,.019,face.z);
-        float line=1.-smoothstep(.00025,.0014+.0013*expression.x,abs(lipY));
-        diffuseColor.rgb*=1.-(.09+.14*maturity+.12*expression.y)*fold-.21*maturity*crowsFeet;
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.73,.70),socketShade);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.70,.75),lips)*(1.-lips*line*(.4+.49*expression.x));
+        float line=1.-smoothstep(.00025,.0014+.0013*marketExpression.x,abs(lipY));
+        diffuseColor.rgb*=1.-(.09+.14*maturity+.12*marketExpression.y)*fold-.21*maturity*crowsFeet;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.96,.93,.95),socketShade);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.93,.815,.835),lips)*(1.-lips*line*(.4+.49*marketExpression.x));
         float ridge=1.-smoothstep(.001,.005,abs(y-.003+9.*(x-.03)*(x-.03)));
         float tired=(1.-smoothstep(.004,.018,abs(x-.031)))*(1.-smoothstep(.001,.005,abs(y+.012)));
         float bridge=1.-smoothstep(.004,.013,x);
@@ -63,8 +123,14 @@ function complexion(mat,seam){
         float furrow=pow(.5+.5*browLine,9.)*maturity*forehead;
         float spots=(1.-smoothstep(.013,.037,length(vec2(x-.036,y+.026))))*step(.93,grain);
         diffuseColor.rgb*=1.-.17*furrow-.125*spots-.08*tired-.125*ridge*socketShade;
-        diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,.94,.91),tired+.5*fold);
-        diffuseColor.rgb*=.93+.14*grain;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.018,.97,.965),tired+.5*fold);
+        // Broad mottling and warm capillaries under cooler orbital skin.
+        vec2 field=face.xy*vec2(211.,262.)+face.z*74.;
+        float blush=(1.-smoothstep(.006,.033,length(vec2(x-.042,y+.026))))+.48*bridge;
+        float mottling=sin(field.y+.46*sin(field.x*3.1))*cos(field.x-.32*sin(field.y*1.82));
+        diffuseColor.rgb*=1.+vec3(.059,-.014,-.007)*(blush+.31*mottling);
+        diffuseColor.rgb*=.974+.052*grain+.023*mottling;
+        roughnessFactor+=.035*mottling+.04*blush;
         roughnessFactor-=.14*lips+.04*socketShade+.085*bridge+.04*forehead;
         roughnessFactor+=.09*(grain-.5);
       }
@@ -78,7 +144,8 @@ export function detail(rig,look,seed,featured){
   const [skin,coat,pants]=model.children.filter(o=>o.isSkinnedMesh)
   // Protect fine detail in direct sunlight under the awnings.
   skin.material.color.multiplyScalar(.82)
-  skin.material.roughness=.55
+  skin.material.roughness=.584
+  skin.material.bumpScale=.00021
   const unit=height/(look.frame?1.71:1.81)
   const seam=look.frame?.064:.072
   const mouth=eye.y-unit*seam
@@ -87,18 +154,19 @@ export function detail(rig,look,seed,featured){
     // Jaw, cheek and lip movement overlap. The brows follow the same
     // expression as their underlying skin, even on the strand-based meshes.
     const eyes=model.getObjectByName('eye')
-    const expression=complexion(skin.material,seam)
+    const expression=complexion(skin.material,seam,!!skin.geometry.attributes.rootDistance)
     eyes.material.color.setRGB(.72,.68,.62)
     eyes.material.roughness=.22
     const iris=eyes.material.onBeforeCompile
     eyes.material.customProgramCacheKey=()=> 'market-cornea-v1'
     eyes.material.onBeforeCompile=shader=>{
       iris(shader)
+      if(shader.uniforms.eyeTurn)shader.uniforms.eyeTurn={value:new T.Vector3()}
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec2 cornea=vMapUv-center;
         float shine=1.-smoothstep(.005,.017,length(cornea-vec2(.029,.026)));
-        float reflection=1.-smoothstep(.008,.022,length((cornea-vec2(-.033,.025))*vec2(1.,2.8)));
-        outgoingLight+=vec3(.97,1.,1.03)*(.96*shine+.24*reflection);
+        float stallGlint=1.-smoothstep(.008,.022,length((cornea-vec2(-.033,.025))*vec2(1.,2.8)));
+        outgoingLight+=vec3(.97,1.,1.03)*(.5*shine+.18*stallGlint);
         #include <opaque_fragment>
       `)
     }
@@ -234,13 +302,15 @@ export function reachArm(rig,shopper=false){
   // Unit vectors expressed in the palm frame. The index leads, the
   // little finger closes last. The thumb comes across from the far side.
   const unit=(n,y,z)=>normal.clone().multiplyScalar(n).addScaledVector(up,y).addScaledVector(fingers,z).normalize()
-  const thumbOpen=[unit(.56,.77,.32),unit(.32,.63,.69),unit(-.12,.32,.91)]
-  const thumbGrip=[unit(.88,.24,.35),unit(.91,-.10,.39),unit(.46,-.43,.79)]
+  // Offsets in radians fitted against the skinned pads at both transfers.
+  const bend=shopper?[-.318,-.04,-.163,-.38,0]:[-.145,.015,-.183,-.51,0]
+  const thumbOpen=[unit(.9,.48,.15),unit(.92,.26,.22),unit(.58,.23,.61)]
+  const thumbGrip=[unit(.88,.24,.35),unit(.91,-.10,shopper?.465:.39),unit(.46,-.43,.79)]
   for(const [i,name] of ['index','middle','ring','pinky','thumb'].entries()){
     for(let k=1;k<=3;k++){
       const key=name+'_0'+k+'_r'
       const source=k===3?r[key].clone().sub(r[name+'_02_r']):r[name+'_0'+(k+1)+'_r'].clone().sub(r[key])
-      const theta=[0,.37,1.13,1.99][k]+[shopper?-.22:0,.05,-.095,-.41][i]
+      const theta=[0,.37,1.13,1.99][k]+bend[i]
       const spread=.076*(1.5-i)
       const open=i===4?thumbOpen[k-1]:unit(.09*k,spread,1)
       const closed=i===4?thumbGrip[k-1]:unit(sin(theta),spread*.38,cos(theta))
@@ -249,17 +319,23 @@ export function reachArm(rig,shopper=false){
     }
   }
   const desiredGrip=new Q()
-  return (target,weight,root,pressure,seller,tilt)=>{
+  return (target,weight,root,pressure,seller,tilt,turn)=>{
     if(weight<=0)return
     a.getWorldPosition(shoulder)
     root.getWorldQuaternion(rotation)
-    grip.set(.07,0,1).normalize().applyQuaternion(rotation)
+    // Rotate the palm with the sample throughout inspection. Tilting
+    // the wrist independently used to sweep the lobes through the pads.
+    const yaw=(seller?-.035:Math.PI-.037)+turn
+    grip.set(sin(yaw)*cos(tilt),sin(yaw)*sin(tilt),cos(yaw))
     vertical.set(-sin(tilt),cos(tilt),0)
     side.crossVectors(vertical,grip).normalize()
     grip.crossVectors(side,vertical)
     orientation.setFromRotationMatrix(basis.makeBasis(side,vertical,grip)).multiply(bind)
-    wrist.copy(target).addScaledVector(grip,seller?-.111:-.099)
-      .addScaledVector(side,-(seller?.048:.045)-.035*(1-pressure))
+    // Open the fingertips before withdrawing the wrist. Moving both
+    // at the same rate drags the pads through the fruit on release.
+    const retreat=.069*(1-S(pressure,.05,.65))
+    wrist.copy(target).addScaledVector(grip,(seller?-.120:-.105)-retreat)
+      .addScaledVector(side,-(seller?.057:.055)-.035*(1-pressure))
     axis.subVectors(wrist,shoulder)
     const d=clamp(axis.length(),abs(L-M)+.004,L+M-.002)
     axis.normalize()
@@ -271,8 +347,8 @@ export function reachArm(rig,shopper=false){
     aim(e,v,dir.subVectors(wrist,elbow),weight)
     w.quaternion.slerp(inv.copy(e.getWorldQuaternion(rotation)).invert().multiply(orientation),weight)
     for(const [joint,open,closed,index] of curl){
-      const delay=[.02,0,.10,.18,.13][index]
-      desiredGrip.slerpQuaternions(open,closed,S(pressure,delay,.84+delay*.85)).premultiply(orientation)
+      const delay=[.02,0,.10,.18,.31][index]
+      desiredGrip.slerpQuaternions(open,closed,S(pressure,.28+delay,1)).premultiply(orientation)
       inv.copy(joint.parent.getWorldQuaternion(rotation)).invert()
       joint.quaternion.slerp(desiredGrip.premultiply(inv),weight)
     }

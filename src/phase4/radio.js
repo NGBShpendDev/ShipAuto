@@ -1,3 +1,4 @@
+import {choiceKeys,menuBrand} from '../ui/menus.js'
 import * as T from 'three'
 import {markers} from './markers.js'
 
@@ -24,6 +25,8 @@ export function routeBook({game,api,send,client,who,busy}) {
   const {routes,chapters,motor,timed,radius,frequency,required,rating}=api.radio
   const travelCredit=api.radio.travelCredit||rating
   const book=el(document.body,'dialog',null,'routeBook')
+  choiceKeys(book,'nav button')
+  choiceKeys(book,'.routeFilter [aria-pressed]')
   book.setAttribute('aria-label','Radio Ura route book')
   book.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!wait)book.close()})
   const chip=button(document.body,'M   Route book',()=>open(),'routeChip')
@@ -101,7 +104,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     lastEpoch=next.epoch
     radio=info
     refresh()
-    if(book.open&&book.dataset.page==='board')open(tab)
+    if(book.open&&book.dataset.page==='board')open(tab,true)
   }
   let lastEpoch
   function setPin(id){
@@ -122,8 +125,11 @@ export function routeBook({game,api,send,client,who,busy}) {
     book.replaceChildren()
     const head=el(book,'div',null,'routeHead')
     const titleBox=el(head,'div')
-    el(titleBox,'small','SHIPAUTO    /    RADIO URA')
-    el(titleBox,'h2',title)
+    if(kind==='board')titleBox.innerHTML=menuBrand
+    else {
+      el(titleBox,'small','SHIPAUTO    /    RADIO URA')
+      el(titleBox,'h2',title)
+    }
     if(['decision','dial','photo'].includes(kind)){
       // Keep a takeover window even when one render advances many ticks.
       visibleUntil=performance.now()+(kind==='decision'?1800:650)
@@ -137,6 +143,10 @@ export function routeBook({game,api,send,client,who,busy}) {
   function card(list,r){
     const {s,i,run}=entry(r)
     const b=el(list,'article',null,'routeItem')
+    b.dataset.route=r.id
+    b.dataset.kind=r.stops[0].kind
+    if(selected?.r===r)b.classList.add('pinned')
+    el(b,'div',null,'routeArt')
     const meta=el(b,'div',null,'routeMeta')
     const text=label[s.kind]+'   ·   '+s.district
     el(meta,'small',text+(needed.includes(r.id)?'   /   Story lead':''))
@@ -150,6 +160,18 @@ export function routeBook({game,api,send,client,who,busy}) {
     if(i)button(actions,'Reset route',()=>reset(r,run))
     if(run?.best)el(actions,'small','Best '+time(run.best)+(run.best<=r.par*1000?'  ★':''))
   }
+  function emptyBook(body,photos){
+    const empty=el(body,'article',null,'emptyBook')
+    const art=el(empty,'div',null,'routeArt')
+    art.dataset.kind=photos?'photo':'dial'
+    const copy=el(empty,'div')
+    el(copy,'small',photos?'PHOTO ALBUM':'ENGLISH   /   ALBANIAN')
+    el(copy,'h3',photos?'Your first shot':'Your first conversation')
+    el(copy,'p',photos?'At a photo stop, drag to frame the view. Press E to take the shot, then choose Save photo to keep it on this device.':'Talk to the family to start your journal. Each entry keeps the English caption alongside the Albanian dialogue.')
+    const localPhoto=photos&&routes.find(r=>r.stops[0].kind==='photo'&&r.stops[0].district===game.map.name)
+    if(localPhoto)button(copy,'Track '+localPhoto.title,()=>track(localPhoto.id),'gold')
+    else button(copy,photos?'Browse free roam':'View story',()=>open(photos?'Free roam':'Story'),'gold')
+  }
   function reset(r,run){
     page('confirm','Restart '+r.title+'?')
     el(book,'p','This clears the current attempt for everyone. Completed runs and records stay saved.')
@@ -158,16 +180,22 @@ export function routeBook({game,api,send,client,who,busy}) {
     },'gold')
     button(book,'Cancel',()=>open(tab))
   }
-  function open(which='Story'){
+  function open(which='Story',refreshing=false){
     if(!state||busy()||wait||game.auto||game.paused())return
+    const keep=refreshing?book.querySelector('.routeContents')?.scrollTop:0
+    const focused=refreshing?document.activeElement:null
+    const route=focused?.closest('[data-route]')?.dataset.route
     tab=which
     page('board','Route book')
     const nav=el(book,'nav')
+    book.querySelector('.routeHead>div').after(nav)
+    nav.setAttribute('aria-label','Radio Ura')
     for(const name of ['Story','Free roam','Travel','Journal','Photos']){
-      button(nav,name,()=>open(name),tab===name?'selected':'')
+      button(nav,name,()=>open(name),tab===name?'selected':'').setAttribute('aria-pressed',tab===name)
     }
     const body=el(book,'section',null,'routeContents')
     const counts=el(body,'div',null,'routeScore')
+    el(counts,'h2',tab==='Story'?'Radio Ura':tab)
     el(counts,'span',(state.quest.completed.length+radio.chapter)+' / '+(5+episodes.length)+' chapters')
     el(counts,'span',Object.values(radio.runs).filter(r=>r.wins).length+' / '+routes.length+' routes')
     el(counts,'span',Object.keys(album).length+' photos')
@@ -184,9 +212,10 @@ export function routeBook({game,api,send,client,who,busy}) {
         const h=episode&&api.radio.sponsor(radio,episode.id)
         const lead=h&&api.radio.support(radio,h.name)
         const cities=new Set(radio.support.map(v=>api.radio.hosts.find(h=>h.name===v.host).district))
-        el(hero,'p',lead?h.name+' backed this chapter with '+h.offers[lead.option]+'.':needed.length&&h?'Alternate lead · Bring a touring result to '+h.name+' at '+h.location+' in '+h.district+'.':
+        const support=el(body,'aside',null,'routeSupport')
+        el(support,'p',lead?h.name+' backed this chapter with '+h.offers[lead.option]+'.':needed.length&&h?'Alternate lead · Bring a touring result to '+h.name+' at '+h.location+' in '+h.district+'.':
           cities.size===3?'Sunday edition   ·   All three districts have joined. Two extra chapters unlocked.':'Sunday edition   ·   '+cities.size+' / 3 districts. Back a neighbour in each district to unlock two chapters after Radio Ura.')
-        button(hero,h?'Visit '+h.name:'Meet the neighbours',()=>{book.close();game.neighbours(h?.name)})
+        button(support,h?'Visit '+h.name:'Meet the neighbours',()=>{book.close();game.neighbours(h?.name)})
       }
       if(needed.length){
         el(body,'h3','Complete either lead to continue')
@@ -199,7 +228,11 @@ export function routeBook({game,api,send,client,who,busy}) {
     }else if(tab==='Free roam'){
       const bar=el(body,'div',null,'routeFilter')
       filter??=game.map.name
-      for(const d of [...api.districts,'All'])button(bar,d,()=>{filter=d;open(tab)},d===filter?'selected':'')
+      for(const d of [...api.districts,'All'])button(bar,d,()=>{
+        filter=d
+        open(tab)
+        book.querySelector('.routeFilter .selected')?.focus({preventScroll:true})
+      },d===filter?'selected':'').setAttribute('aria-pressed',d===filter)
       button(bar,'Clear pin',()=>track('free'))
       el(body,'p','You can switch routes at any stop. Timed runs use the real clock until you finish or reset. Drive or run through the markers after starting.')
       const grid=el(body,'div',null,'routeGrid')
@@ -209,10 +242,13 @@ export function routeBook({game,api,send,client,who,busy}) {
       for(const r of jobs.sort((a,b)=>priority(a)-priority(b)))card(grid,r)
     }else if(tab==='Travel'){
       el(body,'p','Complete two different routes or neighbourhood projects in a district to unlock a direct shuttle there. Travel on foot. Your car stays behind. Every district gate remains free from the start.')
+      const stops=el(body,'div',null,'shuttleStops')
       for(const d of api.districts){
         const n=travelCredit(radio,d)
-        const row=el(body,'article',null,'routeItem')
-        el(row,'h3',d+'   ·   '+Math.min(2,n)+' / 2 shuttle credits')
+        const row=el(stops,'article',null,'routeItem')
+        el(row,'small',Math.min(2,n)+' / 2 SHUTTLE CREDITS')
+        el(row,'h3',d)
+        if(d===game.map.name)row.setAttribute('aria-current','location')
         if(d===game.map.name)el(row,'p','You are here')
         else if(n<2)el(row,'p',(2-n)+' more to unlock')
         else button(row,'Ride to '+d,async()=>{if(await commit({type:'shuttle',to:d}))book.close()},'gold')
@@ -224,10 +260,12 @@ export function routeBook({game,api,send,client,who,busy}) {
         const h=api.radio.hosts.find(h=>h.name===v.host),[en,sq]=h.replies[v.option]
         lines.push({speaker:h.name+' · '+h.offers[v.option],en,sq,by:v.by})
       }
-      if(!lines.length)el(body,'p','Record your first conversation to start the journal.')
+      if(!lines.length)emptyBook(body,false)
       for(const line of lines.reverse()){
         el(body,'h3',line.speaker+' · '+line.by);el(body,'p',line.en).lang='en';el(body,'small',line.sq).lang='sq'
       }
+    }else if(!Object.keys(album).length){
+      emptyBook(body,true)
     }else{
       el(body,'p','Your latest shot at each photo stop is saved on this device. Drag to frame your view before pressing E.')
       const grid=el(body,'div',null,'routeGrid')
@@ -237,6 +275,11 @@ export function routeBook({game,api,send,client,who,busy}) {
         el(item,'figcaption',caption)
       }
     }
+    body.scrollTop=keep||0
+    const scope=route?book.querySelector('[data-route="'+CSS.escape(route)+'"]'):book
+    const previous=focused&&Array.from(scope?.querySelectorAll('button')||[]).find(b=>b.textContent===focused.textContent)
+    const target=previous||nav.querySelector('.selected')
+    target.focus({preventScroll:true})
   }
   async function commit(cmd){
     if(wait||busy())return false
