@@ -35,7 +35,7 @@ function template(car){
    finish??=m;shell.push(geo)
   }else{
    geo.deleteAttribute('uv')
-   const colour=m.name==='Laminated'?new T.Color(0x27353e):m.color
+   const colour=m.name==='Laminated'?new T.Color(0x1e303c):m.color
    const array=new Float32Array(geo.attributes.position.count*3)
    for(let i=0;i<array.length;i+=3)colour.toArray(array,i)
    geo.setAttribute('color',new T.BufferAttribute(array,3));trim.push(geo)
@@ -46,7 +46,7 @@ function template(car){
  if(!body||!detail)return
  // Use the city environment instead of the village reflection probe.
  const enamel=new T.MeshStandardMaterial({map:finish.map,normalMap:finish.normalMap,metalness:.37,roughness:.32})
- const chrome=new T.MeshStandardMaterial({vertexColors:true,roughness:.24,metalness:.53})
+ const chrome=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.24,metalness:.53})
  return [[body,enamel],[detail,chrome]]
 }
 export function parkFleet(cars){
@@ -67,13 +67,14 @@ export function parkFleet(cars){
    if(capital&&o.isMesh&&o.name.startsWith('Promenade'))trimParked(o.geometry,sites)
    if(!capital&&o.name.startsWith('Parked cars '))o.visible=false
   })
-  const fleet=new T.Group()
+  const fleet=new T.Group(),sets=[]
   fleet.name='Street parking'
   const matrix=new T.Matrix4(),origin=new T.Object3D()
   const shade=contact(fleet,3.12,5.97,.96)
   fleet.remove(shade)
   for(const [i,parts] of models.entries()){
    const poses=sites.filter((_,k)=>k%models.length===i)
+   const group=[]
    for(const [g,m] of [...parts,[shade.geometry,shade.material]]){
     const shadow=m===shade.material
     const batch=new T.InstancedMesh(g,m,poses.length)
@@ -87,8 +88,35 @@ export function parkFleet(cars){
      if(m===parts[0][1])batch.setColorAt(j,new T.Color([0xc2c9d3,0xf7dfbe,0x878891,0xffffff][j%4]))
     }
     fleet.add(batch)
+    group.push({batch,all:batch.instanceMatrix.array.slice()})
+    batch.computeBoundingSphere()
    }
+   sets.push({poses,group})
   }
   root.add(fleet)
+  const frustum=new T.Frustum(),vp=new T.Matrix4(),ball=new T.Sphere()
+  ball.radius=3.3
+  return camera=>{
+   frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   for(const {poses,group} of sets){
+    let count=0,mask=0
+    for(let i=0;i<poses.length;i++){
+     const {x,z}=poses[i]
+     ball.center.set(x,.8,z)
+     // Keep off-camera casters close to the player, as well as cars
+     // across the carriageway that appear in a downward reflection.
+     if(ball.center.distanceToSquared(camera.position)>144&&!frustum.intersectsSphere(ball))continue
+     for(const {batch,all} of group)batch.instanceMatrix.array.set(all.subarray(i*16,i*16+16),count*16)
+     mask|=1<<i;count++
+    }
+    if(group.mask===mask)continue
+    group.mask=mask
+    for(const {batch} of group){
+     batch.count=count
+     batch.visible=count>0
+     batch.instanceMatrix.needsUpdate=true
+    }
+   }
+  }
  }
 }

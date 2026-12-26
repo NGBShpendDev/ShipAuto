@@ -251,20 +251,12 @@ export async function world(scene,renderer,low){
  const culling=visibility(scene,sun,cars,cast.people.group)
  const pool=puddleView(renderer,scene,low,weather.rain,surfaces,culling)
  for(const m of [mats.court,mats.road])rainFilm(m,tex.dust,weather.rain,breeze,pool.uniforms,m===mats.road)
- const drops=new Float32Array(9600),geo=new T.BufferGeometry()
- for(let i=0;i<drops.length;i+=6){
-  const x=(rnd()-.5)*32,y=(rnd()-.5)*32,z=(rnd()-.5)*32,len=.076+.097*rnd()
-  drops.set([x,y,z,x-len*.112,y+len,z],i)
- }
- geo.setAttribute('position',new T.BufferAttribute(drops,3))
- const rain=new T.LineSegments(geo,new T.LineBasicMaterial({transparent:true,opacity:.28,color:0xc8ddff,depthWrite:false}));scene.add(rain)
  if(!low&&renderer.extensions.has('EXT_color_buffer_float')){
   sun.position.copy(sunOffset)
-  rain.visible=false
   reflectVillage(renderer,scene,cars)
  }
  const reflections=finishFleet(cars,tex,weather.rain,weather.night)
- return {scans:tex,rain,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
+ return {scans:tex,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
   const arc=clamp((minute-345)/885,0,1)*PI
   const altitude=Math.sin(arc)
   sunOffset.set(-Math.cos(arc)*49,8+37*altitude,27.5)
@@ -286,14 +278,6 @@ export async function world(scene,renderer,low){
   reflections()
   scene.fog.color.setHex(0xe8d5bc).lerp(nightFog,n.value)
   scene.fog.density=.0044+.014*a.value
-  rain.visible=a.value>.15
-  rain.position.set(x,floor(x,z)+8,z)
-  if(rain.visible){for(let i=0;i<drops.length;i+=6){
-   const fall=dt*14-(drops[i+1]<-16?32:0)
-   drops[i+1]-=fall;drops[i+4]-=fall
-   const drift=dt*1.57-(drops[i]>16?32:0)
-   drops[i]+=drift;drops[i+3]+=drift
-  }geo.attributes.position.needsUpdate=true}
   for(let m of [mats.stone]){
    m.roughness=.96-.72*a.value;m.metalness=.03+.24*a.value
    m.color.setScalar(1-.48*a.value)

@@ -22,7 +22,7 @@ const url='http://127.0.0.1:'+(process.env.PORT||4269)+'/'
  await p.waitForFunction(()=>window.ship?.stats.frames>4,null,{timeout:120000})
  await p.evaluate(()=>window.requestAnimationFrame=()=>0)
  await p.waitForTimeout(500)
- const result=await p.evaluate(async video=>{
+ const result=await p.evaluate(async ()=>{
  const {w,commuters,traffic:f,map,damage,scene,renderer,camera,renderView,cars}=ship
  const {moveTraffic,populate}=await import('/src/lanes.js')
  const canvas=renderer.domElement,stills=[],metrics={spray:0,wipers:new Set(),passing:false,lights:0,passenger:false}
@@ -34,8 +34,7 @@ const url='http://127.0.0.1:'+(process.env.PORT||4269)+'/'
   Object.assign(f,populate('Gumnshita'))
   q=f.cars[[4,5,9][shot]]
   f.cars=[q]
-  const z=[21,17,-19][shot],s=shot===2?-1:1
-  q.at=shot===0?100:q.lane.cross-s*z
+  q.at=shot===0?100:q.lane.cross-(shot===2?19:17)
   Object.assign(q,q.lane.pose(q.at),{cooldown:0,speed:9})
   const stop=cars[0]
   const parked=q.lane.pose(q.at+23)
@@ -72,15 +71,13 @@ const url='http://127.0.0.1:'+(process.env.PORT||4269)+'/'
   try{renderView(scene,camera)}finally{w.culling.restore()}
  }
  const samples=[10,45,81,99,135,174,187,219,255]
- if(!video){
-  for(let i=0;i<270;i++){
-   const shot=samples.includes(i)
-   render(i,shot)
-   if(shot)stills.push(canvas.toDataURL('image/jpeg',.93).split(',')[1])
-  }
-  return {stills,metrics:{...metrics,wipers:metrics.wipers.size}}
+ for(let i=0;i<270;i++){
+  const shot=samples.includes(i)
+  render(i,shot)
+  if(shot)stills.push(canvas.toDataURL('image/jpeg',.93).split(',')[1])
  }
- },false)
+ return {stills,metrics:{...metrics,wipers:metrics.wipers.size}}
+ })
  console.log(result.metrics)
  result.stills.forEach((s,i)=>fs.writeFileSync('/tmp/sa-motion-'+i+'.jpg',Buffer.from(s,'base64')))
  assert(result.metrics.spray>10&&result.metrics.lights>12&&result.metrics.wipers>10&&result.metrics.passing&&result.metrics.passenger)

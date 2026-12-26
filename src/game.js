@@ -621,6 +621,7 @@ function walk(dt,forward,side){
   turn=0
  }
  const contactNow=guns.move(me,dt,simTime,{speed:motion,turnRate:turn,headingError:guns.active?0:intentYaw,intentYaw:guns.active?0:clamp(intentYaw,-1.3,1.3),floor:ground,vertical:vy,airborne:air>0,clearance:air},pitch)
+ if(contactNow)street.steps.contact(p,me.root.rotation.y,motion,map,simTime)
  if(contactNow)footstep(abs(p.x-road(p.z))>4.3&&(p.z>9||p.z< -16||p.x>15))
 }
 function driveBlocked(x,z,a,pad=0){
@@ -723,6 +724,7 @@ function drive(dt,forward,side){
 const eyes=new V(),view=new V(),forwardV=new V()
 let boom=3.93,sprintLens=0
 function cameraStep(dt){
+ street.steps.head.step(dt,air>0)
  const inside=riding&&cockpit
  sprintLens=damp(sprintLens,riding||guns.active?0:clamp(vel.length()-3,0,3.9),5,dt)
  focusLens=damp(focusLens,eyeView&&inspect?1:0,10,dt)
@@ -732,6 +734,7 @@ function cameraStep(dt){
  if(guns.active||eyeView){
   camera.position.copy(p);camera.position.y+=1.64
   camera.rotation.set(-pitch,yaw,0,'YXZ')
+  if(prefs.headMotion&&eyeView&&!guns.active)street.steps.head.apply(camera,yaw,1-focusLens)
   if(guns.shoulder){
    // Retract toward the eye before the camera passes through scenery.
    view.set(.54,.12,1.86-.62*guns.zoom).applyQuaternion(camera.quaternion)
@@ -959,7 +962,7 @@ function frame(now){
   if(day){night=day.night;wet=day.wet}
   story.tick(now/1000)
   w.detail.keys.visible=!step&&!story.active;w.update(simTime,dt,p,wet,ground,night,day?.minute);map.update(dt,p,wet,night,story.state?.quest.active?.objective.id);network(dt);updateCars(dt)
-  street.update(map.root,simTime)
+  street.update(map,simTime,p)
   life.draw(dt,simTime,inHouse(),playback.active||interfaceUI.visible)
   commuters.draw(p,w.sky.material.uniforms.night.value,yaw,cockpit,damage,w.sky.material.uniforms.rain.value,canvas.height)
   smoke=trails.draw(dt,map.name,night,canvas.height)

@@ -1,3 +1,5 @@
+import {footfalls} from './footfalls.js'
+import {rainfall} from './weather.js'
 import {parkFleet} from './parking.js'
 import {paneCoordinates,windows,interiors} from './rooms.js'
 import {lights,masonry} from './lighting.js'
@@ -8,6 +10,8 @@ export function streets(scene,renderer,world,low){
  const cache=new WeakMap(),parking=parkFleet(world.cars)
  const {night:streetDark,rain:streetWet}=world.sky.material.uniforms
  const streetTime={value:0}
+ const steps=footfalls(scene,{streetWet,streetTime})
+ const rain=rainfall(scene,{streetWet,streetDark,streetTime},low)
  let atlas,active
  function prepare(root){
   const lamps=lights(root),surfaces=[],emitters=new Set()
@@ -40,11 +44,14 @@ export function streets(scene,renderer,world,low){
     if(['road','court','Pavers','Asphalt'].includes(o.material?.name)&&!surfaces.includes(o))surfaces.push(o)
    })
   }
-  parking(root)
+  const cull=parking(root)
   root.userData.streetPanes=panes
-  return {root,lamps,surfaces,emitters}
+  return {root,lamps,surfaces,emitters,cull}
  }
- function update(root,time){
+ function update(map,time,p){
+  const root=map.root
+  rain(map,p)
+  steps.update(map,time)
   if(root!==active?.root){
    if(!cache.has(root))cache.set(root,prepare(root))
    active=cache.get(root)
@@ -53,7 +60,8 @@ export function streets(scene,renderer,world,low){
   active.lamps.update(streetDark.value,streetWet.value)
   for(const m of active.emitters)m.emissiveIntensity=.26+streetDark.value*3.3+streetWet.value*.48
  }
- return {update,reflect(cam){
+ return {steps,update,reflect(cam){
+  active?.cull?.(cam)
   if(active)mirror.render(cam,active.root.name,active.surfaces,streetWet.value)
  }}
 }

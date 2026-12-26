@@ -154,7 +154,7 @@ const rotation=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ')
 function targets(rig,m,first,grip=-.071){
  const {long,c,load,assist,slide,handling}=m
  const {action}=rig
- const right=new V(0,long?.085:.044,long?.193:.068)
+ const right=new V(0,long?.095:.044,long?.193:.068)
  const left=new V(0,long?.103:.021,long?grip:.036)
  let tilt=long?1.26:.36,open=0
  if(long){
@@ -244,10 +244,21 @@ export function bodyWeapon(actor,models){
   frame.position.set(.134+.15*drop+.23*m.sweep-.053*z-.06*raise,
    -.104+.143*z-.389*drop-.087*raise+settle,
    -(long?.584:.51)*scale-.037*z+.34*drop-.29*m.reach+.05*kick+.08*raise)
-  frame.rotation.set(-1.04*drop-.142*(1-z)+recoil+.08*raise,-.13*drop+.24*raise,roll-.19*drop,'YXZ')
+  frame.rotation.set(-1.04*drop-.142*(1-z)+recoil+.08*raise+(long?.075*z:0),-.13*drop+.24*raise+(long?.05*z:0),roll-.19*drop,'YXZ')
   // Slide along the wooden fore-end for shorter arms. At steep camera
   // pitches project the whole prop into the shared reach of both arms.
-  const grip=T.MathUtils.clamp(.775-limits[0].span,-.067,.099)
+  if(long){
+   // Rotate the long prop about the shoulder pocket so raising it doesn't
+   // lift the butt through the character's neck.
+   const shoulder=actor.root.worldToLocal(limits[1].joint.getWorldPosition(new V()))
+   shoulder.x*=.84
+   shoulder.y+=.013+.01*z
+   shoulder.z+=.078-.029*kick
+   const pocket=shoulder.sub(anchor.position).applyQuaternion(anchor.quaternion.clone().invert())
+   const butt=new V(0,.068,.576).applyQuaternion(frame.quaternion)
+   frame.position.lerp(pocket.sub(butt),u*(1-.54*raise))
+  }
+  const grip=T.MathUtils.clamp(.828-limits[0].span,-.067,.104)
   const contacts=targets(rig,m,false,grip)
   const toRoot=v=>v.applyQuaternion(frame.quaternion).add(frame.position).applyQuaternion(anchor.quaternion).add(anchor.position)
   const origin=new V(0,h-.25,0)

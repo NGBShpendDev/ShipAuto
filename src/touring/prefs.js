@@ -1,6 +1,6 @@
 import {outputVolume} from '../foley.js'
 
-export const defaults={volume:100,sensitivity:100,scale:100,flip:false,large:false,contrast:false,quiet:false,guidance:true,tint:'Mint'}
+export const defaults={volume:100,sensitivity:100,scale:100,headMotion:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,flip:false,large:false,contrast:false,quiet:false,guidance:true,tint:'Mint'}
 export const colors={Mint:'#77f5cf',White:'#ffffff',Coral:'#ff917b',Ice:'#72d9ff',Amber:'#ffc366'}
 const key='shipauto.touring.options'
 let raw
@@ -40,6 +40,7 @@ export function options(parent,ui,earned,resize){
  control(visual,'contrast','High contrast captions & objectives')
  control(visual,'quiet','Hide control tips')
  control(visual,'guidance','Route line & turn directions')
+ control(input,'headMotion','First-person walking motion')
  control(input,'flip','Invert vertical look')
  control(input,'sensitivity','Look speed',40,200)
  control(input,'volume','Game audio',0,100)

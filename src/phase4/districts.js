@@ -12,7 +12,7 @@ export function districts(scene, world) {
   const village = new T.Group()
   village.name = 'Gumnshita'
   for (const node of [...scene.children]) {
-    if (node === world.people.group || node === world.sky || node === world.car || node === world.rain || node.isPoints ||
+    if (node === world.people.group || node === world.sky || node === world.car || node.isPoints ||
         node.isDirectionalLight || node.isHemisphereLight ||
         scene.children.some(light => light.target === node)) continue
     village.add(node)

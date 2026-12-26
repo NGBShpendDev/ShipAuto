@@ -8,6 +8,9 @@ export function pack({dest,write,edit}) {
   function emit(id,path,data,ext='bin'){
     const bytes=readFileSync(path)
     const packed=data||gzipSync(bytes,{level:9})
+    // Match the host's Unix gzip OS byte on macOS as well. Otherwise equal
+    // models generate different cache URLs and build IDs on each platform.
+    if(!data)packed[9]=3
     const hash=createHash('sha256').update(packed).digest('hex').slice(0,20)
     const name='packs/'+id.replaceAll('/','-')+'.'+hash+'.'+ext
     write(name,packed)
