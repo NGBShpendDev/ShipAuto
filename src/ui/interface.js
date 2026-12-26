@@ -69,13 +69,13 @@ function bindings(parent,tab=document.body.classList.contains('usingPad')?'PS5 c
   },name===tab?'chosen':'')
   b.setAttribute('aria-pressed',name===tab)
  }
- if(tab==='PS5 controller')add(parent,'p','','padStatus').setAttribute('role','status')
+ if(tab==='PS5 controller')add(parent,'div','','padStatus').setAttribute('role','status')
  const grid=add(parent,'div',null,'bindingGrid')
  for(const [key,description] of controls[tab]){
   const row=add(grid,'div')
   add(row,'span',description)
   const keys=add(row,'div')
-  for(const k of key.split(' '))add(keys,'kbd',k)
+  for(const k of key.endsWith('stick')?[key]:key.split(' '))add(keys,'kbd',k)
  }
 }
 

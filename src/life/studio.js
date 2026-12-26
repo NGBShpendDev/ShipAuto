@@ -88,7 +88,7 @@ export function neighbourhood(body,ui,game,{track,clear,close,focus,render}){
   return
  }
  if(!hosts.length){
-  add(body,'p','This session is running an older campaign service. Open Play ShipAuto Collection for neighbourhood projects.')
+  add(body,'p','This session is running an older campaign service. Open Play Kosova Nights for neighbourhood projects.')
   return
  }
  const support=radio.support||[]

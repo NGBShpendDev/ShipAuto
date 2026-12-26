@@ -7,7 +7,7 @@ export const homeActions=['account','enter','leave','invite','cancel','accept','
 export function friends(game,button){
  const room=game.room(),campaign=game.campaign()
  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
- const tip=local?'This link works on this computer. For friends on your Wi-Fi, open Play ShipAuto LAN.command.':'Share this link with up to three friends who can reach this server.'
+ const tip=local?'This link works on this computer. For friends on your Wi-Fi, open Play Kosova Nights Family.command.':'Share this link with up to three friends who can reach this server.'
  if(!room){
   return `<section><div class="eyebrow">Gumnshita &nbsp; / &nbsp; Multiplayer</div>
    <h2>Friends at home</h2>
