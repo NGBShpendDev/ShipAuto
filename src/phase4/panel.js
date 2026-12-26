@@ -1,3 +1,4 @@
+import {storage,signedIn} from '../home/account.js'
 const shelf='shipauto.campaign.v1.'
 const active=shelf+'current'
 
@@ -5,16 +6,16 @@ export function remember(client) {
   const {credentials,state}=client
   const key=shelf+credentials.cousinId
   const name=state.cousins.find(p=>p.id===credentials.cousinId).name
-  localStorage.setItem(key,JSON.stringify({credentials,name,mode:state.mode,host:credentials.cousinId===state.hostId}))
+  storage.setItem(key,JSON.stringify({credentials,name,mode:state.mode,host:credentials.cousinId===state.hostId}))
   sessionStorage.setItem(active,key)
 }
 
 function profiles() {
   const saves=[]
-  for (const key of Object.keys(localStorage)) {
+  for (const key of storage.keys()) {
     if (!key.startsWith(shelf)) continue
     try {
-      const profile=JSON.parse(localStorage.getItem(key))
+      const profile=JSON.parse(storage.getItem(key))
       if (profile?.credentials?.cousinId) saves.push({key,...profile})
     } catch { /* Leave an unreadable profile untouched. */ }
   }
@@ -95,12 +96,12 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
       name.placeholder='Cousin name'
       name.maxLength=24
       name.autocomplete='off'
-      name.value=localStorage.getItem('shipauto.lastCousin')||''
+      name.value=storage.getItem('shipauto.lastCousin')||''
       async function begin(mode) {
         const value=name.value.trim()
         if(!value) {name.focus();throw new Error('Enter a cousin name.')}
         await connect({name:value,mode,invite})
-        if(!preview) localStorage.setItem('shipauto.lastCousin',value)
+        if(!preview) storage.setItem('shipauto.lastCousin',value)
         close()
       }
       if(invite) button('Join private session',()=>begin('private'),true)
@@ -114,7 +115,7 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
     if(preview) return
     const saves=profiles().filter(s=>!invite || s.credentials.roomId===invite.roomId)
     if(saves.length) {
-      add('h3','Continue on this device')
+      add('h3',signedIn()?'Continue from your account':'Continue on this device')
       for(const s of saves) {
         const role=s.mode==='solo'?'Solo':s.host?'Host':'Guest'
         const row=add('div','')

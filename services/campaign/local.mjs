@@ -8,7 +8,7 @@ import {resolve,dirname} from 'node:path'
 import {stripTypeScriptTypes} from 'node:module'
 
 let api
-export async function localCampaign(req,res,server,origins) {
+export async function localCampaign(req,res,server,origins,backup) {
   if(!origins.some(origin=>new URL(origin).host===req.headers.host) || (req.headers.origin&&!origins.includes(req.headers.origin))){
     res.writeHead(403);res.end();return
   }
@@ -24,7 +24,7 @@ export async function localCampaign(req,res,server,origins) {
   if(!api){
     const file=process.env.CAMPAIGN_DB || resolve(homedir(),'.shipauto','campaign.sqlite')
     if(file!==':memory:')mkdirSync(dirname(file),{recursive:true,mode:0o700})
-    api=createCampaignServer({file,origins})
+    api=createCampaignServer({file,origins,checkpoint:backup?.flush})
     server.once('close',()=>api.close())
   }
   api.emit('request',req,res)

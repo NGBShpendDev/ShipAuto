@@ -99,7 +99,7 @@ export function fitCar(car,title){
    bar.name='Exterior handle';bar.rotation.x=Math.PI/2;bar.position.copy(grip)
    leaf.add(bar)
   }
-  return {grip,inside:new V(-s*.134,grip.y-.042,span*.47)}
+  return {grip,inside:new V(-s*.134,grip.y-.042,span*.58)}
  })
  const draw=cluster(car,instruments,title)
  const glass=[],optics=[]

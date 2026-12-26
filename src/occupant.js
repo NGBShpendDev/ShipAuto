@@ -1,3 +1,4 @@
+import {drivingSample,wheelGrip} from './characters/vehiclePose.js'
 import * as T from 'three'
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js'
 
@@ -34,7 +35,7 @@ function portrait(source){
 const cloth=[0x273344,0x673126,0x837252,0x253e41].map(color=>new T.MeshStandardMaterial({color,roughness:.92}))
 const oval=(x,y,z,w,h,d)=>new T.SphereGeometry(1,16,10).scale(w,h,d).translate(x,y,z)
 const jacket=mergeGeometries([oval(0,-.39,.106,.207,.25,.129),oval(0,-.221,.09,.094,.137,.097),
- ...[-1,1].flatMap(s=>[oval(.187*s,-.336,.089,.076,.155,.092),oval(.186*s,-.314,-.119,.063,.069,.201)])])
+ ...[-1,1].flatMap(s=>[oval(.187*s,-.336,.089,.076,.155,.092)])])
 
 export function occupant(source,index=0){
  const root=new T.Group()
@@ -45,19 +46,40 @@ export function occupant(source,index=0){
  return root
 }
 
-export function seatedPlayer(actor){
- let last,body
- return car=>{
-  if(!car){body?.removeFromParent();return}
-  if(actor.look!==last){
-   body?.removeFromParent()
-   body?.getObjectByName('Driver portrait')?.traverse(o=>o.geometry?.dispose())
-   body=occupant(actor.figure);last=actor.look
+// Traffic uses shared, low-detail geometry. Fit each sleeve between the
+// recorded elbow and wheel so both arms follow the actual steering angle.
+const sleeve=new T.CylinderGeometry(.043,.057,1,10)
+const glove=oval(0,0,0,.041,.061,.046)
+const leather=new T.MeshStandardMaterial({color:0x412c23})
+const up=new T.Vector3(0,1,0)
+export function trafficDriver(figure,wheel){
+ const head=figure.getObjectByName('Driver portrait')
+ const arms=[-1,1].map(s=>{
+  const hand=new T.Mesh(glove,leather)
+  const arm=new T.Mesh(sleeve,figure.children[0].material)
+  const upper=arm.clone()
+  figure.add(upper,arm,hand)
+  return {s,upper,arm,hand,shoulder:new T.Vector3(.18*s,-.31,.085)}
+ })
+ return (time,steer,braking)=>{
+  const c=drivingSample(time)
+  wheel.rotation.z=steer*1.22
+  if(head){
+   head.rotation.set(.41-c.nod,Math.PI+c.gaze+.06+steer*.45,-.45*c.bank,'YXZ')
+   head.position.z=-c.lean*.24-(braking?.035:0)
+   head.position.x=-c.bank*.085
   }
-  if(body.parent!==car)car.add(body)
-  body.position.copy(car.cabin.eye)
-  body.position.z+=.008;body.position.y-=.042
-  body.rotation.z=-(car.cabin.drive?.ay||0)*.005
-  body.rotation.y=car.cabin.steer*.14
+  for(const {s,hand,upper,arm,shoulder} of arms){
+   const {rim,elbow,a}=wheelGrip(wheel,s,c)
+   hand.position.copy(rim).sub(figure.position)
+   hand.rotation.z=a
+   elbow.sub(figure.position)
+   upper.position.lerpVectors(shoulder,elbow,.5)
+   upper.scale.y=shoulder.distanceTo(elbow)
+   upper.quaternion.setFromUnitVectors(up,elbow.clone().sub(shoulder).normalize())
+   arm.position.lerpVectors(elbow,hand.position,.5)
+   arm.scale.y=elbow.distanceTo(hand.position)
+   arm.quaternion.setFromUnitVectors(up,hand.position.clone().sub(elbow).normalize())
+  }
  }
 }

@@ -1,0 +1,27 @@
+#loading .utilities button[data-player]{padding:0 15px;width:auto;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#estate footer>span:last-child{display:flex;align-items:center;gap:16px}
+#estate footer button[data-player]{color:#ffcf80;padding:8px 14px}
+#menu .pauseFoot button[data-player][hidden],#loading button[data-player][hidden]{display:none}
+dialog#playerAccount{box-sizing:border-box;margin:auto;padding:clamp(20px,5vw,40px);width:min(460px,94vw);max-height:94dvh;overflow:auto;background:linear-gradient(140deg,#1b343e,#0a151c 78%);border-radius:14px;border:1px solid #ffffff29;box-shadow:0 28px 100px #0009;color:#fffcf4;font:500 15px system-ui}
+#playerAccount::backdrop{background:#040e16ad;backdrop-filter:blur(6px)}
+#playerAccount header,#playerAccount .entry{position:static;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:auto;margin-bottom:16px}
+#playerAccount header{margin-bottom:28px}
+#playerAccount header svg{width:156px;height:30px}
+#playerAccount h2{font:800 36px/1 system-ui;letter-spacing:-.05em;margin:8px 0 24px;overflow-wrap:anywhere}
+#playerAccount small{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.16em;color:#ffc75a}
+#playerAccount input,#playerAccount button{box-sizing:border-box;font:600 14px system-ui;color:white;border-radius:6px;background:#ffffff0f;border:1px solid #ffffff2b;padding:12px 14px;margin:0}
+#playerAccount input{width:100%;display:block;margin-top:7px;background:#06141b;color:#fff;font-weight:500}
+#playerAccount button.solid{background:#ffbf32;color:#141b21;border-color:transparent}
+#playerAccount button:hover{background:#ffdb90;color:#141b21}
+#playerAccount form{display:grid;gap:15px;margin-bottom:18px}
+#playerAccount .use{display:flex;gap:8px;align-items:center}
+#playerAccount input[type=checkbox]{width:auto;margin:0}
+#playerAccount p,#playerAccount label,#playerAccount summary{font:500 14px/1.5 system-ui;color:#c6d1d8}
+#playerAccount summary{cursor:pointer}
+#playerAccount section{padding-top:20px;margin:18px 0;border-top:1px solid #fff2}
+#playerAccount #incoming{margin-top:12px}
+#playerAccount output{display:block;color:#ffd172}
+#playerAccount [data-save-status]{color:#9fe6d4}
+#playerAccount[aria-busy]{cursor:progress}
+#playerAccount[aria-busy] button{pointer-events:none;opacity:.65}
+@media(max-width:680px){#estate footer>span:last-child{gap:0}#estate footer [data-save-status]{display:none}#loading .utilities button[data-player]{max-width:112px;white-space:normal;padding:0 6px;font-size:11px}}

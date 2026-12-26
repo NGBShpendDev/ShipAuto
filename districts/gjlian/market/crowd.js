@@ -95,7 +95,7 @@ export async function crowd(paletteOverride,library){
     const rig=human(body,look,seed,paints?.texture)
     rebuild(rig.rig,look,i,maps)
     const animate=detail(rig.rig,look,seed,[0,1,2,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20].includes(i))
-    const reach=i===0||i===7?reachArm(rig.rig):null
+    const reach=i===0||i===7?reachArm(rig.rig,i===7):null
     const target=new T.Vector3()
     const seller=i===0
     const gaze=new T.Vector3()

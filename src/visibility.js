@@ -57,7 +57,7 @@ export function visibility(scene,sun,cars,people){
    o.computeBoundingSphere()
    tiles.push(o)
   }
-  if(o.isGroup&&/^(Cow|Sheep|Dog) /.test(o.name))stock.push(o)
+  if(o.isGroup&&/^(Cow|Sheep|Dog|Hare|Dove) /.test(o.name))stock.push(o)
  }
  scene.children.forEach(register)
  let traffic
@@ -77,7 +77,7 @@ export function visibility(scene,sun,cars,people){
     if(hidden(camera,p,c*1.35+s*3.1,s*1.35+c*3.1))hide(o)
    }
   }
-  for(const o of stock)test(o,2,.8,2.3)
+  for(const o of stock)test(o,2,.8,Math.max(2.3,o.position.y+1))
   for(const o of people.children)test(o,2,1,2.7)
   for(const o of cars)test(o,3.6,1,2.8,true)
   traffic??=scene.getObjectByName('Road traffic')

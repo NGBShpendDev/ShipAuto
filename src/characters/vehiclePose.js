@@ -27,14 +27,14 @@ export function drivingSample(t,reverse=0){
 export function wheelGrip(wheel,s,c){
   const k=s<0?'l':'r',a=wheel.rotation.z+s*.44
   const point=(x,y,z)=>new Vector3(x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),z).add(wheel.position)
-  const rim=point(s*.166,0,0),wrist=point(s*.191,-.055,.075)
+  const rim=point(s*.166,0,0),wrist=point(s*.197,-.014,.082)
   const elbow=new Vector3(s*(.25+.08*c[k+'spread']),-.215-.055*(c[k+'arm']+.9),.36+.06*(c[k+'elbow']+1.8)).add(wheel.position)
-  return {rim,wrist,elbow,a}
+  return {rim,wrist,elbow,a,tangent:new Vector3(-Math.sin(a),Math.cos(a),0)}
 }
 
 export function vehiclePose(f,m){
   const {u,s,enter,drive,seat,steer,brake,manual}=m
-  const c={},weight=ramp(u,0,.1)*(1-ramp(u,.37,.57))
+  const c={},weight=ramp(u,0,.1)*(1-(m.onlyReach?ramp(u,.28,.4):ramp(u,.37,.57)))
   const transfer=enter?ramp(u,.36,.8):ramp(u,.32,.77)
   const body=ramp(u,.32,.49),settled=ramp(u,.69,.91)
   const holding=seat===0?ramp(u,.72,1):0
@@ -51,20 +51,20 @@ export function vehiclePose(f,m){
       l.glide=lerp(l.glide,.15+c[l.side+'glide'],weight)
     }
   }
-  if(!body)return
+  if(!body||m.onlyReach)return
   mix(c,enter?takes.sit:takes.rise,enter?transfer:1-transfer,1,s>0,true)
   const depth=clamp(c.sink/.36,0,1)
   const bend=lerp(c.lean*.86,.055+drive.lean+.14*brake,settled)
   const pulling=manual||0
-  f.lean=lerp(f.lean,bend+.07*pulling,body)
+  f.lean=lerp(f.lean,bend+.37*pulling,body)
   f.sink=lerp(f.sink,.026+.405*lerp(depth,1,settled),body)
   f.yaw=lerp(f.yaw,c.yaw*(1-settled),body)
   f.twist=lerp(f.twist,lerp(c.twist-.15*s,drive.twist+.095*steer,settled)-s*.26*pulling,body)
   f.shift=lerp(f.shift,lerp(c.shift,drive.shift+.012*steer,settled),body)
-  f.bank=lerp(f.bank,lerp(.53*c.bank,.55*(drive.bank-.07)-.042*steer,settled)+s*.1*pulling,body)
+  f.bank=lerp(f.bank,lerp(.53*c.bank,.55*(drive.bank-.07)-.042*steer,settled)+s*.37*pulling,body)
   f.roll=lerp(f.roll,.45*c.roll*(1-settled),body)
   f.gaze=lerp(f.gaze,lerp(.38*clamp(c.gaze,-1,1),drive.gaze+.06+.21*steer,settled)-s*.32*pulling,body)
-  f.nod=lerp(f.nod,lerp(.24*c.nod-.72*bend,drive.nod-.49-.08*brake,settled),body)
+  f.nod=lerp(f.nod,lerp(.24*c.nod-.72*bend,drive.nod-.49-.08*brake,settled)-.27*pulling,body)
   f.tilt=lerp(f.tilt,-.6*f.bank,body)
   f.drop=0
   if(holding){
@@ -87,6 +87,6 @@ export function vehiclePose(f,m){
     l.glide=lerp(l.glide,.075+recorded('glide')*.75,body)
     l.shrug=lerp(l.shrug,recorded('shrug'),body)
     l.wrist=lerp(l.wrist,recorded('wrist')*.55,body)
-    l.curl=lerp(l.curl,.34+.62*holding,body)
+    l.curl=lerp(l.curl,.34+.93*holding,body)
   }
 }

@@ -57,7 +57,7 @@ body:not(.atTitle) #loadline{margin-inline:auto;text-align:center}
 #frontActions{width:max(77%,300px);margin-top:clamp(34px,6.9dvh,94px);animation:reveal .32s ease-out}
 #loading .actionList button,#menu .actionList button{
  display:flex;align-items:center;text-align:left;position:relative;isolation:isolate;padding:0 1.15em;gap:1em;
- height:clamp(44px,6.8dvh,76px);font:750 clamp(18px,min(1.65vw,3.05dvh),29px)/1 var(--display);
+ height:clamp(44px,6.8dvh,76px);font:700 clamp(18px,min(1.65vw,3.05dvh),29px)/1 var(--display);
  text-transform:uppercase;letter-spacing:.024em;white-space:nowrap;text-shadow:0 2px 6px #0009;
  color:#fffbf2;background:none
 }
@@ -94,7 +94,7 @@ body:not(.atTitle) #loadline{margin-inline:auto;text-align:center}
 .pauseStats span{gap:9px;white-space:pre}
 .pauseMission{margin:3dvh 0;padding:3.5dvh 0;border-top:var(--thin);border-bottom:var(--thin)}
 #pausePhase{font-size:11px}
-#pauseJob{font:850 clamp(26px,3vw,46px)/1.08 var(--display);letter-spacing:-.02em;margin:14px 0 6px}
+#pauseJob{font:700 clamp(26px,3vw,46px)/1.08 var(--display);letter-spacing:-.02em;margin:14px 0 6px}
 #pauseSq{color:#ffda8e;font-weight:550;font-size:15px}
 #menu #pauseObjective{display:block;color:#fff;margin:20px 0;font-size:16px}
 #pauseMeter{height:5px;background:#fff3;mask:repeating-linear-gradient(90deg,#000 0 calc(100% / var(--total) - 4px),transparent 0 calc(100% / var(--total)))}
@@ -105,3 +105,275 @@ body:not(.atTitle) #loadline{margin-inline:auto;text-align:center}
 #menu .pauseTools button:hover,#menu .pauseFoot button:hover{background:var(--sun);color:var(--ink)}
 #invite{margin:14px 0 0;font-size:13px;color:#ccd3d4}
 .pauseFoot{padding-top:2dvh;border-top:var(--thin)}
+
+/* Settings and input guide share Touring's saved preferences. */
+#guide,#campaign,.routeBook[open],#touring[open]{
+ color:var(--paper);border:1px solid #d4e6ff30;border-radius:7px;background:linear-gradient(125deg,#17242bee,#0b131afa 72%);box-shadow:0 25px 110px #0007;scrollbar-color:#596975 #101d26
+}
+#guide::backdrop,#campaign::backdrop,.routeBook::backdrop,#touring::backdrop{background:#060d1670;backdrop-filter:blur(13px) saturate(.72)}
+#guide{width:min(900px,94vw);max-width:94vw;max-height:90dvh;padding:0;overflow:auto}
+.guideHead{padding:16px 28px;border-bottom:var(--thin);gap:26px;justify-content:flex-start;position:sticky;top:0;background:#101b22;z-index:1}
+#guide .guideHead [data-guide]{padding:10px 0;font:700 22px var(--display);text-transform:uppercase;letter-spacing:.035em;color:#bdc8cf}
+#guide .guideHead [data-guide].chosen{color:var(--sun);box-shadow:0 2px var(--sun)}
+#guide #guideBack{margin-left:auto;width:36px;height:36px;font-size:14px}
+#guideContent{padding:24px 28px 28px}
+#guide .tourOptions{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#guide .tourOptions section{min-width:0;background:#08101766;padding:22px;border:var(--thin);border-radius:5px}
+#guide .tourOptions h3{font:700 20px var(--display);text-transform:uppercase;letter-spacing:.025em;margin:0 0 10px}
+#guide .tourOptions label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;font-size:14px;font-weight:550;border-bottom:var(--thin);cursor:pointer}
+#guide .tourOptions input{accent-color:var(--sun);cursor:pointer;width:32%}
+#guide .tourOptions input[type=checkbox]{appearance:none;width:34px;height:20px;border-radius:12px;margin:0;background:#44515b;padding:3px;flex:none}
+#guide .tourOptions input[type=checkbox]:before{content:'';display:block;background:white;width:14px;height:14px;border-radius:100%;transition:transform .15s}
+#guide .tourOptions input:checked{background:var(--sun)}
+#guide .tourOptions input:checked:before{background:var(--ink);transform:translateX(14px)}
+#guide .tourOptions output{width:44px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--sun)}
+#guide .tourOptions p{font-size:13px;color:var(--mist)}
+#guideContent>p{display:none}
+#guide .keyTabs button,#guide .tourOptions button{border-radius:3px;background:#d1e6f217;padding:9px 13px;margin:0 5px 5px 0}
+#guide .tourOptions button{padding:8px 10px;margin-top:8px}
+#guideContent :is(.keyTabs,.tourOptions) button:is(.chosen,:hover){color:#121a1f;background:var(--sun)}
+.bindingGrid{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
+.bindingGrid>div{border-bottom:var(--thin);min-height:55px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:550;padding:8px 0}
+.bindingGrid>div>div{display:flex;gap:3px}
+#guide kbd{color:#ffda83;min-width:26px;height:27px}
+#campaign{border-top:3px solid var(--sun);width:min(510px,94vw)}
+#campaign h2,.routeHead h2{font:700 35px/1.1 var(--display);letter-spacing:0;text-transform:uppercase}
+#campaign input{border-radius:4px;background:#060b1170}
+#campaign button,.routeBook button,#touring button{border-radius:3px}
+#campaign button.primary,.routeBook button.gold{background:var(--sun);color:var(--ink)}
+#campaign button:hover,.routeBook button.gold:hover{color:#101c22;background:#ffdf94}
+
+/* Leave the center of the scene clear. Guidance flows below the current job. */
+#hud{--glass:linear-gradient(110deg,#0a151ce8,#111a22d4);background:linear-gradient(#06121d5e,transparent 23%,transparent 74%,#09111d6b);color:var(--paper);text-shadow:0 1px 4px #0009}
+#hud header{width:min(344px,33vw);background:linear-gradient(103deg,#08131ce8,#09141c9e 80%,#08131c52);border-left:3px solid var(--sun);padding:14px 19px 16px;border-radius:0 4px 4px 0;backdrop-filter:blur(9px)}
+#hud .area{font:800 11px system-ui;letter-spacing:.17em;color:var(--sun)}
+#hud .area i{width:7px;height:7px;background:var(--sun)}
+#jobIndex{margin-left:auto;color:#f0eee2;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+#hud #title{margin:8px 0 1px;font:700 27px/1.05 var(--display);text-transform:uppercase;letter-spacing:.01em}
+#hud #titleSq{font-size:13px;color:#ffda87;font-weight:600}
+#hud #objective{font-size:14px;line-height:1.35;font-weight:500;color:#f8f8f6}
+#hud #tourHint{position:static;margin:12px 0 0;border-top:var(--thin);border-radius:0;padding:9px 0 0;background:none;color:#9cf5da}
+#hud #levelHud{border-radius:4px;background:var(--glass);box-shadow:0 3px 12px #0001;backdrop-filter:blur(9px)}
+#levelHud b{background:var(--sun)}
+#hud #status{display:flex;align-items:center;gap:12px;height:36px;background:var(--glass);border-radius:4px;padding:0 0 0 14px;letter-spacing:.1em}
+#hud #status b{font-size:12px;border-color:#fff4}
+#menuButton{pointer-events:auto;border:0;background:#ffffff0e;width:38px;height:36px;margin:0;font-size:15px}
+#watchRun,.routeChip,#tourChip{display:flex;align-items:center;border-radius:3px;padding:10px 14px;border:1px solid #ffffff26;text-shadow:none;font:650 13px system-ui;box-shadow:0 3px 8px #0002}
+#watchRun[hidden],.routeChip[hidden],#tourChip[hidden],.watching .routeChip,.watching #tourChip{display:none}
+#watchRun{top:calc(4vh + 45px);background:var(--sun);color:var(--ink);border-color:transparent}
+#watchRun:hover{background:#ffdf8e}
+.routeChip{top:calc(4vh + 93px)}
+.routeChip,#tourChip{background:#0b171ee8;color:#fef8eb}
+.routeChip:hover,#tourChip:hover{background:var(--paper);color:var(--ink)}
+#hud #campaignStatus{top:calc(4vh + 94px);max-width:34vw;text-align:right}
+#hud #cargo{top:calc(4vh + 140px);color:#ffe1a6;max-width:32vw}
+#hud #cargo:not(:empty){padding:6px 10px;border-radius:3px;background:#10191cd9;font-size:12px}
+#hud #map{border:2px solid #f7f8e5bf;box-shadow:0 0 0 4px #0c181fc9,0 6px 16px #0006}
+#hud #location{margin:9px auto 0;letter-spacing:.13em;background:#0c171edb;padding:5px 9px;width:max-content;max-width:180px;border-radius:3px}
+#tourChip{bottom:calc(4vh + clamp(110px,12vw,175px) + 49px);max-width:25vw;padding:7px 11px}
+#hud #marker div{width:17px;height:17px;border:2px solid #fffbee;background:var(--sun);box-shadow:0 0 0 2px #261f12ab,0 2px 14px #ffb0009c;margin:8px auto}
+#marker span{background:#0a151dcf;border-radius:3px;padding:3px 6px;font-variant-numeric:tabular-nums}
+#hud #tips{font:550 12px system-ui;color:#f8f6ef;background:#0b141cc4;padding:10px 14px;border-radius:4px;text-shadow:none;white-space:nowrap}
+#hud kbd{padding:2px 5px;color:#fff8e7;background:#f4f9ff13;border-color:#ffffff69;font-weight:700;border-radius:3px}
+#hud #prompt,#hud #dialog{background:#091218eb;box-shadow:0 6px 24px #0002;border-radius:3px;backdrop-filter:blur(6px)}
+#hud #prompt{padding:12px 19px;font-size:14px;bottom:15%;max-width:56vw}
+#hud #prompt kbd{background:var(--sun);color:var(--ink);text-shadow:none;border:none;padding:4px 7px}
+#hud #dialog{bottom:11%;width:min(600px,52vw);text-align:left;border-left:3px solid var(--sun);padding:13px 21px}
+#hud #dialog b{color:var(--sun);font-weight:750;letter-spacing:.12em}
+#hud #dialog [lang=en]{font-weight:650}
+#hud #dialog [lang=sq]{color:#f3d69c}
+#hud:has(#dialog:not(:empty)) #prompt{bottom:max(32%,222px)}
+#hud:has(#dialog:not(:empty)) #tips{visibility:hidden}
+#hud #speed{bottom:calc(4vh + 62px);font:800 italic 42px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+#driveInfo{position:absolute;right:3vw;bottom:calc(4vh + 112px);font:700 12px system-ui;text-align:right;text-transform:uppercase;letter-spacing:.07em;color:#ffe2a4}
+#driveInfo:after{content:'';display:block;margin-top:6px;background:linear-gradient(90deg,var(--sun) calc(var(--revs)*100%),#fff4 0);width:156px;height:5px;mask:repeating-linear-gradient(90deg,#000 0 10px,transparent 10px 12px)}
+#hud #signals{bottom:calc(4vh + 140px)}
+#hud #damage{bottom:calc(4vh + 45px)}
+#playback{top:calc(4vh + 45px);border-radius:4px;background:#09131df2;padding:4px;box-shadow:0 2px 10px #0004}
+#playback output{color:#ffdc8d;letter-spacing:.02em}
+#playback button,#playback select{border-radius:3px}
+#playback #takeOver{background:var(--sun);color:var(--ink)}
+#playback select{background:#33404b}
+#playback button:hover,#playback #takeOver:hover{background:#ffe2a0;color:#0c141c}
+
+@media(max-width:1150px){
+ #hud #tips{font-size:11px}
+ #hud #levelHud .meter{width:92px}
+ .frontArt{background-position:89% 50%}
+ #hud #tourHint{font-size:12px}
+}
+@media(max-width:980px){
+ #hud #levelHud{right:3vw;top:calc(4vh + 142px);left:auto;transform:none;gap:5px;padding:5px 9px}
+ #hud #levelHud b{width:23px;height:25px;font-size:13px}
+ #hud #levelHud .meter{font-size:10px}
+ #hud #levelHud kbd{display:none}
+ #hud:has(#cargo:not(:empty)) #levelHud{top:calc(4vh + 182px)}
+ #hud header{width:min(39vw,335px)}
+ #hud #tips{display:none}
+ #hud #speed{bottom:calc(4vh + 24px);font-size:34px}
+ #hud #damage{bottom:4vh}
+ #hud #signals{bottom:calc(4vh + 94px)}
+ #driveInfo{bottom:calc(4vh + 64px);font-size:11px}
+ #driveInfo:after{width:132px}
+ .frontFocus{width:43vw}
+ #frontActions{width:max(87%,275px)}
+ .pauseLayout{width:92%;column-gap:3%}
+ #menu .actionList button{font-size:17px}
+ #menu .pauseTools button{font-size:12px}
+ #hud #dialog{width:min(54vw,540px);bottom:5vh}
+ #hud:has(#dialog:not(:empty)) #prompt{bottom:36%}
+}
+@media(max-width:780px){
+ .frontArt:after{background:linear-gradient(90deg,#040b12ef,transparent 76%),linear-gradient(0deg,#040a11bc,transparent 35%)}
+ .frontFoot .place{font-size:10px}
+ .navHelp{gap:14px;font-size:12px}
+ #hud #status{height:30px;font-size:10px}
+ #hud #menuButton{width:32px;height:30px}
+ #hud #title{font-size:20px}
+ #hud #objective,#hud #titleSq{font-size:12px}
+ #hud header{padding:10px 11px;width:43vw}
+ #hud .area{font-size:10px;letter-spacing:.1em}
+ #watchRun,.routeChip,#tourChip{font-size:11px;padding:7px 9px}
+ #watchRun,#playback{top:calc(4vh + 38px)}
+ .routeChip{top:calc(4vh + 75px);max-width:38vw}
+ #hud #levelHud{top:calc(4vh + 112px)}
+ #hud #cargo{top:calc(4vh + 116px)}
+ .watching #hud #cargo{top:calc(4vh + 144px)}
+ .watching #hud #campaignStatus{top:calc(4vh + 153px)}
+ #hud #dialog{width:62vw;bottom:8vh;font-size:13px;padding:10px 14px}
+ #hud #dialog [lang=en]{font-size:14px}
+ #hud #dialog [lang=sq]{font-size:12px}
+ #hud #map{width:92px;height:92px}
+ #hud #location{max-width:100px;font-size:9px}
+ #tourChip{bottom:calc(4vh + 137px)}
+ #guide .tourOptions,.bindingGrid{grid-template-columns:1fr}
+ #guideContent{padding:16px}
+ .guideHead{gap:14px;padding:10px 16px}
+ #guide .guideHead [data-guide]{font-size:19px}
+ .pauseLayout aside{padding:16px}
+ .pauseTools{grid-template-columns:1fr}
+ #menu .actionList button{white-space:normal;font-size:16px;padding:0 14px;gap:10px}
+ .pauseMission{margin:14px 0;padding:15px 0}
+ #menu #pauseObjective{font-size:14px;margin:12px 0}
+ #invite{font-size:11px}
+ #pauseJob{font-size:24px}
+}
+@media(max-aspect-ratio:11/10){
+ .frontArt{background-position:94% 0;background-size:auto 61%;background-color:#081117}
+ .frontArt:after{background:linear-gradient(0deg,#081117 39%,transparent 63%,#08111718 78%,#081117b0),linear-gradient(90deg,#0811178f,transparent 65%)}
+ .frontFocus{width:86%;top:auto;bottom:12%;left:7%;transform:none}
+ .frontFocus h1,.edition{max-width:520px}
+ #frontActions{width:min(100%,420px);margin-top:3.8dvh;gap:3px}
+ #frontActions button{height:clamp(37px,5.3dvh,59px);font-size:clamp(17px,2.35dvh,24px)}
+ .frontFoot .place{display:none}
+ .frontTop,.frontFoot{left:7%;right:7%}
+ .frontFoot{bottom:3.2dvh}
+}
+@media(max-width:610px){
+ :root{--margin-y:22px}
+ .frontTop{top:3dvh}
+ #frontRank svg{width:28px}
+ #frontRank b{font-size:12px}
+ #frontRank small{font-size:10px}
+ #frontRank>span{column-gap:12px}
+ .utilities{gap:6px}
+ #loading .utilities button{width:36px;height:36px;font-size:14px}
+ .navHelp{gap:13px;font-size:11px}
+ .navHelp kbd{height:22px;min-width:19px;padding:0 4px;font-size:11px}
+ .navHelp span,.navHelp button{gap:5px}
+ .frontFocus h1{width:100%}
+ .edition{font-size:10px}
+ #hud header{width:51vw}
+ #hud .area{gap:6px;font-size:9px}
+ #hud #tourHint{margin-top:8px;padding-top:6px;font-size:11px}
+ #hud #status{gap:6px;padding-left:8px;letter-spacing:.025em}
+ #hud #status b{font-size:11px;padding-left:8px}
+ #hud #levelHud{font-size:0;gap:0;width:118px;justify-content:space-between}
+ #hud #levelHud .meter{width:72px;letter-spacing:0}
+ #hud #prompt{max-width:90vw;width:max-content;font-size:12px;bottom:25%;padding:10px}
+ #hud #dialog{width:94vw;bottom:calc(4vh + 151px)}
+ #hud:has(#dialog:not(:empty)) #prompt{top:35%;bottom:auto}
+ #hud:has(#dialog:not(:empty)) ~ #tourChip,body:has(#dialog:not(:empty)) #tourChip{visibility:hidden}
+ .watching #hud header{width:calc(94vw - 155px)}
+ #playback{max-width:150px}
+ #playback button,#playback select{font-size:11px;padding:7px 3px}
+ #playback output{font-size:11px}
+ .pauseLayout{grid-template-columns:1fr;width:88%}
+ .pauseLayout aside{margin-top:0}
+ #menu .actionList button{height:42px;font-size:18px}
+ #pauseTitle{font-size:36px;margin-bottom:14px}
+ .pauseTools{grid-template-columns:1fr 1fr}
+ .pauseFoot{gap:6px}
+ #guide .tourOptions section{padding:14px}
+ #guide .tourOptions label,.bindingGrid>div{font-size:13px}
+}
+@media(max-height:670px) and (min-aspect-ratio:11/10){
+ :root{--margin-y:3dvh}
+ #frontActions{margin-top:5dvh;gap:2px}
+ #frontActions button{font-size:clamp(14px,3.4dvh,20px);height:7.3dvh}
+ .frontFocus{width:40vw}
+ .frontTop #frontRank svg{height:32px;width:28px}
+ #loading .utilities button{width:34px;height:34px;font-size:14px}
+ .frontFoot{padding-top:1.8dvh}
+ #pauseTitle{font-size:34px;margin-bottom:12px}
+ .pauseLayout{row-gap:2dvh}
+ .pauseTools{grid-template-columns:1fr 1fr}
+ .pauseMission{margin:12px 0;padding:14px 0}
+ #menu #pauseObjective{margin:10px 0;font-size:14px}
+ #menu .actionList button{height:clamp(32px,6.5dvh,40px);font-size:16px}
+ #hud #dialog{bottom:5vh}
+ #hud:has(#dialog:not(:empty)) #prompt{bottom:38%}
+ #hud #levelHud{display:none}
+ #hud header{padding-block:9px}
+}
+@media(max-height:490px){
+ .frontFoot{display:none}
+ .frontFocus{top:54%;bottom:auto;transform:translateY(-50%);width:min(42vw,70dvh)}
+ .frontTop{top:10px}
+ .edition{font-size:9px}
+ #frontActions{margin-top:3dvh;width:max(210px,88%)}
+ #frontActions button{height:8.5dvh;font-size:14px}
+ #hud #map{width:72px;height:72px}
+ #hud #location{font-size:8px}
+ #hud #dialog{padding:8px 12px}
+ #tourChip{bottom:calc(4vh + 112px)}
+}
+@media(prefers-reduced-motion:reduce){
+ #loading *,#menu *,#guide *,#menu,#guide,.routeBook,#campaign{animation:none!important;transition:none!important}
+}
+
+/* Keep the emblem in place while the village is preparing its first frame. */
+.atTitle #loading:not(.ready) #frontActions{display:grid;visibility:hidden}
+.atTitle #loadline{position:absolute;width:76%;margin-top:6.9dvh}
+#hud:has(#cargo:not(:empty)) #bulletin{top:calc(4vh + 183px)}
+#loading .utilities button[data-player]{display:inline-block}
+@media(max-width:980px){
+ #hud #bulletin{display:none}
+}
+@media(max-width:610px){
+ #frontRank:has(+.utilities [data-player]:not([hidden])) #rankXP{display:none}
+ #frontRank:has(+.utilities [data-player]:not([hidden]))>span{display:block}
+ #frontRank:has(+.utilities [data-player]:not([hidden])) .rankBar{margin-top:5px}
+ #loading .utilities button[data-player]{font-size:12px;max-width:100px;text-overflow:ellipsis;white-space:nowrap}
+ #loading .utilities{gap:5px}
+ #loading #frontRank{gap:6px}
+ #menu .pauseFoot button{padding:10px 7px;font-size:12px}
+ #hud #dialog [lang=en]{font-size:14px}
+ .tour-large #hud #dialog [lang]{font-size:16px}
+ #hud #tourHint{max-width:100%}
+}
+@media(max-aspect-ratio:11/10) and (min-height:491px){
+ #loading #frontActions button{height:clamp(36px,5.3dvh,59px);font-size:clamp(17px,2.35dvh,24px)}
+ .frontFocus h1,.edition{max-width:min(45dvh,475px)}
+ .frontFocus{bottom:12.5%}
+ .frontArt{background-size:auto max(52dvh,56.3vw);background-position:96% 0}
+ .frontArt:after{background:linear-gradient(0deg,#081117 48%,transparent 65%,#0811170a 78%,#081117bf),linear-gradient(90deg,#08111770,transparent 70%)}
+}
+@media(max-height:490px){
+ #loading #frontActions button{height:max(28px,8.5dvh);font-size:14px}
+}
+@media(max-width:370px){
+ #loading .utilities button[data-player]{max-width:68px}
+ #frontRank b{font-size:11px}
+ #frontRank svg{width:23px}
+}

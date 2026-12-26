@@ -1,7 +1,7 @@
 import { CampaignError } from './protocol.ts'
 import type { Cousin } from './protocol.ts'
 import type { World } from './world.ts'
-import { hosts, support, chapters, emptyRadio, frequency, motor, radius, rating, required, routes, shortcuts, timed } from './radio.ts'
+import { hosts, support, chapters, emptyRadio, frequency, motor, radius, travelCredit, required, routes, shortcuts, timed } from './radio.ts'
 import type { RadioCommand } from './radio.ts'
 
 function check(ok:unknown, code:string):asserts ok{
@@ -27,7 +27,7 @@ export function playRadio(world:World,player:Pick<Cousin,'id'|'name'>,cmd:RadioC
   }
   if(cmd.type==='shuttle'){
     check(!ride,'EXIT_FIRST')
-    check(pose.district!==cmd.to&&Object.hasOwn(shortcuts,cmd.to)&&rating(data,cmd.to)>=2,'LOCKED')
+    check(pose.district!==cmd.to&&Object.hasOwn(shortcuts,cmd.to)&&travelCredit(data,cmd.to)>=2,'LOCKED')
     check(!Object.values(data.runs).some(r=>r.start!=null),'IN_RACE')
     const {district,x,z}=shortcuts[cmd.to]
     world.poses[player.id]={district,x,z,yaw:Math.PI}

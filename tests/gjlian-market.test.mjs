@@ -20,6 +20,26 @@ test('Gjlian native cast handles one pepper, responds to the player and clears t
   for(const name of ['Rrahman','Hana','Ilir','Dren','Nora','Arben'])
     assert.equal(cast.filter(o=>o.name===name).length,1,name)
   const fruit=actors.group.getObjectByName('Pepper for inspection')
+  const apron=cast[0].getObjectByName('Waxed market apron')
+  assert.equal(apron.skeleton,cast[0].getObjectByName('shirt').skeleton)
+  for(const [i,name] of [[0,'shirt'],[7,'cable'],[8,'nordic']]){
+    const actor=cast[i],skin=actor.getObjectByName('skin').geometry
+    assert(skin.index.count>140000&&actor.getObjectByName(name).geometry.index.count>60000)
+    assert(actor.getObjectByName('Combed strands').geometry.index.count>15000)
+    for(const g of [skin,actor.getObjectByName(name).geometry,apron.geometry]){
+      const {position,skinWeight,skinIndex,uv}=g.attributes
+      for(const attr of [skinWeight,skinIndex,uv,...g.morphAttributes.position??[]]){
+        assert.equal(attr.count,position.count)
+        assert(attr.array.every(Number.isFinite))
+      }
+      for(let v=0;v<position.count;v++){
+        const sum=skinWeight.getX(v)+skinWeight.getY(v)+skinWeight.getZ(v)+skinWeight.getW(v)
+        if(skinWeight.getX(v))assert(Math.abs(sum-1)<.00001)
+        if(g===apron.geometry&&position.getY(v)>1.4)
+          assert.notEqual(apron.skeleton.bones[skinIndex.getX(v)].name,'pelvis')
+      }
+    }
+  }
   const player=new T.Vector3(-18.9,.14,-24.6)
   const point=new T.Vector3()
   assert.equal(actors.blocked(-19.5,-26.425,.31),true)
@@ -36,6 +56,12 @@ test('Gjlian native cast handles one pepper, responds to the player and clears t
     }
     if(frame>210&&frame<262)read=Math.max(read,Math.abs(weight(eyes,'Glance')),Math.abs(weight(eyes,'Read')))
     if(![171,306].includes(frame))continue
+    actors.group.updateMatrixWorld(true)
+    const posed=Array.from({length:apron.geometry.attributes.position.count},
+      (_,v)=>apron.getVertexPosition(v,new T.Vector3()))
+    const tri=apron.geometry.index.array
+    for(let k=0;k<tri.length;k++)
+      assert(posed[tri[k]].distanceTo(posed[tri[k%3===2?k-2:k+1]])<.05,'stretched apron seam')
     for(const i of [0,7]){
       const joint=name=>fruit.worldToLocal(cast[i].getObjectByName(name+'_r').getWorldPosition(point)).clone()
       const thumb=joint('thumb_03'),finger=joint('middle_03')

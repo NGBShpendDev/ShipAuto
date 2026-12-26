@@ -208,7 +208,7 @@ export function detail(rig,look,seed,featured){
 // Two-link reach with an outward/downward elbow pole. Solve in the district
 // frame, then convert each desired bone orientation back to its parent frame.
 const V=T.Vector3,Q=T.Quaternion
-export function reachArm(rig){
+export function reachArm(rig,shopper=false){
   const {bones:b,rest:r}=rig
   const a=b.upperarm_r,e=b.lowerarm_r,w=b.hand_r
   const u=r.lowerarm_r.clone().sub(r.upperarm_r),v=r.hand_r.clone().sub(r.lowerarm_r)
@@ -240,7 +240,7 @@ export function reachArm(rig){
     for(let k=1;k<=3;k++){
       const key=name+'_0'+k+'_r'
       const source=k===3?r[key].clone().sub(r[name+'_02_r']):r[name+'_0'+(k+1)+'_r'].clone().sub(r[key])
-      const theta=[0,.37,1.13,1.99][k]+[0,.05,-.095,-.41][i]
+      const theta=[0,.37,1.13,1.99][k]+[shopper?-.22:0,.05,-.095,-.41][i]
       const spread=.076*(1.5-i)
       const open=i===4?thumbOpen[k-1]:unit(.09*k,spread,1)
       const closed=i===4?thumbGrip[k-1]:unit(sin(theta),spread*.38,cos(theta))
@@ -258,8 +258,8 @@ export function reachArm(rig){
     side.crossVectors(vertical,grip).normalize()
     grip.crossVectors(side,vertical)
     orientation.setFromRotationMatrix(basis.makeBasis(side,vertical,grip)).multiply(bind)
-    wrist.copy(target).addScaledVector(grip,seller?-.111:-.103)
-      .addScaledVector(side,-(seller?.048:.042)-.035*(1-pressure))
+    wrist.copy(target).addScaledVector(grip,seller?-.111:-.099)
+      .addScaledVector(side,-(seller?.048:.045)-.035*(1-pressure))
     axis.subVectors(wrist,shoulder)
     const d=clamp(axis.length(),abs(L-M)+.004,L+M-.002)
     axis.normalize()

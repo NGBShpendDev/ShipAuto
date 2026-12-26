@@ -5,6 +5,7 @@ import {buildings,walls,block,road,ground,sin,cos,PI,abs,min,max,hypot,smooth,cl
 import {contact,dress} from './detail.js'
 import {collection,reflectVillage} from './collection.js'
 import {finishFleet,rainFilm} from './finishes.js'
+import {wildlife} from './wildlife.js'
 import {herd} from './livestock.js'
 import {visibility} from './visibility.js'
 import {puddleView} from './optics.js'
@@ -24,7 +25,7 @@ async function load(id){
 export async function world(scene,renderer,low){
  const maps={stone:3.2,brick:2.6,tile:2.7,oak:2.5,lime:3.4,grass:6.1,road:4.5,dust:3.4,court:2.38}
  const ids=['tree','flag','sky','alps','bark','leaf','fir',...Object.keys(maps).flatMap(k=>[k,k+'N',k+'R'])]
- const [kit,animals,ape,grove,trim,cast]=await Promise.all(['village','stock','openape/art/hero/ape','grove','mahalla'].map(id=>gltf.loadAsync('assets/'+id+'.glb')).concat(collection(scene),ids.map(load)))
+ const [kit,animals,ape,grove,trim,fauna,cast]=await Promise.all(['village','stock','openape/art/hero/ape','grove','mahalla','wildlife'].map(id=>gltf.loadAsync('assets/'+id+'.glb')).concat(collection(scene),ids.map(load)))
  const mats={}
  for(const [key,size] of Object.entries(maps)){
   let [map,normalMap,roughnessMap]=['','N','R'].map(k=>tex[key+k])
@@ -240,6 +241,7 @@ export async function world(scene,renderer,low){
   for(const tile of tiles.values())instance(g,m,tile)
  }
  const stock=herd(animals.scene,scene,rnd)
+ const meadow=wildlife(scene,fauna.scene)
  const weather=sky.material.uniforms
  const culling=visibility(scene,sun,cars,cast.people.group)
  const pool=puddleView(renderer,scene,low,weather.rain,surfaces,culling)
@@ -266,6 +268,7 @@ export async function world(scene,renderer,low){
   const x=Math.round(focus.x*8)/8,z=Math.round(focus.z*8)/8
   sun.target.position.set(x,floor(x,z),z);sun.position.copy(sun.target.position).add(sunOffset)
   cast.people.update(t,dt,focus,floor);detail.update(t);breeze.value=t;stock(t,dt,focus)
+  meadow(t,dt,focus,wet>.5,night>.5)
   const a=sky.material.uniforms.rain
   a.value+=((wet?1:0)-a.value)*(1-Math.exp(-dt*1.7))
   const n=sky.material.uniforms.night

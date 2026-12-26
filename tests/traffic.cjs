@@ -7,7 +7,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  page.on('pageerror',e=>{console.log(e);errors.push(e.message)})
  page.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(0,700));errors.push(m.text())}})
  await page.addInitScript(()=>localStorage.gumnshitaStep='1')
- await page.goto('http://127.0.0.1:'+(process.env.PORT||4178)+'/')
+ await page.goto('http://127.0.0.1:'+(process.env.PORT||4178)+'/?play')
  const wait=fn=>page.waitForFunction(fn,null,{timeout:110000})
  await wait(()=>window.ship?.stats.frames>3)
  const result=await page.evaluate(async()=>{

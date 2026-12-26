@@ -65,7 +65,9 @@ function actionList(nav){
   el.classList.add('picked')
  }
  for(const b of nav.children){
-  b.onpointerenter=()=>select(b)
+  b.onpointermove=event=>{
+   if((event.movementX||event.movementY)&&document.activeElement!==b)b.focus({preventScroll:true})
+  }
   b.onfocus=()=>select(b)
  }
  select(nav.firstElementChild)
@@ -119,7 +121,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
   $('rankText').textContent='Level '+String(r.level).padStart(2,'0')
   $('rankXP').textContent=r.fraction===1?'MAX':r.earned+' / '+r.needed+' XP'
   $('frontRank').style.setProperty('--earned',r.fraction)
-  $('startGame').lastChild.textContent=step()||story.active?'Continue':'Play game'
+  $('startGame').lastChild.textContent=step()||story.active||front.dataset.entered?'Continue':'Play game'
   document.body.classList.add('atTitle')
   front.hidden=false
   soundLabel()
@@ -127,6 +129,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  }
  function enter(action){
   unlock()
+  front.dataset.entered='yes'
   document.body.classList.remove('atTitle')
   front.hidden=true
   document.activeElement?.blur()
@@ -142,6 +145,8 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  function pauseSummary(){
   $('pauseDistrict').lastChild.textContent=$('district').textContent
   $('pauseTime').textContent=$('crew').textContent+'   /   '+$('time').textContent
+  icon($('campaignMenu'),'people')
+  icon($('share'),'people')
   $('pauseJob').textContent=$('title').textContent
   $('pauseSq').textContent=$('titleSq').textContent
   $('pauseSq').lang=$('titleSq').lang
@@ -158,6 +163,8 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  }
  // Native dialog keyboard handling takes precedence over driving and shop keys.
  addEventListener('keydown',event=>{
+  if(document.getElementById('playerAccount')?.open)return
+  if($('playerAccount')?.open)return
   if(guide.open){event.stopPropagation();return}
   if(!atTitle()&&!menu.open)return
   if(event.key==='F1'){

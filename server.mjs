@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {extname,resolve} from 'node:path'
 import {homedir} from 'node:os'
+import {cloud} from './services/players/cloud.mjs'
 import {accounts} from './services/players/accounts.mjs'
 import {WebSocketServer} from './vendor/ws/wrapper.mjs'
 import {initial,validLook} from './src/characters/catalog.js'
@@ -20,12 +21,25 @@ const host=process.env.HOST||(publicOrigin?'0.0.0.0':'127.0.0.1')
 const local=host==='127.0.0.1'
 const origins=publicOrigin?[publicOrigin]:local?['http://localhost:'+port,'http://127.0.0.1:'+port]:[]
 const rooms=new Map()
+// Render's filesystem is disposable. The two SQLite connections share one
+// local working database, hydrated from the private cloud snapshot before listen.
+if(publicOrigin){
+ process.env.PLAYER_DB=process.env.CAMPAIGN_DB='/tmp/shipauto-'+process.pid+'-'+Date.now()+'.sqlite'
+}
 const users=origins.length?accounts({
  file:process.env.PLAYER_DB||(process.env.CAMPAIGN_DB===':memory:'?':memory:':resolve(homedir(),'.shipauto','players.sqlite')),
  publicOrigin,port,
  inRoom:(id,key)=>[...(rooms.get('village/'+key)?.players.keys()||[])].some(s=>s.account?.id===id),
  signOut:digest=>{for(const socket of ws.clients)if(socket.account?.digest===digest)socket.close(1008,'Signed out')}
 }):null
+const backup=publicOrigin?await cloud(users.db):null
+if(backup){
+ setInterval(()=>backup.flush().catch(()=>console.error('Cloud checkpoint pending')),30000).unref()
+ process.once('SIGTERM',async()=>{
+  server.close()
+  try{await backup.flush()}finally{process.exit()}
+ })
+}
 function sameHost(req){
  return origins.includes((publicOrigin?'https://':'http://')+req.headers.host)&&
   (!req.headers.origin||origins.includes(req.headers.origin))
@@ -37,32 +51,36 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('X-Frame-Options','DENY')
+  if(path==='/life-version'){res.setHeader('Cache-Control','no-store');res.end('1');return}
   if(path==='/traffic-version'){res.setHeader('Cache-Control','no-store');res.end('1');return}
-  if(path==='/healthz'){res.end('ok');return}
+  if(path==='/healthz'){if(backup&&!backup.ready)res.statusCode=503;res.end('ok');return}
   if(path==='/player'||path.startsWith('/player/')){
    if(!users||!sameHost(req)||req.method!=='GET'&&!req.headers.origin){
     res.writeHead(403);res.end();return
    }
-   return await users.route(req,res,path)
+   return await users.route(req,res,path,backup)
   }
   if(path.startsWith('/radio/')&&process.env.CAMPAIGN_EXTERNAL!=='1'&&users){
    if(publicOrigin&&req.method==='POST'&&!users.identity(req)){
     res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"ACCESS_DENIED"}');return
    }
    const {localCampaign}=await import('./services/campaign/local.mjs')
-   return await localCampaign(req,res,server,origins)
+   return await localCampaign(req,res,server,origins,backup)
   }
   if(path==='/homes-version'){res.setHeader('Cache-Control','no-store');res.end('3');return}
   const district=/^\/districts\/(prishtina|gjlian)\/(\w+\.js|vendor\/[\w./-]+\.js|assets\/[\w./-]+\.(glb|jpg|png))$/.test(path)
   const market=/^\/districts\/gjlian\/(vendor\/meshopt_decoder\.mjs|market\/(market\.glb|bounds\.json|reflections\.jpg|index\.js|crowd\.js|performance\.js|exchange\.js))$/.test(path)
   const type=market&&path.endsWith('.mjs')?'text/javascript':market&&path.endsWith('.json')?'application/json':types[extname(path)]
   if((!district&&!market&&!/^\/(index\.html|style\.css|(assets|vendor|src)\/[\w./-]+)$/.test(path))||path.includes('..')||!type)throw Error()
+  if(publicOrigin&&path!=='/assets/gumnshita-pass.png'&&/\.(glb|jpg|webp|png)$/.test(path)&&!users.identity(req)){
+   res.writeHead(401);res.end();return
+  }
   const data=await readFile(root+path.slice(1))
-  res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache'});res.end(data)
+  res.writeHead(200,{'Content-Type':type,'Cache-Control':publicOrigin&&/\.(glb|jpg|webp|png)$/.test(path)?'private,max-age=86400':'no-cache'});res.end(data)
  }catch{res.writeHead(404);res.end()}
 })
-const ws=new WebSocketServer({server,path:'/village',maxPayload:2048})
-server.once('close',()=>users?.close())
+const ws=new WebSocketServer({server,path:'/village',perMessageDeflate:!!publicOrigin,maxPayload:2048})
+server.once('close',()=>{if(!backup)users?.close()})
 let serial=1
 ws.on('connection',(socket,req)=>{
  if(users&&!sameHost(req))return socket.close(1008,'Wrong server address')
@@ -164,4 +182,10 @@ setInterval(()=>{
   }
  }
 },50).unref()
-server.listen(port,host,()=>console.log('ShipAuto',server.address()))
+server.listen(port,host,()=>{
+ if(!port&&local&&!publicOrigin){
+  const actual=server.address().port
+  origins.splice(0,origins.length,'http://localhost:'+actual,'http://127.0.0.1:'+actual)
+ }
+ console.log('ShipAuto',server.address())
+})

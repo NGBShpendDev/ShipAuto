@@ -6,7 +6,7 @@ import {angle} from './layout.js'
 import {effect} from './foley.js'
 
 const V=T.Vector3
-const up=new V(0,1,0)
+const up=new V(0,1,0),upZ=new V(0,0,1)
 function leather(){
  const c=document.createElement('canvas');c.width=c.height=256
  const ctx=c.getContext('2d')
@@ -97,6 +97,7 @@ export function drivingHands(){
   const c=car.cabin,sample=drivingSample(t)
   for(const {hand,sleeve,s} of arms){
    const {a,rim,wrist,elbow}=wheelGrip(c.wheel,s,sample)
+   wrist.set(s*.025,-.055,.075).applyAxisAngle(upZ,a).add(rim)
    const pull=s<0?manual:0
    if(pull){
     const handle=doorGrip(c,0,true)
@@ -170,6 +171,7 @@ export function passage(actor,remote=false){
   c.toggleDoor()
   let door=0
   const local=car.worldToLocal(root.position.clone())
+  if(manual)clear(riding)
   if(!riding){
    let nearest=Infinity
    c.doors.forEach((d,i)=>{
@@ -178,7 +180,6 @@ export function passage(actor,remote=false){
    })
    if(nearest>1.95)return
   }
-  if(manual)manual.car.cabin.pulls.delete(manual.door)
   manual={car,door,local,riding,time:0,start:abs(c.doors[door].rotation.y)/1.15,weight:0}
  }
  function update(dt,t,riding,insideView){
@@ -191,14 +192,15 @@ export function passage(actor,remote=false){
   }
   if(!move)return
   const m=move,c=m.car.cabin
-  m.time+=dt
-  if(m.time>=m.duration||insideView||abs(c.speed)>1.4){
+  // Let an early throttle input accelerate the remaining animation.
+  m.time+=dt*(1+5*ramp(abs(c.speed),.25,1.45))
+  if(m.time>=m.duration||insideView){
    clear(riding);if(!remote)effect('door');return
   }
   const u=clamp((m.enter?m.time-m.walk:m.duration-m.time)/2.52,0,1)
   if(!remote&&((m.u<.19&&u>=.19)||(m.u>.91&&u<=.91)))effect('latch')
   m.u=u
-  const open=ramp(u,.19,.409)*(1-ramp(u,.78,.966))
+  const open=ramp(u,.19,.409)*(1-ramp(u,.711,.931))
   c.pulls.set(m.door,lerp(m.initial,open,ramp(m.time,0,.18)))
  }
  function pose(dt,t,car,seat,cockpit=false){
@@ -224,10 +226,10 @@ export function passage(actor,remote=false){
   const seated=ramp(u,.35,.79)
   const scale=lerp(1,size/height,seated)
   const eye=human?actor.eyeHeight/height-.412:1.868-.431
-  const pos=new V(s*abs(c.eye.x),c.eye.y-.065-eye*size,c.eye.z+.01+(seat>=2?.704:0))
+  const pos=new V(s*abs(c.eye.x),c.eye.y-.065-eye*size,seat===0?c.wheel.position.z+.421:c.eye.z+(seat>=2?.63:0))
   let heading=PI,speed=0,grip=0
   if(move){
-   const {walk,path,outside}=move
+   const {walk,path}=move
    const phase=clamp((enter?move.time:move.duration-move.time)/Math.max(.001,walk),0,1)
    const pathPos=path.getPointAt(phase),direction=path.getTangentAt(phase)
    const forward=Math.atan2(direction.x,direction.z)+(enter?0:PI)
@@ -249,13 +251,21 @@ export function passage(actor,remote=false){
    pos.copy(manual.local).lerp(target.add(new V(s*.39,-target.y,.235)),manual.weight)
    grip=manual.weight
   }
+  const pull=manual?.riding?manual.weight:move?ramp(u,.63,.71)*(1-ramp(u,.875,.98)):0
+  // Carry the hip toward the door while the arm takes the load. Wide
+  // doors need more lateral travel, especially in the long coupes.
+  const reach=pull*ramp(abs(c.doors[door].rotation.y),0,1.125)
+  if(reach){
+   const hand=doorGrip(c,door,true).rim
+   const line=hand.clone().sub(pos);line.y=0
+   pos.addScaledVector(line.normalize(),reach*clamp(pos.distanceTo(hand)-1.07,.044,.39))
+  }
   figure.position.copy(pos);figure.scale.setScalar(scale);figure.rotation.set(0,heading,0)
-  const pull=manual?.riding?manual.weight:move?ramp(u,.68,.778)*(1-ramp(u,.916,.997)):0
   const drive=drivingSample(t+root.id%5,ramp(-c.speed,0,1.4))
-  actor.motion(dt,t,{speed,passage:{u,s,enter,seat,drive,steer:c.steer,brake:clamp(-(c.drive?.ay||0)*.075,0,1),manual:pull}})
+  actor.motion(dt,t,{speed,passage:{u,s,enter,seat,drive,steer:c.steer,brake:clamp(-(c.drive?.ax||0)*.075,0,1),manual:.24*pull+.76*reach,onlyReach:manual&&!manual.riding}})
   for(let i=0;i<2;i++){
    const side=i?1:-1
-   if(seat===0)solve[i](car,wheelGrip(c.wheel,side,drive),ramp(u,side===s?.9:.75,side===s?1:.927))
+   if(seat===0)solve[i](car,wheelGrip(c.wheel,side,drive),ramp(u,side===s?.899:.781,side===s?1:.935))
    if(side===s&&(grip||pull))solve[i](car,doorGrip(c,door,!!pull),pull||grip)
   }
  }

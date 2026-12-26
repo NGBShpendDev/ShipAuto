@@ -1,6 +1,7 @@
 // Fitted geometry in metres, applied before the market expression targets.
 // No changes to the shared wardrobe meshes or textures.
 import * as T from './vendor/three.module.min.js'
+import {apron} from './apron.js'
 import {comb} from './groom.js'
 const {abs,sin,cos,exp,hypot}=Math
 const S=T.MathUtils.smoothstep
@@ -157,9 +158,14 @@ function tailor(mesh,rest,i,leg){
   }
   g.computeVertexNormals()
   const m=mesh.material,base=m.onBeforeCompile,key=m.customProgramCacheKey()
-  m.customProgramCacheKey=()=>key+'-woven-v1'
+  m.customProgramCacheKey=()=>key+'-woven-v2-'+(i===0&&!leg?'cotton':'base')
   m.onBeforeCompile=shader=>{
     base(shader)
+    if(i===0&&!leg)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      float value=dot(diffuseColor.rgb,vec3(.22,.71,.07));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.215,.195)*(.64+value*1.95),.82);
+      #include <roughnessmap_fragment>
+    `)
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       vec2 fiber=vMapUv*vec2(1970.,1710.);
@@ -190,7 +196,11 @@ export function rebuild(rig,look,i,maps){
     m.map=maps.get(id+'.jpg')??m.map
     m.normalMap=maps.get(id+'N.jpg')??m.normalMap
     m.normalScale.setScalar(i===0?.87:.92)
-    if(i===0){m.aoMap=maps.get('shirtAO.jpg');m.aoMapIntensity=.85}
+    if(i===0){
+      m.aoMap=maps.get('shirtAO.jpg')
+      m.aoMapIntensity=.85
+      apron(coat)
+    }
   }
   comb(rig,look,i,maps)
 }

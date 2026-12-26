@@ -7,7 +7,7 @@ import {dirname} from 'node:path'
 const derive=promisify(scrypt)
 const hash=token=>createHash('sha256').update(token).digest('hex')
 const life=30*86400
-const handle=/^[A-Za-z][A-Za-z0-9_]{2,23}$/
+const playerName=/^[A-Za-z][A-Za-z0-9_]{2,23}$/
 const roomCode=/^[0-9a-f]{24}$/
 function check(ok,message='Invalid request',status=400){
  if(!ok)throw Object.assign(new Error(message),{status})
@@ -92,7 +92,7 @@ export function accounts({file,publicOrigin,port,inRoom,signOut}){
   return {...row,save:JSON.parse(row.save)}
  }
  async function login(req,res,o,signup){
-  check(typeof o.name==='string'&&handle.test(o.name),'Use 3–24 letters, digits or underscores. Start with a letter.')
+  check(typeof o.name==='string'&&playerName.test(o.name),'Use 3–24 letters, digits or underscores. Start with a letter.')
   check(typeof o.password==='string'&&o.password.length>=12&&o.password.length<=160,'Use 12–160 characters for your password.')
   limit('name:'+o.name.toLowerCase(),10)
   limit('ip:'+req.socket.remoteAddress,publicOrigin?90:60)
@@ -104,6 +104,10 @@ export function accounts({file,publicOrigin,port,inRoom,signOut}){
   try{verifier=await derive(o.password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024})}finally{running--}
   let id
   if(signup){
+   if(publicOrigin){
+    check(process.env.GROUP_CODE&&o.code===process.env.GROUP_CODE,'Use the registration link from your host.',403)
+    check(db.prepare('SELECT count(*) n FROM players').get().n<4,'This group already has four players.',403)
+   }
    const result=db.prepare('INSERT OR IGNORE INTO players(name,salt,verifier,save,updated) VALUES(?,?,?,?,?)')
     .run(o.name,salt,verifier,saveJSON(o.save??{}),Date.now())
    check(result.changes===1,'That player name is taken.',409)
@@ -148,7 +152,7 @@ export function accounts({file,publicOrigin,port,inRoom,signOut}){
   }
   if(path==='/player/invite'){
    limit('invite:'+id,12)
-   check(typeof o.name==='string'&&handle.test(o.name)&&typeof o.room==='string'&&roomCode.test(o.room))
+   check(typeof o.name==='string'&&playerName.test(o.name)&&typeof o.room==='string'&&roomCode.test(o.room))
    check(inRoom(id,o.room),'Join a village room first.',403)
    const to=db.prepare('SELECT id FROM players WHERE name=?').get(o.name)
    check(to&&to.id!==id,'Choose another registered player.',404)
@@ -165,11 +169,15 @@ export function accounts({file,publicOrigin,port,inRoom,signOut}){
   }
   check(false,'Unknown action',404)
  }
- async function route(req,res,path){
+ async function route(req,res,path,backup){
   res.setHeader('Content-Type','application/json')
   res.setHeader('Cache-Control','no-store')
-  try{res.end(JSON.stringify(await handle(req,res,path)))}
+  try{
+   const result=await handle(req,res,path)
+   if(backup&&['/player/save','/player/login','/player/create','/player/logout'].includes(path))await backup.flush()
+   res.end(JSON.stringify(result))
+  }
   catch(e){res.statusCode=e.status||500;res.end(JSON.stringify({error:e.status?e.message:'Account service unavailable.'}))}
  }
- return {identity,route,close(){clearInterval(clock);db.close()}}
+ return {identity,route,db,close(){clearInterval(clock);db.close()}}
 }

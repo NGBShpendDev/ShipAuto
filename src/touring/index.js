@@ -36,7 +36,7 @@ export function touring(game){
  const hint=document.getElementById('tourHint'),chip=document.getElementById('tourChip')
  const mark=groundMark(game),nav=navigator(game.clear)
  const panel=guide(game,nav,track,clear,()=>run?.event||pin)
- let run,pin,city,status='',snapshot=false,signs,wasVisible,scope
+ let requestedPage,run,pin,city,status='',snapshot=false,signs,wasVisible,scope
  applyPrefs()
  const target=()=>run?.target||pin
  function clear(){
@@ -80,11 +80,12 @@ export function touring(game){
   if(prev!==run.index)mark.focus(target(),e)
   if(r.line)game.say(r.line)
  }
- function request(){
+ function request(which){
   if(game.disabled()||game.busy()||snapshot)return
+  requestedPage=which
   snapshot=true
  }
- chip.onclick=request
+ chip.onclick=()=>request(game.life.context()?.host|| (game.life.context()?'desk':null))
  function beforeRender(){
   if(!snapshot)return
   mark.group.visible=false
@@ -96,14 +97,15 @@ export function touring(game){
   snapshot=false
   if(signs)signs.visible=wasVisible
   mark.group.visible=!!target()
-  if(!game.busy()&&!game.disabled())panel.open(canvas)
+  if(!game.busy()&&!game.disabled())panel.open(canvas,requestedPage)
  }
  function hud(job,shop){
   chip.hidden=game.disabled()
   if(chip.hidden){hint.textContent='';nav.update(p,null);return}
   const q=target(),e=run?.event
   const close=!q&&!game.pose().riding&&nearby()
-  const caption=close?'Y  ·  '+close.title:'I   Touring atlas'
+  const context=game.life.context()
+  const caption=context?context.text:close?'Y  ·  '+close.title:'I   Touring atlas'
   if(chip.textContent!==caption)chip.textContent=caption
   const need=q&&e&&e.type!=='memory'&&game.needsKeys()&&!game.pose().car
   const dest=need?{x:-4,z:-8.06}:q||shop||(job&&{x:job[2],z:job[3]})
@@ -127,6 +129,10 @@ export function touring(game){
    }
    if(!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!game.disabled()&&!game.busy()){
     if(e.code==='KeyI'){request();return true}
+    if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){
+     const context=game.life.context()
+     if(context){request(context.host||'desk');return true}
+    }
     if(e.code==='KeyY'){tick(0,true);return true}
    }
    return false

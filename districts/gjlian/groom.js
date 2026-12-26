@@ -38,6 +38,19 @@ export function comb({model,bones,eye,rest,height},look,i,maps){
   const beard=model.getObjectByName('Facial hair')
   if(beard&&i===0)stubble(beard,rest.head,eye,rand)
   const hair=model.children.find(m=>/^hair\d/.test(m.name))
+  // The eye-area assets are ribbons. Give the brows some loft and a
+  // denser base, retaining their original weights for the arch movement.
+  const brow=model.getObjectByName('brow'+look.brows)
+  if(brow&&look.brows>=5){
+    const p=brow.geometry.attributes.position
+    for(let j=0;j<p.count;j++){
+      const dy=p.getY(j)-eye.y-.013
+      p.setY(j,p.getY(j)+dy*(i===0?.12:.24)+.00035*sin(j*.43))
+      p.setZ(j,p.getZ(j)+(i===7?.0018:.00072))
+    }
+    brow.geometry.computeVertexNormals()
+    brow.material.color.multiplyScalar(i===0?1.36:.85)
+  }
   if(!hair)return
   const hero=i===0||i===7||i===8,braid=look.cut===15
   const {geometry:g,material:m}=hair,p=g.attributes.position
@@ -47,8 +60,9 @@ export function comb({model,bones,eye,rest,height},look,i,maps){
     // Tuck the fringe behind the temple to keep the brow and iris clear.
     for(let j=0;j<p.count;j++){
       const x=p.getX(j),y=p.getY(j)-eye.y,z=p.getZ(j)-eye.z
-      const mask=(1-S(y,.012,.102))*S(z,-.065,.019)*S(y,-.084,-.032)
-      p.setXYZ(j,x*(1-.083*mask),p.getY(j)+.037*mask,p.getZ(j)-.034*mask)
+      const mask=(1-S(y,.012,.102))*S(z,-.086,.018)*S(y,-.092,-.031)
+      const tuck=S(abs(x),.042,.071)*S(z,-.118,-.034)*(1-S(y,-.039,.011))
+      p.setXYZ(j,x*(1-.073*mask-.077*tuck),p.getY(j)+.037*mask+.009*tuck,p.getZ(j)-.043*mask-.017*tuck)
     }
     g.computeVertexNormals()
   }

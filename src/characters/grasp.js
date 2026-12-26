@@ -13,8 +13,9 @@ export function arms(figure){
   return [-1,1].map(s=>{
     const find=key=>figure.getObjectByName(key+(s<0?'_l':'_r'))
     const upper=find('upperarm'),fore=find('lowerarm'),hand=find('hand'),middle=find('middle_01')
+    const index=find('index_01'),pinky=find('pinky_01')
     const pos=o=>o.getWorldPosition(new V())
-    return (car,{rim,wrist,elbow},weight)=>{
+    return (car,{rim,wrist,elbow,tangent},weight)=>{
       if(weight<=0)return
       const world=v=>car.localToWorld(v.clone())
       const joints=[upper,fore,hand]
@@ -22,6 +23,9 @@ export function arms(figure){
       const a=pos(upper),b=pos(fore),c=pos(hand),palm=pos(middle).distanceTo(c)
       const target=world(rim)
       const rest=world(wrist).sub(target).setLength(palm).add(target)
+      // Keep the wrist close to the continuation of the forearm, especially
+      // as the top hand passes twelve o'clock.
+      if(tangent)rest.lerp(world(elbow),.19).sub(target).setLength(palm).add(target)
       const len=a.distanceTo(b),radius=b.distanceTo(c)
       // At full lock, pivot about the knuckle before extending the elbow.
       const far=len+radius-.0001
@@ -45,6 +49,16 @@ export function arms(figure){
       aim(fore,pos(hand).sub(bend),rest.sub(bend))
       const grip=pos(hand)
       aim(hand,pos(middle).sub(grip),target.sub(grip))
+      // Roll around the palm axis, keeping the index above the little
+      // finger along the rotating rim without displacing the contact.
+      if(tangent){
+        const axis=pos(middle).sub(grip).normalize()
+        const across=pos(index).sub(pos(pinky)).projectOnPlane(axis).normalize()
+        const along=tangent.applyQuaternion(car.getWorldQuaternion(new Quaternion())).projectOnPlane(axis).normalize()
+        const roll=Math.atan2(axis.dot(across.clone().cross(along)),across.dot(along))
+        const local=axis.applyQuaternion(hand.getWorldQuaternion(new Quaternion()).invert())
+        hand.rotateOnAxis(local,roll)
+      }
       if(base)joints.forEach((j,i)=>j.quaternion.slerp(base[i],1-weight))
     }
   })

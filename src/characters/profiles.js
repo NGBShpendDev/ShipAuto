@@ -1,3 +1,4 @@
+import {storage} from '../home/account.js'
 import {initial,outfit,validLook} from './catalog.js'
 
 const key='shipauto.characters.v1'
@@ -6,7 +7,7 @@ export function profile(name='My Ape',model='ape'){
 }
 export function loadProfiles(){
   try{
-    const data=JSON.parse(localStorage.getItem(key))
+    const data=JSON.parse(storage.getItem(key))
     for(const {human} of data.profiles){
       human.frame??=Number(human.shoulders<30&&human.hips>60)
       human.origin??=0
@@ -24,7 +25,7 @@ export function loadProfiles(){
   return {active:0,profiles:[profile()]}
 }
 export function saveProfiles(data){
-  localStorage.setItem(key,JSON.stringify(data))
+  storage.setItem(key,JSON.stringify(data))
 }
 export function current(data){
   const p=data.profiles[data.active]

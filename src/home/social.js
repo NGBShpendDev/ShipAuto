@@ -1,8 +1,9 @@
+import {signedIn,accountsEnabled} from './account.js'
 import {rank,threshold} from './career.js'
 
 export const houseRank=house=>rank(threshold(house.level))
 export const label=p=>p.name+' #'+p.id
-export const homeActions=['enter','leave','invite','cancel','accept','decline','dismiss','share','quit','session']
+export const homeActions=['account','enter','leave','invite','cancel','accept','decline','dismiss','share','quit','session']
 export function friends(game,button){
  const room=game.room(),campaign=game.campaign()
  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
@@ -10,6 +11,7 @@ export function friends(game,button){
  if(!room){
   return `<section><div class="eyebrow">Gumnshita &nbsp; / &nbsp; Multiplayer</div>
    <h2>Friends at home</h2>
+   ${accountsEnabled()?'<div class="actions">'+button('account',signedIn()?'Check invitations':'Sign in or register')+'</div>':''}
    ${campaign?button('session','Session & saves',true):button('share','Start room & copy link',true,game.riding())}
    <p>${campaign?'Use a private campaign to visit friends.':game.riding()?'Step out of the car first.':tip}</p></section>
    <section><div class="eyebrow">How to host</div>
@@ -36,7 +38,7 @@ export function friends(game,button){
   <div class="actions">${hosting?button('Garage','Open garage',true):button('enter','Enter my home',true,blocked)}
   ${space?button('leave',campaign?'Back to campaign':'Back to village'):''}</div>
   <p>${blocked?'Return to Gumnshita on foot to enter a home.':hosting?'Choose a player to invite. Leaving home ends all visits.':house?'Explore the property or view the collection in Garage.':'Enter your home to host, or accept a friend’s invitation.'}</p>
-  <div class="upNext"><div class="actions">${campaign?button('session','Session & saves',false,!!space):button('share','Copy room link')+button('quit','Leave room')}</div>
+  <div class="upNext"><div class="actions">${campaign?button('session','Session & saves',false,!!space):button('share','Copy room link')+(signedIn()?button('account','Invite by name'):accountsEnabled()?button('account','Sign in'):'')+button('quit','Leave room')}</div>
    ${campaign?'<p>The host can copy the campaign link in Session & saves.</p>':'<input readonly aria-label="Room link"><p>'+tip+'</p>'}</div>
   </section>
   <section><div class="eyebrow">Online &nbsp; / &nbsp; ${roster.length} of 4</div>

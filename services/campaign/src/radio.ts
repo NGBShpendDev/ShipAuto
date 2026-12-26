@@ -185,7 +185,7 @@ export interface Host extends Point {
   replies:[[string,string],[string,string]]
 }
 const notes=['memory0','memory1','memory2','memory3']
-const wheels=['freight0','freight1','parking0','parking1','pace0']
+const wheels=['freight0','freight1','parking0','parking1','pace0','show']
 function host(name:string,district:District,x:number,z:number,location:string,work:string[],invitation:Host['invitation'],offers:Host['offers'],replies:Host['replies']):Host{
   const prefix=district===J?'J':district[0]!
   return {name,district,x,z,location,accepts:work.map(id=>prefix+id),invitation,offers,replies}
@@ -227,6 +227,9 @@ export function sponsor(radio:Radio,id:string){
  return hosts.find(h=>h.name===name[id])
 }
 export function support(radio:Radio,name?:string){return radio.support?.find(s=>s.host===name)}
+export function travelCredit(radio:Radio,city:District){
+ return rating(radio,city)+hosts.filter(h=>h.district===city&&support(radio,h.name)).length
+}
 export function linked(radio:Radio){
  return [G,P,J].every(city=>hosts.some(h=>h.district===city&&support(radio,h.name)))
 }

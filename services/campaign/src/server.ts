@@ -10,6 +10,7 @@ export interface ServerOptions {
   file: string
   origins?: string[]
   now?: () => number
+  checkpoint?: () => Promise<void>
 }
 
 async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -73,15 +74,19 @@ export function createCampaignServer(options: ServerOptions) {
     }
     requireThat(req.method === 'POST', 'NOT_FOUND', 404)
     const data = await body(req)
-    if (req.url === '/v1/create') return store.create(data.mode, data.name, data.garage, data.temporary === true)
+    async function durable<T>(result: T) {
+      await options.checkpoint?.()
+      return result
+    }
+    if (req.url === '/v1/create') return durable(store.create(data.mode, data.name, data.garage, data.temporary === true))
     const { roomId, cousinId } = data
     requireThat(typeof roomId === 'string', 'BAD_ROOM', 400)
-    if (req.url === '/v1/join') return store.join(roomId, data.code, data.name)
+    if (req.url === '/v1/join') return durable(store.join(roomId, data.code, data.name))
     const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '')
     requireThat(bearer && typeof cousinId === 'string', 'ACCESS_DENIED', 403)
     const access = { roomId, cousinId, secret: bearer[1]! }
     switch (req.url) {
-      case '/v1/resume': return store.resume(access)
+      case '/v1/resume': return durable(store.resume(access))
       case '/v1/sync': {
         const current = store.sync(access)
         if (data.after !== current.state.revision) return current
@@ -90,11 +95,14 @@ export function createCampaignServer(options: ServerOptions) {
         if (!res.destroyed) return store.sync(access, false)
         return {}
       }
-      case '/v1/command':
-        return store.command(access, data.epoch, data.sequence as number, data.command as Command)
+      case '/v1/command': {
+        const command = data.command as Command
+        const result = store.command(access, data.epoch, data.sequence as number, command)
+        return ['walk','drive','move'].includes(command.type) ? result : durable(result)
+      }
       case '/v1/disconnect':
         store.disconnect(access)
-        return {}
+        return durable({})
       default: throw new CampaignError('NOT_FOUND', 404)
     }
   }

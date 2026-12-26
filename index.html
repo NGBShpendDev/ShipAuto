@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ShipAuto • Gumnshita</title>
-<link rel="stylesheet" href="src/home/home.css">
+<link rel="stylesheet" href="src/home/home.css"><link rel="stylesheet" href="src/home/account.css">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{
  "three":"./vendor/three.module.js",
@@ -19,8 +19,8 @@
   <path d="M200 0H262L275 13V53L261 67H226V98H200ZM226 20V47H250V20Z"/>
   <g fill="#ffbf32">
    <path d="M299 0H338L354 98H327L325 80H299L294 98H268ZM304 60H323L319 20H316Z"/>
-   <path d="M355 0H381V77H400V0H426V84L412 98H368L355 85Z"/>
-   <path d="M432 0H498V21H478V98H452V21H432Z"/>
+   <path d="M355 0H381V77H400V0H426V84L412 98H368L359 88L355 62Z"/>
+   <path d="M432 0H492V21H475V98H449V21H432Z"/>
    <path d="M515 0H559L572 13V84L558 98H512L499 85V15ZM525 21V77H546V21Z" transform="translate(-1 0)"/>
   </g>
  </g>
@@ -28,7 +28,7 @@
 </svg>
 <canvas id="game"></canvas>
 <button id="tourChip" hidden aria-keyshortcuts="I">I   Touring atlas</button>
-<div id="hud">
+<div id="hud"><aside id="bulletin" hidden><b>● &nbsp; RADIO URA</b><span></span></aside>
  <button id="levelHud" aria-keyshortcuts="H" title="Home, garage and career"><b></b><span class="meter"><span></span><em></em></span><kbd>H</kbd> Home</button>
  <div id="xpToast" role="status"><b></b><span></span></div>
  <div id="crosshair" hidden></div><div id="weapon" hidden></div>
@@ -58,7 +58,7 @@
    <svg viewBox="0 0 40 44" aria-hidden="true"><path d="m20 1 18 8v23L20 43 2 32V9Z" fill="#10191cb0" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="m20 10 3.1 6.8 7.5.8-5.6 5.2 1.5 7.4-6.5-3.8-6.5 3.8 1.5-7.4-5.6-5.2 7.5-.8Z"/></svg>
    <span><b id="rankText"></b><small id="rankXP"></small><span class="rankBar"></span></span>
   </button>
-  <div class="utilities"><button id="soundSwitch" aria-label="Mute audio" data-icon="sound"></button><button id="screenSwitch" aria-label="Enter fullscreen" data-icon="expand"></button></div>
+  <div class="utilities"><button data-player hidden>Player account</button><button id="soundSwitch" aria-label="Mute audio" data-icon="sound"></button><button id="screenSwitch" aria-label="Enter fullscreen" data-icon="expand"></button></div>
  </div>
  <div class="frontFocus">
   <h1><svg class="wordmark" viewBox="0 0 594 100" role="img" aria-label="ShipAuto"><use href="#wordmark"/></svg></h1>
@@ -83,6 +83,7 @@
  const direct=location.hash||entry.has('wardrobe')||entry.get('watch')==='1'||entry.has('play')||sessionStorage.getItem('shipauto.campaign.v1.current')
  if(!direct&&(!entry.has('low')||entry.has('title')))document.body.classList.add('atTitle')
 </script>
+<dialog id="playerAccount" aria-label="Player account"></dialog>
 <dialog id="estate" aria-label="Home and career"></dialog>
 <dialog id="menu" aria-labelledby="pauseTitle">
  <div class="pauseLayout">
@@ -112,7 +113,7 @@
    </div>
    <div id="invite">Open Home &amp; career → Friends to host up to three guests.</div>
   </aside>
-  <div class="pauseFoot"><div><kbd>Esc</kbd> Resume</div><button id="toTitle" data-icon="back">Title screen</button></div>
+  <div class="pauseFoot"><div><kbd>Esc</kbd> Resume</div><button data-player hidden>Player account</button><button id="toTitle" data-icon="back">Title screen</button></div>
  </div>
 </dialog>
 <dialog id="guide" aria-label="Game settings and controls">

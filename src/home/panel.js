@@ -1,3 +1,4 @@
+import {saveLabel,accountLabel,accountsEnabled} from './account.js'
 import * as T from 'three'
 import {fleet} from '../fleet.js'
 import {colors,spawns,milestones,threshold,maxLevel,skills,skillCap} from './career.js'
@@ -124,7 +125,7 @@ export function estatePanel(game){
    <div class="levelMeter"><b>LV ${number(r.level)}</b><div>${r.level===maxLevel?'MAX LEVEL':r.earned+' / '+r.needed+' XP'}${bar(r.fraction)}</div></div>
    <button aria-label="Back to game" data-action="close">${icon('close')}</button></div>
    <main>${tab==='Home'?home():tab==='Garage'?garage():tab==='Friends'?friends(game,button):careerPage()}</main>
-   <footer><span><kbd>H</kbd> or <kbd>Esc</kbd> &nbsp; Back to game</span><output></output><span>${career.saved?'Saved on this device':'Save unavailable'}</span></footer>`
+   <footer><span><kbd>H</kbd> or <kbd>Esc</kbd> &nbsp; Back to game</span><output></output><span>${accountsEnabled()?'<button data-player data-action="account">'+accountLabel()+'</button>':''}<span data-save-status>${career.saved?saveLabel():'Save unavailable'}</span></span></footer>`
   dialog.querySelector('output').textContent=note||''
   const link=dialog.querySelector('input[readonly]')
   if(link){link.value=location.href;link.onclick=()=>link.select()}

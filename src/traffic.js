@@ -1,6 +1,6 @@
 import {playbackFrames} from './trafficFrames.js'
 import {trafficHorn} from './foley.js'
-import {occupant} from './occupant.js'
+import {occupant,trafficDriver} from './occupant.js'
 import * as T from 'three'
 import {crossingPaint} from './verge.js'
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js'
@@ -97,7 +97,7 @@ function commuter(source,index,eye,driver){
  figure.position.copy(eye);figure.position.y-=.038
  root.add(figure)
  root.cabin={eye,glass,doors,damage:0,shake:0}
- return {root,wheels,front,tail,figure,indicators}
+ return {root,wheels,front,tail,figure,indicators,drive:trafficDriver(figure,root.getObjectByName('Steering'))}
 
 }
 
@@ -125,7 +125,9 @@ export function traffic(scene,garage,map,residents){
   }
   signals=cache.get(map.name);flow=signals.flow;signals.group.visible=true
  }
+ let driverTime=0
  function tick(dt,time,p,riding,wet){
+  driverTime=time
   if(flow?.city!==map.name)switchCity()
   if(shared){
    const world=remote.sample(performance.now())
@@ -162,7 +164,7 @@ export function traffic(scene,garage,map,residents){
    const flash=flow.time%.74<.37
    for(const m of indicators)m.visible=flash&&(v.signal===2||v.signal===m.userData.blinker)
    obj.figure.visible=dist<32
-   obj.figure.rotation.y=.45*v.steer
+   if(obj.figure.visible)obj.drive(driverTime+v.slot*.77,v.steer,v.braking)
    root.visible=true
    const S=sin(v.yaw),C=cos(v.yaw)
    const rise=(map.ground(v.x-S,v.z-C)-map.ground(v.x+S,v.z+C))*.5

@@ -1,3 +1,4 @@
+import {vehiclePose} from './vehiclePose.js'
 import {sampler} from './capture.js'
 import {maneuvers} from './maneuvers.js'
 import takes from './takes.js'
@@ -132,27 +133,7 @@ export function locomotion(seed=0,scale=1){
       })
     }
     applyActions(frame,dt,state,speed,landed,launch,lead)
-    if(state.passage){
-      // Shared pose controls feed both skeletons before their two-link foot solves.
-      const {s,duck,crouch,u}=state.passage
-      const reach=smoothstep(u,.1,.35)*(1-smoothstep(u,.51,.79))
-      frame.lean=.78*duck+.12*crouch
-      frame.bank=s*.19*duck
-      frame.twist=-s*.26*reach
-      frame.nod=.17*duck
-      frame.sink+=.365*crouch
-      for(const limb of frame.limbs){
-        const lead=limb.s===s
-        const fold=smoothstep(u,lead?.32:.53,lead?.67:.83)
-        limb.lift+=.24*fold+.135*Math.sin(Math.PI*fold)
-        limb.z=lerp(limb.z,.43,fold)
-        limb.x+=limb.s*.056*duck
-        limb.arm=lerp(limb.arm,-.58,lead?reach:crouch)
-        limb.elbow=lerp(limb.elbow,-.89,crouch)
-        limb.spread+=.31*reach
-        limb.curl+=.33*reach
-      }
-    }
+    if(state.passage)vehiclePose(frame,state.passage)
     return frame
   }
 }

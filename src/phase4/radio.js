@@ -22,6 +22,7 @@ function button(parent,text,onclick,cls){
 // unlocked shuttle destinations are part of the shared room checkpoint.
 export function routeBook({game,api,send,client,who,busy}) {
   const {routes,chapters,motor,timed,radius,frequency,required,rating}=api.radio
+  const travelCredit=api.radio.travelCredit||rating
   const book=el(document.body,'dialog',null,'routeBook')
   book.setAttribute('aria-label','Radio Ura route book')
   book.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!wait)book.close()})
@@ -90,7 +91,7 @@ export function routeBook({game,api,send,client,who,busy}) {
         const run=info.runs[r.id]
         if(run?.wins>(radio.runs[r.id]?.wins||0)){
           const district=r.stops[0].district
-          const unlocked=rating(info,district)===2&&rating(radio,district)<2
+          const unlocked=travelCredit(info,district)>=2&&travelCredit(radio,district)<2
           game.notify(r.title+' complete'+(run.best?' · Best '+time(run.best):'')+(unlocked?' · '+district+' shuttle unlocked':''))
           if(pin===r.id)setPin('')
         }
@@ -206,11 +207,11 @@ export function routeBook({game,api,send,client,who,busy}) {
       const priority=r=>r===selected?.r?-1000:needed.includes(r.id)?-500:entry(r).s.district===pos.district?distance(pos,entry(r).s):500
       for(const r of jobs.sort((a,b)=>priority(a)-priority(b)))card(grid,r)
     }else if(tab==='Travel'){
-      el(body,'p','Finish two different routes in a district to unlock a direct shuttle there. Travel on foot. Your car stays behind. Every district gate remains free from the start.')
+      el(body,'p','Complete two different routes or neighbourhood projects in a district to unlock a direct shuttle there. Travel on foot. Your car stays behind. Every district gate remains free from the start.')
       for(const d of api.districts){
-        const n=rating(radio,d)
+        const n=travelCredit(radio,d)
         const row=el(body,'article',null,'routeItem')
-        el(row,'h3',d+'   ·   '+n+' / 6')
+        el(row,'h3',d+'   ·   '+Math.min(2,n)+' / 2 shuttle credits')
         if(d===game.map.name)el(row,'p','You are here')
         else if(n<2)el(row,'p',(2-n)+' more to unlock')
         else button(row,'Ride to '+d,async()=>{if(await commit({type:'shuttle',to:d}))book.close()},'gold')

@@ -71,7 +71,7 @@ export function populate(city){
  lanes.forEach((lane,i)=>{
   // The broad city streets have two tracks per direction. Stay in
   // single file on the tapered north road and the narrow village road.
-  lane.track=city==='Prishtina'?1.18:city==='Gjlian'&&lane.axis===0?1.29:0
+  lane.track=city==='Prishtina'?1.28:city==='Gjlian'&&lane.axis===0?1.29:0
   for(let k=0;k<count;k++){
    const id=types[(k+3*i)%types.length],spec=fleet[id]
    const at=(lane.stop-26-13*i+k*lane.length/count+lane.length)%lane.length

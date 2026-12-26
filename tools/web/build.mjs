@@ -39,6 +39,7 @@ edit('src/characters/studio.js', ["['ape','human'].map","['human'].map"])
 edit('src/phase4/campaign.js', [/^ +if\(!\(await fetch\(base.+$/m,''])
 edit('src/phase4/panel.js', [/^ +if\(!preview\) button\('Host private session'.*$/m,''],
   [/const match=\/\^#campaign=.*$/m,'const match=null'],['Start the shared story','Start the solo story'])
+write('src/home/account.js',readFileSync('tools/web/guest.js'))
 edit('src/home/social.js', [/export function friends\(game,button\)\{[^]*$/,"export function friends(){return '<section><h2>Solo edition</h2><p>Campaign progress and home upgrades are saved in this browser. Private rooms require the local edition.</p></section>'}\n"])
 edit('src/game.js', [/ if\(\/\^#\[a-f0-9\].*\n else story.init\(\)/," story.init()"])
 edit('index.html', [/<div id="invite">.*?<\/div>/,'<div id="invite">Solo edition · Saves on this device</div>'],
