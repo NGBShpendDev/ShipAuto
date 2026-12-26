@@ -27,8 +27,8 @@ export function skin(mat,a,eye,rest,height){
     vec2 uv=q.xy;
     // Hash in texture space so pores follow expressions, and fade subpixel
     // detail before it can sparkle at normal conversation distances.
-    vec2 cell=floor(vMapUv*3370.);
-    vec3 seed3=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    vec2 skinAtlasCell=floor(vMapUv*3370.);
+    vec3 seed3=fract(skinAtlasCell.xyx*vec3(.1031,.1030,.0973));
     seed3+=dot(seed3,seed3.yzx+33.33);
     float n=fract((seed3.x+seed3.y)*seed3.z);
     float pores=1.-smoothstep(.55,3.2,length(fwidth(vMapUv))*3370.);
