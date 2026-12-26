@@ -172,6 +172,7 @@ body:not(.atTitle) #loadline{margin-inline:auto;text-align:center}
 #hud #location{margin:9px auto 0;letter-spacing:.13em;background:#0c171edb;padding:5px 9px;width:max-content;max-width:180px;border-radius:3px}
 #tourChip{bottom:calc(4vh + clamp(110px,12vw,175px) + 49px);max-width:25vw;padding:7px 11px}
 #hud #marker div{width:17px;height:17px;border:2px solid #fffbee;background:var(--sun);box-shadow:0 0 0 2px #261f12ab,0 2px 14px #ffb0009c;margin:8px auto}
+#marker{width:max-content;white-space:nowrap}
 #marker span{background:#0a151dcf;border-radius:3px;padding:3px 6px;font-variant-numeric:tabular-nums}
 #hud #tips{font:550 12px system-ui;color:#f8f6ef;background:#0b141cc4;padding:10px 14px;border-radius:4px;text-shadow:none;white-space:nowrap}
 #hud kbd{padding:2px 5px;color:#fff8e7;background:#f4f9ff13;border-color:#ffffff69;font-weight:700;border-radius:3px}
@@ -354,7 +355,13 @@ body:not(.atTitle) #loadline{margin-inline:auto;text-align:center}
  #frontRank:has(+.utilities [data-player]:not([hidden])) #rankXP{display:none}
  #frontRank:has(+.utilities [data-player]:not([hidden]))>span{display:block}
  #frontRank:has(+.utilities [data-player]:not([hidden])) .rankBar{margin-top:5px}
- #loading .utilities button[data-player]{font-size:12px;max-width:100px;text-overflow:ellipsis;white-space:nowrap}
+ #loading .utilities button[data-player]{
+  width:36px;font-size:0;line-height:0
+ }
+ #loading .utilities button[data-player]:before{
+  content:'';display:inline-block;width:19px;height:19px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2Z'/%3E%3C/svg%3E") center/contain no-repeat
+ }
  #loading .utilities{gap:5px}
  #loading #frontRank{gap:6px}
  #menu .pauseFoot button{padding:10px 7px;font-size:12px}

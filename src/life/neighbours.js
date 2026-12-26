@@ -3,26 +3,8 @@ import {initial,applyPreset} from '../characters/catalog.js'
 import {contact} from '../detail.js'
 import {angle,clamp} from '../layout.js'
 import {distance} from '../touring/events.js'
-import {booths} from './calendar.js'
+import {booths,walks} from './calendar.js'
 
-// Sidewalk beats. Last point is the sheltered stop by the radio desk.
-export const walks={
- Gumnshita:[
-  [[-18,4.8],[-16.65,5.4],[-14.87,6.69]],
-  [[-9.4,6.45],[-11.4,6.1],[-12.58,6.67]],
-  [[-16.3,11.7],[-19,9.5],[-17.8,7.4],[-15.95,7.29]]
- ],
- Prishtina:[
-  [[1.2,18],[1.2,8],[2.4,4.1],[4.78,4.15]],
-  [[2,-6],[2,-1.5],[3.15,1],[4.68,1.87]],
-  [[-2,16],[-2,7],[-.5,3.8],[3.16,3.24]]
- ],
- Gjlian:[
-  [[-8,-7.65],[-13,-8.1],[-17.82,-9.67]],
-  [[-29,-8.54],[-24,-8.54],[-20.25,-9.68]],
-  [[-28,-10.3],[-24.1,-10.2],[-21.42,-10]]
- ]
-}
 const people=[
  ['Arben',{top:11,topColor:6,cut:17,beard:3,shoes:2,age:65}],
  ['Elira',{frame:1,top:14,topColor:3,cut:15,pack:1,bottom:7,shoes:3}],
@@ -57,7 +39,7 @@ export function walkers(scene,map,occupied){
     q.set(x,map.ground(x,z),z)
    }
    const shelter=day.wet||day.open||visits.length>i
-   if(shelter&&a.index<last)a.step=1
+   if(day.wet&&a.index<last)a.step=1
    const [x,z]=route[a.index]
    const left=Math.hypot(x-q.x,z-q.z)
    const near=distance(q,p)
@@ -78,8 +60,8 @@ export function walkers(scene,map,occupied){
    a.timer-=dt
    if(left<.06&&a.timer<=0){
     if(a.index===last){
-     a.step=-1
-     a.timer=shelter?13+i*4:2+i
+     a.step=day.wet?0:-1
+     a.timer=day.wet?1:shelter?13+i*4:2+i
     }else if(!a.index){a.step=1;a.timer=3+i}
     a.index+=a.step
    }

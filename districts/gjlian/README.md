@@ -4,6 +4,8 @@ Gjlian is a compact second city at a crossroads. The clock tower marks the cobbl
 
 ![Market square in the standalone WebGL preview](preview.jpg)
 
+The campaign loads the [updated market and pedestrians](market/README.md). This page covers the original surrounding district and its standalone preview.
+
 ## Preview
 
 Run `node preview-server.mjs` here and open [Gjlian](http://127.0.0.1:4384/). The optional first argument sets the port. Any static HTTP server can serve the folder. The preview uses WebGL 2 and local ES modules, with no CDN or installation step. The [baked preview](http://127.0.0.1:4384/?baked) loads the two compressed GLBs with WebAssembly.

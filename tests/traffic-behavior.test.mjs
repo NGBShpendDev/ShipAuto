@@ -73,3 +73,17 @@ test('Crash hazards, witness braking and interpolated snapshots recover together
  assert.equal(result.time,.075)
  assert(result.cars[0].at>a.cars[0][0]/1000&&result.cars[0].at<world.cars[0].at)
 })
+test('Long cars keep bumper clearance through the Prishtina bends',()=>{
+ const f=populate('Prishtina')
+ for(let i=0;i<60*180;i++){
+  moveTraffic(f,1/60,(i+1)/60,[],false)
+  for(const v of f.cars)for(const q of f.cars){
+   if(v===q||Math.abs(v.x-q.x)>6||Math.abs(v.z-q.z)>6)continue
+   const r=q.spec.width/2
+   for(const d of [-1,1]){
+    const u=d*(q.spec.length/2-r)
+    assert(!overlaps(v,q.x+u*Math.sin(q.yaw),q.z+u*Math.cos(q.yaw),r))
+   }
+  }
+ }
+})

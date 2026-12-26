@@ -729,6 +729,7 @@ function cameraStep(dt){
   const c=car.cabin
   eyes.copy(c.eye)
   if(seat%2)eyes.x*=-1
+  if(seat>=2)eyes.z+=.63
   car.localToWorld(camera.position.copy(eyes))
   const turn=clamp(angle(car.rotation.y,yaw),-1.52,1.52)
   yaw=car.rotation.y+turn
@@ -769,7 +770,7 @@ function hud(){
  const title=detour?detour.title:session?(route?.title||story.state.quest.active?.title):['Homecoming','At Fadil’s','In the pasture','The long road','The long road'][step]
  $('title').textContent=title||'Welcome home'
  const finished=session?story.state.quest.completed.length+(story.state.radio?.chapter||0):step
- const total=session?17:jobs.length
+ const total=session?5+(story.book?.chapterCount??12):jobs.length
  $('jobIndex').textContent=route||detour||finished===total?'':String(finished+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')
  $('titleSq').lang=detour||route&&job?'en':'sq'
  $('titleSq').textContent=job?job[0]:'Mirë se erdhe'

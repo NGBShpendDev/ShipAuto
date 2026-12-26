@@ -38,9 +38,24 @@ Each jump includes the landing and recovery from the same performance. The three
 
 These cuts retain the 60 Hz sample rate. The baker removes the heading of the path and separates the pelvis and ankle movements from the vertical travel of each jump. The runtime mirrors steps for either direction. It samples the recorded launch and flight against jump velocity, switches to recovery at the physics contact and blends back to the supporting leg. Remote characters use elapsed flight time and height updates. The visual preload leaves the controller’s travel and collision checks unchanged.
 
+## Vehicles
+
+| In-game use | CMU trial | Frames |
+| --- | --- | --- |
+| Reach toward the door and withdraw | 15_06 | 620–725 |
+| Lower into the seat | 143_18 | 32–112 |
+| Stand up from the seat | 143_18 | 128–192 |
+| Bring the arms up to drive | 79_76 | 70–133 |
+| Steering loop | 79_76 | 470–680 |
+| Shoulder check in reverse | 80_38 | 1220–1460 |
+
+The two driving performances are mimed. The door and seat sequences combine a recorded forward reach, a chair transfer and the driving takes. There is no continuous in-car capture. The game supplies the approach path, door swing, crossing of the sill, grip timing and pedal response. The active rig blends the recorded torso and arm channels, then solves the shoulder, elbow and wrist to put the middle knuckle on the handle or rim. Cockpit gloves and traffic drivers use lighter meshes driven by the same steering targets. Each cabin uses its own wheel, eye and hinge coordinates. The player can interrupt entry by switching to cockpit view. Applying throttle speeds up entry.
+
+Run `node tests/vehicle-motion.cjs` with Playwright and a local game server. It checks three builds across all ten cabins at 61 steering angles per cycle. The contact checks measure joint positions, not full skin or garment clearance.
+
 ## Rebuilding
 
-The game loads the baked tracks in `takes.js` locally. To regenerate them, collect the 17 files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
+The game loads the baked tracks in `takes.js` locally. To regenerate them, collect the 21 files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
 
 The baker evaluates the skeleton hierarchy, converts bone directions and angles to a common forward frame, filters marker jitter, removes drift and matches the ends of looping cuts. The output stores metres and radians in units of 0.0001. Left and right contacts align at 0 and 0.5 of each stride. The controller owns travel and turning. Each rig solves its own ankle positions from the sampled foot paths and the ground surface.
 

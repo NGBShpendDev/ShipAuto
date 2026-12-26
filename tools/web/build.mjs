@@ -1,3 +1,4 @@
+import {pack} from './pack.mjs'
 // Build only the public client. Local game files and private art stay untouched.
 import {cpSync,readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
@@ -50,6 +51,7 @@ for (const module of ['world','village','campaign','radio-world','radio','protoc
 }
 write('radio/adapter/client.js',readFileSync('tools/web/solo.js'))
 if (existsSync(dest('assets/openape'))) throw Error('Private assets found')
+pack({dest,write,edit})
 const output=out+'/web'
 if(existsSync(output))renameSync(output,out+'/.prior-'+Date.now())
 renameSync(temp,output)

@@ -15,7 +15,18 @@ export function arms(figure){
     const upper=find('upperarm'),fore=find('lowerarm'),hand=find('hand'),middle=find('middle_01')
     const index=find('index_01'),pinky=find('pinky_01')
     const pos=o=>o.getWorldPosition(new V())
-    return (car,{rim,wrist,elbow,tangent},weight)=>{
+    // Solve the remaining seat slide before either hand is pinned. A wide
+    // open leaf needs a weight shift even at full elbow extension.
+    function lean(car,rim,weight){
+      const a=pos(upper),b=pos(fore),c=pos(hand)
+      const span=a.distanceTo(b)+b.distanceTo(c)+c.distanceTo(pos(middle))-.014
+      const delta=rim.clone().sub(car.worldToLocal(a))
+      const horizontal=Math.sqrt(Math.max(0,span*span-delta.y*delta.y))
+      delta.y=0
+      const correction=MathUtils.clamp(delta.length()-horizontal,0,.68)
+      figure.position.addScaledVector(delta.normalize(),weight*correction)
+    }
+    function reach(car,{rim,wrist,elbow,tangent},weight){
       if(weight<=0)return
       const world=v=>car.localToWorld(v.clone())
       const joints=[upper,fore,hand]
@@ -61,5 +72,6 @@ export function arms(figure){
       }
       if(base)joints.forEach((j,i)=>j.quaternion.slerp(base[i],1-weight))
     }
+    return {lean,reach}
   })
 }

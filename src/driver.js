@@ -161,7 +161,7 @@ export function passage(actor,remote=false){
   const path=approach(car,local,outside,s)
   const walk=path.getLength()/2.75,duration=walk+2.52
   const time=reverse===null?0:enter?walk+reverse*2.52:(1-reverse)*2.52
-  move={car,seat,enter,path,walk,door,s,outside,time,duration,u:reverse??(enter?0:1),
+  move={car,seat,enter,path,walk,door,s,time,duration,u:reverse??(enter?0:1),
    initial:abs(c.doors[door].rotation.y)/1.15}
   c.pulse=0;c.open=false
  }
@@ -200,7 +200,10 @@ export function passage(actor,remote=false){
   const u=clamp((m.enter?m.time-m.walk:m.duration-m.time)/2.52,0,1)
   if(!remote&&((m.u<.19&&u>=.19)||(m.u>.91&&u<=.91)))effect('latch')
   m.u=u
-  const open=ramp(u,.19,.409)*(1-ramp(u,.711,.931))
+  // Preserve a leaf that was already open when boarding began. Reversing
+  // an unfinished entry also starts from its current hinge angle.
+  const outside=ramp(u,.19,.409),inside=1-ramp(u,.711,.931)
+  const open=m.enter?lerp(m.initial,1,outside)*inside:outside*lerp(m.initial,1,inside)
   c.pulls.set(m.door,lerp(m.initial,open,ramp(m.time,0,.18)))
  }
  function pose(dt,t,car,seat,cockpit=false){
@@ -223,7 +226,7 @@ export function passage(actor,remote=false){
   const human=look.model==='human',height=human?actor.height/1.81:1
   const low=clamp((c.wheel.position.y+.465-c.eye.y)/.105,0,1)
   const size=(human?.885:.742)-.058*low
-  const seated=ramp(u,.35,.79)
+  const seated=manual&&!manual.riding?0:ramp(u,.35,.79)
   const scale=lerp(1,size/height,seated)
   const eye=human?actor.eyeHeight/height-.412:1.868-.431
   const pos=new V(s*abs(c.eye.x),c.eye.y-.065-eye*size,seat===0?c.wheel.position.z+.421:c.eye.z+(seat>=2?.63:0))
@@ -243,7 +246,7 @@ export function passage(actor,remote=false){
    pathPos.z+=.245*step
    pathPos.x+=s*.134*step
    pos.lerp(pathPos,1-ramp(u,.405,.78))
-   grip=ramp(u,.065,.19)*(1-ramp(u,.247,.365))
+   grip=ramp(u,.065,.19)*(1-ramp(u,.247,.365))*(enter?1-move.initial:1)
   }else if(manual&&!manual.riding){
    const target=doorGrip(c,door,false).rim
    const start=root.rotation.y-car.rotation.y
@@ -255,18 +258,15 @@ export function passage(actor,remote=false){
   // Carry the hip toward the door while the arm takes the load. Wide
   // doors need more lateral travel, especially in the long coupes.
   const reach=pull*ramp(abs(c.doors[door].rotation.y),0,1.125)
-  if(reach){
-   const hand=doorGrip(c,door,true).rim
-   const line=hand.clone().sub(pos);line.y=0
-   pos.addScaledVector(line.normalize(),reach*clamp(pos.distanceTo(hand)-1.07,.044,.39))
-  }
   figure.position.copy(pos);figure.scale.setScalar(scale);figure.rotation.set(0,heading,0)
   const drive=drivingSample(t+root.id%5,ramp(-c.speed,0,1.4))
   actor.motion(dt,t,{speed,passage:{u,s,enter,seat,drive,steer:c.steer,brake:clamp(-(c.drive?.ax||0)*.075,0,1),manual:.24*pull+.76*reach,onlyReach:manual&&!manual.riding}})
+  const contact=pull||grip?doorGrip(c,door,!!pull):null
+  if(contact)solve[s<0?0:1].lean(car,contact.rim,pull||grip)
   for(let i=0;i<2;i++){
    const side=i?1:-1
-   if(seat===0)solve[i](car,wheelGrip(c.wheel,side,drive),ramp(u,side===s?.899:.781,side===s?1:.935))
-   if(side===s&&(grip||pull))solve[i](car,doorGrip(c,door,!!pull),pull||grip)
+   if(seat===0)solve[i].reach(car,wheelGrip(c.wheel,side,drive),ramp(u,side===s?.899:.781,side===s?1:.935))
+   if(side===s&&(grip||pull))solve[i].reach(car,contact,pull||grip)
   }
  }
  return {start,clear,toggle,update,pose,get active(){return !!(move||manual)},get side(){return move?.s||0},

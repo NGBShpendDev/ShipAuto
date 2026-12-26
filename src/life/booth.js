@@ -87,13 +87,13 @@ export function kiosk(scene){
  for(let i=-4;i<5;i++)b(i===-4?rust:linen,i*.05,1.053,.18,.043,.027,.038)
  finish(body)
  const string=joint(root)
- for(let i=-6;i<7;i++)oval(string,0xffdd85,i*.23,2.152+.003*i*i,.77,.038,.054,.038)
- line(string,ink,[[-1.51,2.33,.77],[0,2.22,.77],[1.51,2.33,.77]],.008)
+ for(let i=-6;i<7;i++)oval(string,0xffdd85,i*.23,1.955+.003*i*i,.77,.038,.054,.038)
+ line(string,ink,[[-1.51,2.16,.77],[0,2.015,.77],[1.51,2.16,.77]],.008)
  finish(string)
  const glow=string.children[0].material
  glow.emissive.setHex(0xffaa39)
  const lamp=new T.PointLight(0xffbd72,0,6,2)
- lamp.position.set(0,2.06,.64);root.add(lamp)
+ lamp.position.set(0,1.96,.64);root.add(lamp)
  const sheet=document.createElement('canvas')
  sheet.width=1024;sheet.height=512
  const ctx=sheet.getContext('2d'),texture=new T.CanvasTexture(sheet)

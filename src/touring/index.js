@@ -74,6 +74,11 @@ export function touring(game){
    clear()
    if(e.type==='memory')game.line({speaker:e.title,en:e.en,sq:e.sq})
    else game.say(e.title+' · '+medal(r.score)+'  '+r.score+'/100'+(record?' · New best':'')+(streak?' · Daily set complete':''))
+   const host=story.book?.hosts.find(h=>h.accepts.includes(e.id))
+   if(host&&!story.state.radio.support.some(v=>v.host===host.name)){
+    game.line({speaker:host.name,en:'Bring that to me at the '+host.location+'. Find me under I › Neighbours.',
+     sq:'Ma sill edhe mua. Më gjen te I › Neighbours.'})
+   }
    if(!career.saved)game.say('Storage full · this result is temporary')
    return
   }

@@ -1,10 +1,28 @@
 # Gjlian · Market and campaign
 
-The local ShipAuto campaign loads this market in Gjlian. Run `node server.mjs` from the project root and continue to the pepper stall in **The travelling microphone**. On foot, press **V** for eye level and hold the right mouse button to focus. Press **E** at the recording prompt for Rrahman’s reply. Press **V** again to return to third person. The original district remains available separately. Deployment is unchanged.
+The local ShipAuto campaign loads this market in Gjlian. Run `node server.mjs` from the project root and continue to the pepper stall in **The travelling microphone**. On foot, press **V** for eye level and hold the right mouse button to focus. Scroll while holding it to adjust the close-up between 10° and 38°. The next press starts at 24°. Press **E** at the recording prompt for Rrahman’s reply. Press **V** again to return to third person. The original district remains available separately. Deployment is unchanged.
 
-[Full-game walkthrough](../../../previews/Gjlian-Gameplay.mp4) · [Handoff](../../../previews/Gjlian-Handoff.jpg) · [Campaign reply](../../../previews/Gjlian-Rrahman.jpg)
+[Close-up campaign walkthrough](../../../previews/Gjlian-Portraits.mp4) · [Shopper](../../../previews/Gjlian-Shopper.jpg) · [Vendor](../../../previews/Gjlian-Vendor.jpg) · [Handoff](../../../previews/Gjlian-Exchange.jpg)
+
+[Earlier full-game walkthrough](../../../previews/Gjlian-Gameplay.mp4) · [Handoff](../../../previews/Gjlian-Handoff.jpg) · [Campaign reply](../../../previews/Gjlian-Rrahman.jpg)
 
 The silent recording uses a fresh solo campaign on a temporary SQLite database. Service commands advance to Gjlian and place the player in the approach aisle. After the root game loads, keyboard and mouse input control the entire walk. The capture steps the game frame clock at 30 Hz and includes the HUD. It does not measure real-time frame rate.
+
+## Pedestrian detail
+
+[Portraits](../portraits.js) adds geometry to the dressed, skinned meshes before the expression targets are built. Shared edge midpoints carry interpolated weights, UVs and eyelid deltas. The fitted meshes include asymmetric cheeks, lower lids, folds by the nose and changes in depth around the lips. Each actor receives the shape pass. The 13 at the stalls have extra topology, with the most detail on the three people at the pepper counter.
+
+[Grooming](../groom.js) fits the hairline, sweeps the fringe back from the eyes and layers curved, tapered fibers over the mapped hairstyles. The vendor’s jaw motion follows his speech. [The apron](../apron.js) samples the underlying posed shirt weights for the woven bib, straps, stitching, pocket and hardware. The fabric shader adds filtered weave at close range. The script places wrinkles at elbows, knees and waist level. This uses fitted meshes and scripted deformations. Clipping and visible hair cards remain possible.
+
+[Gjlian-Pedestrians.blend](Gjlian-Pedestrians.blend) contains a separate editable, static study of the two main characters and the sample at 5.70 s. It includes 25 meshes in three collections and 14 packed images. The source of animation, custom materials and final lighting is the game. Blender’s materials approximate the live shaders.
+
+The 2K maps in `../assets/maps/people` come from the local MakeHuman system pack (skin and male_casualsuit03), culturalibre (hair), Elvaerwyn (braid) and Mindfront (knitted sweater). The maps were resized or repacked for this build. See [author and license details](people/CREDITS.md) and [CC0](people/CC0.md). To regenerate the study and optional maps from this directory, use the same merged MakeHuman packs as the game, Node 24, sharp and Blender 5.3.
+
+```sh
+node source/portrait-maps.cjs /path/to/merged-packs
+node source/portrait-pose.mjs /tmp/gjlian-pose.json
+blender -b --factory-startup --python-exit-code 1 --python source/portrait-study.py -- /tmp/gjlian-pose.json
+```
 
 ## Standalone review
 

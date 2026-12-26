@@ -1,4 +1,6 @@
 module.exports=async p=>{
+ await p.keyboard.press('w')
+ await p.waitForFunction(()=>ship.stats.frames>45)
  const report=await p.evaluate(async()=>{
   const {renderer:r,scene:s,camera:cam}=ship
   const totals={},cars={}
@@ -25,9 +27,10 @@ module.exports=async p=>{
    }
    return draw.call(r,c,s,g,m,o,group)
   }
-  await new Promise(requestAnimationFrame)
-  r.renderBufferDirect=draw
+  try{
+   while(!Object.keys(totals).length)await new Promise(requestAnimationFrame)
+  }finally{r.renderBufferDirect=draw}
   return {totals,cars:Object.entries(cars).sort((a,b)=>b[1].tris-a[1].tris).slice(0,28)}
  })
- console.log(report)
+ console.log(JSON.stringify(report))
 }

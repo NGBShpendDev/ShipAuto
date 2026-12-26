@@ -148,14 +148,15 @@ async function run(id){
  if(id==='logout'){
   await request('/logout',{})
   sessionStorage.removeItem(activeKey)
-  location.replace(location.pathname+location.search)
+  history.replaceState(null,'',location.pathname+location.search)
+  location.reload()
  }
  if(op==='join'){
   const invite=inbox.find(i=>i.sender===Number(n))
   if(!invite)return
   await inboxSync(invite.sender)
   sessionStorage.removeItem(activeKey)
-  location.replace(location.pathname+'?play#'+invite.room)
+  history.replaceState(null,'',location.pathname+'?play#'+invite.room)
   location.reload()
  }
 }
@@ -170,10 +171,18 @@ export async function setupAccount(preview,onSave){
  beforeSave=onSave
  dialog=document.getElementById('playerAccount')
  if(preview&&!isHosted())return
- if(!isHosted()&&!['localhost','127.0.0.1'].includes(location.hostname))return
+ // Older local servers still serve the current UI. Keep migration available
+ // at the original address even when that process predates player accounts.
+ function guestExport(){
+  if(!Object.keys(guestData()).length)return
+  for(const button of document.querySelectorAll('[data-player]')){
+   button.hidden=false;button.textContent='Export guest save';button.onclick=exportSave
+  }
+ }
+ if(!isHosted()&&!['localhost','127.0.0.1'].includes(location.hostname))return guestExport()
  let current
  try{current=await request()}catch{
-  if(!isHosted())return
+  if(!isHosted())return guestExport()
   document.getElementById('loadline').textContent='Account service unavailable. Reload to retry.'
   throw Error('Account service unavailable')
  }

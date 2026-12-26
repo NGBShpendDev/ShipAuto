@@ -85,6 +85,7 @@ export function routeBook({game,api,send,client,who,busy}) {
         const host=api.radio.hosts.find(h=>h.name===visit.host)
         const [en,sq]=host.replies[visit.option]
         game.subtitle({speaker:visit.host,en,sq})
+        if(travelCredit(info,host.district)>=2&&travelCredit(radio,host.district)<2)game.notify(host.district+' shuttle unlocked')
       }
       for(const line of info.journal.slice(radio.journal.length))game.subtitle(line)
       for(const r of routes){
@@ -184,7 +185,7 @@ export function routeBook({game,api,send,client,who,busy}) {
         const lead=h&&api.radio.support(radio,h.name)
         const cities=new Set(radio.support.map(v=>api.radio.hosts.find(h=>h.name===v.host).district))
         el(hero,'p',lead?h.name+' backed this chapter with '+h.offers[lead.option]+'.':needed.length&&h?'Alternate lead · Bring a touring result to '+h.name+' at '+h.location+' in '+h.district+'.':
-          'Sunday edition   ·   '+cities.size+' / 3 districts. Back a neighbour in each district to unlock two chapters after Radio Ura.')
+          cities.size===3?'Sunday edition   ·   All three districts have joined. Two extra chapters unlocked.':'Sunday edition   ·   '+cities.size+' / 3 districts. Back a neighbour in each district to unlock two chapters after Radio Ura.')
         button(hero,h?'Visit '+h.name:'Meet the neighbours',()=>{book.close();game.neighbours(h?.name)})
       }
       if(needed.length){

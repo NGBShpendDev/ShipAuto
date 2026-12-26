@@ -1,4 +1,4 @@
-import {road,clamp,cos,sin,min,max,abs,hypot,angle,smooth} from './layout.js'
+import {road,clamp,cos,sin,min,max,abs,hypot,angle} from './layout.js'
 import {fleet} from './fleet.js'
 import {routes} from '../districts/prishtina/index.js'
 import {roads} from '../districts/gjlian/roads.js'
@@ -17,7 +17,9 @@ function lane(points,cx,cz,setback,axis,width){
   segments.push({x,z,u,v,start:length})
   length+=len
  }
+ const loop=points[0][0]===points.at(-1)[0]&&points[0][1]===points.at(-1)[1]
  function point(at){
+  if(loop&&(at<0||at>=length))at=(at+length)%length
   let l=0,h=segments.length
   while(l+1<h){const m=(l+h)>>1;if(segments[m].start<=at)l=m;else h=m}
   const {x,z,u,v,start}=segments[l]
@@ -29,7 +31,7 @@ function lane(points,cx,cz,setback,axis,width){
   return {x:x+cos(yaw)*offset,z:z-sin(yaw)*offset,yaw}
  }
  const stop=cross-setback
- return {length,pose,stop,axis,width,light:pose(stop),cross,phase:'red'}
+ return {length,loop,pose,stop,axis,width,light:pose(stop),cross,phase:'red'}
 }
 export function network(city){
  if(city==='Prishtina')return routes.map(path=>lane(path.map(([x,,z])=>[x,z]),0,43,5,0,4.8))
@@ -71,12 +73,17 @@ export function populate(city){
  lanes.forEach((lane,i)=>{
   // The broad city streets have two tracks per direction. Stay in
   // single file on the tapered north road and the narrow village road.
-  lane.track=city==='Prishtina'?1.28:city==='Gjlian'&&lane.axis===0?1.29:0
+  // On Prishtina's 10 m boulevard, leave extra room by the centre
+  // line for the front corners of long cars swinging around the bends.
+  lane.track=city==='Prishtina'?1.52:city==='Gjlian'&&lane.axis===0?1.29:0
+  lane.passing=city==='Prishtina'?-1.14:-lane.track
   for(let k=0;k<count;k++){
    const id=types[(k+3*i)%types.length],spec=fleet[id]
    const at=(lane.stop-26-13*i+k*lane.length/count+lane.length)%lane.length
-   const offset=lane.track*(k%3===0?-1:1)
+   const offset=k%3===0?lane.passing:lane.track
+   const style=((cars.length*17+id*13)%23)/22
    cars.push({lane,id,spec,at,offset,...lane.pose(at,offset),speed:6,cruise:7.8+id*.37,
+    style,accel:0,restart:0,blinkAt:0,
     slot:cars.length,braking:false,travel:0,steer:0,signal:0,horn:0,hornUntil:0,
     stunned:0,caution:0,waiting:0,cooldown:1+k*.36,crashes:0})
   }
@@ -108,7 +115,8 @@ export function incident(flow,x,z,slot,force){
     const c=cos(v.yaw),s=sin(v.yaw),w=v.spec.width/2,h=v.spec.length/2
     v.dent=[clamp(dx*c-dz*s,-w,w),clamp(dx*s+dz*c,-h,h),force]
    }
-   v.speed=0;v.braking=true;v.signal=2
+   v.speed=v.accel=0;v.braking=true;v.signal=2;v.blinkAt=time
+   if(v.change?.delay>0)v.change=null
    honk(v,time)
   }else if(range<23){
    v.caution=max(v.caution,time+3.4)
@@ -156,7 +164,7 @@ function laneChoice(flow,v,objects,time,dt,leader,blocker){
    if(!track||clear)goal=track
   }else if(clear){
    const pass=leader&&leader.cruise<v.cruise-.6&&leader.speed>2
-   if(track&&(pass||blocker))goal=-track
+   if(track&&(pass||blocker))goal=l.passing
    else if(!track&&flow.city==='Gumnshita'&&blocker&&v.speed>4&&
     abs(angle(l.pose(v.at).yaw,l.pose(v.at+31).yaw))<.24)goal=-3.1
   }
@@ -173,8 +181,10 @@ function laneChoice(flow,v,objects,time,dt,leader,blocker){
   return
  }
  // Distance-limited lateral motion prevents sideways sliding while queued.
- c.progress=min(1,c.progress+dt*min(.61,v.speed/9))
- v.offset=c.start+(c.goal-c.start)*smooth(c.progress)
+ c.progress=min(1,c.progress+dt*min(.525,v.speed/9))
+ // Quintic easing gives zero lateral acceleration at both ends.
+ const u=c.progress
+ v.offset=c.start+(c.goal-c.start)*u*u*u*(10+u*(6*u-15))
  if(c.progress>=1){
   v.change=null;v.signal=0;v.cooldown=time+(track?3.5:1.1)
  }
@@ -227,21 +237,37 @@ export function moveTraffic(flow,dt,time,objects,wet){
   v.waiting=blocked&&speed<1.4?v.waiting+dt:0
   if((v.waiting>1.15||blocked&&speed>5)&&lightLimit>6&&time>=v.caution)honk(v,time)
   room=min(room,obstacle)
-  const oldOffset=v.offset
+  const oldOffset=v.offset,previousSignal=v.signal
   laneChoice(flow,v,objects,time,dt,leader,blocker)
-  const bend=abs(angle(v.yaw,l.pose(at+6).yaw))
-  const desired=time<v.stunned?0:min(v.cruise*(wet?.83:1)*(time<v.caution?.36:1),
-   Math.sqrt(21/max(.1,bend)),Math.sqrt(2*(wet?2.45:3.3)*max(0,room)))
-  const next=clamp(desired,speed-6*dt,speed+1.92*dt)
+  if(v.signal!==previousSignal)v.blinkAt=time
+  const bend=abs(angle(l.pose(at).yaw,l.pose(at+6).yaw))
+  // React to the car ahead before the hard stopping limit. This keeps a
+  // moving queue from alternately racing up and stamping on the brakes.
+  const headway=1.32-.43*v.style
+  const following=leader?leader.speed+(room-headway*leader.speed)*.72:Infinity
+  const decel=(wet?2.35:2.82)+.5*v.style
+  const limit=Math.sqrt(2*decel*max(0,room))
+  if(!speed&&room<.12)v.restart=time+.18+.31*(1-v.style)
+  const held=time<v.stunned||time<v.restart
+  const desired=held?0:max(0,min(v.cruise*(wet?.83:1)*(time<v.caution?.36:1),
+   Math.sqrt(21/max(.1,bend)),limit,following))
+  const goal=clamp((desired-speed)*3.6,-6,1.75+.78*v.style)
+  const urgent=speed>limit+.25
+  v.accel=held?0:clamp(goal,v.accel-dt*(urgent?30:9),v.accel+dt*6)
+  // The final metres of a stop need a firm velocity bound even at low FPS.
+  const next=held?0:max(0,min(speed+v.accel*dt,max(limit,speed-dt*6)))
   const distance=room<.0001?0:min(next*dt,room)
-  v.braking=next<speed-.008||distance<dt*.35
+  if(!distance)v.accel=0
+  if(next<speed-dt*.62||distance<dt*.32)v.brakeUntil=time+.22
+  v.braking=time<v.brakeUntil
   v.speed=distance/dt
   v.at=(at+distance)%l.length
   v.travel+=distance
   const pos=l.pose(v.at,v.offset)
   if(distance>.0001)pos.yaw-=Math.atan2(v.offset-oldOffset,distance)
   else pos.yaw=v.yaw
-  v.steer=clamp(angle(v.yaw,pos.yaw)*2.6/max(.001,distance),-.5,.5)
+  const target=distance>.0001?clamp(angle(v.yaw,pos.yaw)*2.6/distance,-.5,.5):0
+  v.steer+=clamp(target-v.steer,-1.65*dt,1.65*dt)
   Object.assign(v,pos)
  }
 }

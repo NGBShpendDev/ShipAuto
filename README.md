@@ -13,3 +13,11 @@ The development server and SQLite campaign service support private sessions. The
 ## Credits
 
 See the [character credits](assets/people/CREDITS.md), [motion sources](assets/motion/README.md), [market credits](districts/gjlian/market/people/CREDITS.md), and the licenses in vendor and each district. The village uses Poly Haven CC0 materials, trees and skies, with the Albanian flag from Wikimedia Commons.
+
+## Swamp Dock releases
+
+Use the `swamp-dock` branch for the embedded edition. Publish its tested commit SHA explicitly to the `shipauto-dock` Vercel project. Automatic Git builds are disabled in this branch. The separate `main` branch powers standalone production. Keep its deployment independent.
+
+Serve the complete output directory from the site root over HTTPS. The launcher at [Swamp Dock](https://www.theswampdock.com/shipauto/) needs permission to frame the site, WebGL 2, browser storage and DecompressionStream. Keep generated, hashed packs immutable. Serve .bin files as binary without adding a gzip content encoding for their internal compression. When changing the title artwork, regenerate tools/web/title.webp from assets/gumnshita-pass.png. The launcher’s [earlier saves](https://www.theswampdock.com/shipauto/?edition=classic) route uses the previous embedded origin. No progress is copied between origins.
+
+Before release, verify the Play button during loading, pick up the keys, drive, create a solo campaign, travel through both cities and reload the same campaign in the Dock frame. The public build requires no server secrets or database migrations.

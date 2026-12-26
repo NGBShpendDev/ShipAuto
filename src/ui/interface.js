@@ -30,7 +30,7 @@ function icon(el,id,label){
 const controls={
  'On foot':[['W A S D','Move'],['Shift','Sprint'],['Space','Jump'],['Mouse','Drag to look, click to capture'],['← →','Turn camera'],['V','Change view'],['E','Interact at the gold marker'],['F','Enter a nearby vehicle'],['U','Locate the clothing shop or barber'],['C','Character and wardrobe']],
  Driving:[['W S','Accelerate and reverse'],['A D','Steer'],['Space','Brake'],['Shift','Tap in a turn to drift, then countersteer'],['V','Change view'],['O','Doors'],['L','Headlights'],['Z X','Left and right signals'],['J','Hazards'],['G','Repair when stopped'],['R','Recover a village car outside a campaign'],['F','Exit when stopped']],
- 'Story & co-op':[['M','Story, routes, journal and photos'],['Q','Follow a nearby route'],['E','Interact or travel at a gate'],['F','Take an available seat'],['E','Take a vacant wheel as a passenger'],['H','Home, garage and friends'],['I','Touring atlas and postcards'],['Y','Touring action'],['P','Auto play or take over'],['Space','Pause or resume Auto play'],['T','Rain'],['N','Day or night']],
+ 'Story & co-op':[['M','Story, routes, journal and photos'],['Q','Follow a nearby route'],['E','Interact or travel at a gate'],['F','Take an available seat'],['E','Take a vacant wheel as a passenger'],['H','Home, garage and friends'],['I','Atlas, neighbours and postcards'],['Enter','Talk to a neighbour or use the radio desk'],['Y','Touring action'],['P','Auto play or take over'],['Space','Pause or resume Auto play'],['T','Rain'],['N','Day or night']],
  Equipment:[['1','Sidearm'],['2','Shotgun'],['0','Holster'],['RMB','Aim'],['LMB K','Fire'],['R','Reload'],['B','Collect ammunition at Fadil’s counter']]
 }
 
@@ -152,7 +152,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
   $('pauseSq').lang=$('titleSq').lang
   $('pauseObjective').textContent=$('objective').textContent
   const count=story.state?story.state.quest.completed.length+(story.state.radio?.chapter||0):step()
-  const total=story.state?17:5
+  const total=story.state?5+(story.book?.chapterCount??12):5
   $('pausePhase').textContent=(story.state?'Chapters':'Village jobs')+'   /   '+count+' of '+total+' complete'
   $('pauseMeter').style.setProperty('--total',total)
   $('pauseMeter').style.setProperty('--completed',count/total)
@@ -163,7 +163,6 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  }
  // Native dialog keyboard handling takes precedence over driving and shop keys.
  addEventListener('keydown',event=>{
-  if(document.getElementById('playerAccount')?.open)return
   if($('playerAccount')?.open)return
   if(guide.open){event.stopPropagation();return}
   if(!atTitle()&&!menu.open)return

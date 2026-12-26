@@ -48,15 +48,143 @@ function hidden(camera,p,rx,rz){
  return false
 }
 
+// Geometry and tint stay together when partitioning an opaque batch. All
+// instances remain in the buffer for mirrors, photo mode and later passes.
+function swapRows(attribute,i,j){
+ const a=attribute.array,n=attribute.itemSize
+ for(let k=0;k<n;k++){
+  const x=i*n+k,y=j*n+k,t=a[x]
+  a[x]=a[y];a[y]=t
+ }
+}
+
+function patch(mesh){
+ const bounds=[],g=mesh.geometry
+ mesh.computeBoundingSphere()
+ const pad=g.userData.tileSize ? .65 : g.userData.groundCover ? .32 : .01
+ mesh.boundingSphere.radius+=pad
+ for(let i=0;i<mesh.count;i++){
+  mesh.getMatrixAt(i,matrix)
+  const b=g.boundingSphere.clone().applyMatrix4(matrix)
+  b.radius+=pad
+  bounds.push(b)
+ }
+ return {mesh,bounds}
+}
+function trim({mesh,bounds},view,sunView,fall){
+ let n=0,changed=false
+ const shadow=fall&&mesh.castShadow
+ for(let i=0;i<bounds.length;i++){
+  const b=bounds[i]
+  if(!view.intersectsSphere(b)&&(!shadow||!sunView.intersectsSphere(b)||
+     outside(view,b,Math.max(0,b.center.y+b.radius+8)*fall)))continue
+  if(i!==n){
+   bounds[i]=bounds[n];bounds[n]=b
+   swapRows(mesh.instanceMatrix,i,n)
+   if(mesh.instanceColor)swapRows(mesh.instanceColor,i,n)
+   changed=true
+  }
+  n++
+ }
+ if(changed){
+  mesh.instanceMatrix.needsUpdate=true
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+ }
+ mesh.count=n
+}
+
+// The terrain and road are row-major grids. Clip only complete strips,
+// preserving their shared vertices, original normals and both edge rows.
+export function terrainRange(mesh,rows,cols){
+ const g=mesh.geometry,p=g.attributes.position,v=new T.Vector3(),strips=[]
+ for(let i=0;i<rows;i+=12){
+  const last=Math.min(i+12,rows),box=new T.Box3()
+  for(let j=i*(cols+1);j<(last+1)*(cols+1);j++)box.expandByPoint(v.fromBufferAttribute(p,j))
+  strips.push({box,start:i*cols*6,end:last*cols*6})
+ }
+ const frustum=new T.Frustum()
+ mesh.onBeforeRender=(renderer,scene,camera)=>{
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  let start=g.index.count,end=0
+  for(const s of strips)if(frustum.intersectsBox(s.box)){
+   start=Math.min(start,s.start);end=s.end
+  }
+  g.setDrawRange(start,Math.max(0,end-start))
+ }
+ mesh.onAfterRender=()=>g.setDrawRange(0,Infinity)
+}
+
+// Material islands in an individual rigid part can share one draw. Store
+// the original linear albedo, metalness and roughness on the vertices. Keep
+// glass, lamps, mapped finishes and dent-exempt fabrics independent.
+function batchTrim(root){
+ const parents=[]
+ root.traverse(o=>{
+  if(o.isGroup&&/^(Cabin|Card|Rim|Front_trim|Forged)/.test(o.name))parents.push(o)
+ })
+ const allowed=/^(Graphite|Inlay|Piping|Satin nickel|Polished alloy|Obsidian|Amber)$/
+ const shared=new Map()
+ for(const parent of parents){
+  const pieces=parent.children.filter(o=>{
+   const m=o.material
+   return o.isMesh&&o.castShadow&&o.visible&&o.geometry.index&&o.geometry.attributes.normal&&
+    !o.children.length&&!o.morphTargetInfluences&&m.isMeshStandardMaterial&&allowed.test(m.name)&&
+    !m.map&&!m.normalMap&&!m.metalnessMap&&!m.roughnessMap&&!m.transparent&&!m.vertexColors&&
+    !m.emissive.getHex()&&!m.alphaTest&&!m.displacementMap&&m.shadowSide==null
+  })
+  if(pieces.length<2||pieces.some(o=>o.material.side!==pieces[0].material.side))continue
+  const g=new T.BufferGeometry(),v=new T.Vector3(),normal=new T.Matrix3()
+  const size=pieces.reduce((n,o)=>n+o.geometry.attributes.position.count,0)
+  const points=new Float32Array(size*3),normals=new Float32Array(size*3)
+  const colors=new Float32Array(size*3),finish=new Float32Array(size*2),indices=[]
+  let offset=0
+  for(const o of pieces){
+   o.updateMatrix()
+   normal.getNormalMatrix(o.matrix)
+   const a=o.geometry.attributes,m=o.material
+   for(let i=0;i<a.position.count;i++){
+    const j=offset+i
+    v.fromBufferAttribute(a.position,i).applyMatrix4(o.matrix).toArray(points,j*3)
+    v.fromBufferAttribute(a.normal,i).applyNormalMatrix(normal).toArray(normals,j*3)
+    m.color.toArray(colors,j*3)
+    finish[j*2]=m.roughness;finish[j*2+1]=m.metalness
+   }
+   for(const i of o.geometry.index.array)indices.push(i+offset)
+   offset+=a.position.count
+   parent.remove(o)
+  }
+  for(const [id,attribute] of Object.entries({position:points,normal:normals,color:colors,finish}))
+   g.setAttribute(id,new T.BufferAttribute(attribute,id==='finish'?2:3))
+  g.setIndex(indices)
+  const {side,envMapIntensity}=pieces[0].material
+  if(!shared.has(side)){
+   const m=new T.MeshStandardMaterial({name:'Interior trim',vertexColors:true,side,envMapIntensity})
+   m.onBeforeCompile=s=>{
+    s.vertexShader='attribute vec2 finish; varying vec2 surfaceRM;\n'+s.vertexShader
+     .replace('#include <begin_vertex>','#include <begin_vertex>\n surfaceRM=finish;')
+    s.fragmentShader='varying vec2 surfaceRM;\n'+s.fragmentShader
+     .replace('#include <roughnessmap_fragment>','float roughnessFactor=surfaceRM.x;')
+     .replace('#include <metalnessmap_fragment>','float metalnessFactor=surfaceRM.y;')
+   }
+   shared.set(side,m)
+  }
+  const trim=new T.Mesh(g,shared.get(side))
+  trim.name='Trim';trim.castShadow=trim.receiveShadow=true
+  parent.add(trim)
+ }
+}
+
 export function visibility(scene,sun,cars,people){
+ for(const car of cars)batchTrim(car)
  const skipped=[],view=new T.Frustum(),stock=[],tiles=[]
  const hide=o=>{skipped.push(o);o.visible=false}
- const restore=()=>{for(const o of skipped)o.visible=true;skipped.length=0}
+ const restore=()=>{
+  for(const o of skipped)o.visible=true
+  skipped.length=0
+  for(const {mesh,bounds} of tiles)mesh.count=bounds.length
+ }
  function register(o){
-  if(o.isInstancedMesh&&o.geometry.userData.tileSize){
-   o.computeBoundingSphere()
-   tiles.push(o)
-  }
+  if(o.isInstancedMesh&&o.count>1&&!o.material.transparent)tiles.push(patch(o))
   if(o.isGroup&&/^(Cow|Sheep|Dog|Hare|Dove) /.test(o.name))stock.push(o)
  }
  scene.children.forEach(register)
@@ -79,13 +207,23 @@ export function visibility(scene,sun,cars,people){
   }
   for(const o of stock)test(o,2,.8,Math.max(2.3,o.position.y+1))
   for(const o of people.children)test(o,2,1,2.7)
+  for(const o of scene.children)if(o.name.startsWith('Radio Ura · '))test(o,2,1,2.7)
   for(const o of cars)test(o,3.6,1,2.8,true)
   traffic??=scene.getObjectByName('Road traffic')
   if(traffic)for(const o of traffic.children)test(o,3.6,1,2.8,true)
-  if(shadow)for(const o of tiles){
-   if(!o.visible||!o.castShadow)continue
-   sphere.copy(o.boundingSphere);sphere.radius+=.6
-   if(outside(view,sphere,28*fall))hide(o)
+  if(shadow){
+   sun.updateMatrixWorld()
+   sun.target.updateMatrixWorld()
+   sun.shadow.updateMatrices(sun)
+  }
+  const sunView=sun.shadow.getFrustum()
+  for(const tile of tiles){
+   const o=tile.mesh
+   if(!o.visible)continue
+   if(!view.intersectsSphere(o.boundingSphere)&&
+     !(shadow&&o.castShadow&&sunView.intersectsSphere(o.boundingSphere))){hide(o);continue}
+   trim(tile,view,sunView,fall)
+   if(!o.count)hide(o)
   }
  }
  return {prepare,restore}

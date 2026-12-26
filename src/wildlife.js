@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {angle,ground,clamp,damp,mix,smooth,PI,sin,cos,hypot} from './layout.js'
+import {angle,ground,clamp,smooth,PI,sin,cos,hypot} from './layout.js'
 import {contact} from './detail.js'
 
 const V=T.Vector3
@@ -36,7 +36,7 @@ function coat(hare){
  return m
 }
 
-export function wildlife(scene,library){
+export function wildlife(scene,library,postTops){
  const materials={Dove:coat(false),Hare:coat(true)}
  function animal(kind,id,scale){
   const group=new T.Group(),parts={}
@@ -55,12 +55,13 @@ export function wildlife(scene,library){
   return {group,parts,shade}
  }
  // Each route has two landing sites and a clear path between them.
+ const post=(x,z)=>postTops.get(x.toFixed(2)+','+z.toFixed(2)).toArray()
  const routes=[
-  [[-2.68,.014,1.64],[5.4,2.41,-3.99],2.21],
-  [[-1.78,.014,1.25],[5.4,2.41,3.99],2.03],
-  [[-3.48,.014,1.01],[-5.8,1.139,9],1.62],
-  [[16,1.31,3.22],[24.88,1.31,11],1.94],
-  [[30,1.31,4.66],[16,1.31,9.88],2.5]
+  [[-1.44,.01,2.21],[5.4,2.41,-3.99],2.21],
+  [[-.72,.01,1.48],[5.4,2.41,3.99],2.03],
+  [[-4.04,.01,1.34],[-5.8,1.126,9],1.62],
+  [post(16,3.22),post(24.88,11),1.94],
+  [post(30,4.66),post(16,9.88),2.5]
  ]
  const birds=routes.map(([a,b,duration],i)=>{
   const v=animal('Dove',i,1.05+.055*sin(i*1.8))
@@ -123,7 +124,8 @@ export function wildlife(scene,library){
    const foot=side<0?g.FootL:g.FootR
    foot.rotation.x=-spread*1.51+peck*.31
   }
-  shade.visible=b.flight<0
+  shade.rotation.x=-PI/2-o.rotation.x
+  shade.visible=b.flight<0&&p.y<.1
   o.userData.action=b.flight>=0?'flight':peck>.1?'peck':'rest'
  }
  function hare(a,t,dt,focus){
@@ -161,7 +163,8 @@ export function wildlife(scene,library){
    hind.rotation.x=-.71*stretch-.18*sprint
    front.rotation.x=.76*stretch+.19*sprint
   }
-  shade.position.y=.025-lift;shade.material.opacity=.72-lift*1.8
+  shade.rotation.x=-PI/2-o.rotation.x
+  shade.position.y=(.025-lift)/o.scale.y;shade.material.opacity=.72-lift*1.8
   o.userData.action=a.run>=0?'bound':nibble>.33?'graze':'watch'
  }
  return (t,dt,focus,rain,night)=>{

@@ -150,7 +150,8 @@ export function fleet(scene,w,ground) {
       car.goal=id===localDriver ? null : v.pose
       if(car.goal){
         car.model.cabin.speed=v.pose.speed||0
-        car.model.cabin.steer=0;car.model.cabin.braking=false
+        if(snap)car.model.cabin.steer=0
+        car.model.cabin.braking=false
       }
       if(snap) {
         car.model.position.set(v.pose.x,ground(v.pose.x,v.pose.z)+.025,v.pose.z)
@@ -165,7 +166,13 @@ export function fleet(scene,w,ground) {
       const p=model.position
       p.x+=(goal.x-p.x)*k; p.z+=(goal.z-p.z)*k
       p.y=ground(p.x,p.z)+.025
-      model.rotation.y+=angle(model.rotation.y,goal.yaw)*k
+      // Campaign packets carry heading and speed. Estimate steering from
+      // the interpolated arc so remote hands also follow the wheel.
+      const turn=angle(model.rotation.y,goal.yaw)*k
+      model.rotation.y+=turn
+      const speed=goal.speed||0
+      const steering=Math.abs(speed)<.65||!dt?0:T.MathUtils.clamp(Math.atan(2.6*turn/(dt*speed))/.36,-1,1)
+      model.cabin.steer=T.MathUtils.damp(model.cabin.steer,steering,7,dt)
       for(const wheel of wheels) wheel.rotation.x-=dt*(goal.speed||0)/(wheel.userData.radius||.367)
     }
   }

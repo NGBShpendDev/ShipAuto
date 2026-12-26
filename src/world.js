@@ -7,7 +7,7 @@ import {collection,reflectVillage} from './collection.js'
 import {finishFleet,rainFilm} from './finishes.js'
 import {wildlife} from './wildlife.js'
 import {herd} from './livestock.js'
-import {visibility} from './visibility.js'
+import {visibility,terrainRange} from './visibility.js'
 import {puddleView} from './optics.js'
 import {verge} from './verge.js'
 import {mahalla,masonry,glazing} from './mahalla.js'
@@ -56,7 +56,8 @@ export async function world(scene,renderer,low){
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`}))
- sky.renderOrder=-10;scene.add(sky)
+ // Let depth testing reject hidden sky pixels before sampling the panorama.
+ sky.renderOrder=1000;scene.add(sky)
  const env=document.createElement('canvas');env.width=1024;env.height=512;env.getContext('2d').drawImage(tex.sky.image,0,0,1024,512)
  scene.environment=new T.CanvasTexture(env);scene.environment.mapping=T.EquirectangularReflectionMapping;scene.environment.colorSpace=T.SRGBColorSpace;scene.environmentIntensity=.39
  const nightFog=new T.Color(0x182943),dusk=new C(0xffcc94),moon=new C(0x99b7f8),overcast=new C(0xe2efff)
@@ -103,6 +104,7 @@ export async function world(scene,renderer,low){
   }
   mat.vertexColors=true;g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
   const groundMesh=mesh(g,mat,0,0,0)
+  if(rows>100)terrainRange(groundMesh,rows,cols)
   surfaces.push(groundMesh)
   return groundMesh
  }
@@ -190,6 +192,7 @@ export async function world(scene,renderer,low){
   }
  }
  mesh(mergeGeometries(wires),black,0,0,0)
+ const postTops=new Map()
  const timbers=[],plank=mats.oak.clone()
  plank.color.setHex(0xbdb1a0)
  for(let [x,z,n,dir] of [[16,1,6,0],[16,11,7,1],[30,-2,6,0],[-29,15,8,1],[16,-53,9,0],[-34,-53,12,0]]){
@@ -198,6 +201,8 @@ export async function world(scene,renderer,low){
    const y=ground(X,Z),lean=(rnd()-.5)*.1
    const post=texturedBox(plank,X,y+.62,Z,.143,1.34+lean,.156)
    post.rotation.set(.4*lean,X*.26,lean);timbers.push(post)
+   const tip=new V(0,.67+lean*.5,0).applyEuler(post.rotation).add(post.position)
+   postTops.set(X.toFixed(2)+','+Z.toFixed(2),tip)
    if(i===n-1)continue
    const rise=ground(X+dir*2.22,Z+(1-dir)*2.22)-y
    for(let h of [.54,.98]){
@@ -241,7 +246,7 @@ export async function world(scene,renderer,low){
   for(const tile of tiles.values())instance(g,m,tile)
  }
  const stock=herd(animals.scene,scene,rnd)
- const meadow=wildlife(scene,fauna.scene)
+ const meadow=wildlife(scene,fauna.scene,postTops)
  const weather=sky.material.uniforms
  const culling=visibility(scene,sun,cars,cast.people.group)
  const pool=puddleView(renderer,scene,low,weather.rain,surfaces,culling)

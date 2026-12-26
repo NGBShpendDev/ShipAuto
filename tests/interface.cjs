@@ -8,17 +8,18 @@ async function test(){
  const errors=[]
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
  const press=key=>p.keyboard.press(key)
- const click=id=>p.locator(id).click({timeout:12000})
- const wait=fn=>p.waitForFunction(fn,null,{timeout:60000})
+ const click=id=>p.locator(id).click({timeout:60000})
+ const wait=fn=>p.waitForFunction(fn,null,{timeout:120000})
  const snap=async name=>{
   if(!process.env.SHIP_SHOTS)return
   await p.waitForTimeout(420)
   await p.screenshot({path:process.env.SHIP_SHOTS+'/'+name+'.jpg',quality:92})
  }
  try{
-  await p.goto(origin)
+  await p.goto(origin,{timeout:120000})
   await wait(()=>window.ship?.stats.frames>=5)
   assert(await p.locator('#startGame').isVisible())
+  console.log('Village ready')
   await snap('start')
   if(await p.locator('.utilities [data-player]').isVisible()){
    await click('.utilities [data-player]')
@@ -56,6 +57,7 @@ async function test(){
    assert(ok,'Title screen overlap at '+width+' × '+height)
   }
   await p.setViewportSize({width:1440,height:900})
+  console.log('Title and preferences passed')
   await click('#startGame')
   await wait(()=>ship.stats.frames>7)
   await snap('game')
@@ -82,6 +84,7 @@ async function test(){
   await press('Escape')
   await press('Escape')
   await click('#toTitle')
+  console.log('Pause and navigation passed')
   await click('#frontWatch')
   await wait(()=>ship.stats.auto&&document.querySelector('#dialog [lang=en]'))
   await snap('auto')

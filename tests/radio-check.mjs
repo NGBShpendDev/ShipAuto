@@ -12,7 +12,7 @@ try{
   })
   server.once('exit',()=>reject(Error('Game server stopped before listen')))
  })
- const scenarios=['touring','radio','radio-story','touring-cities','life']
+ const scenarios=process.argv.includes('streets')?['streets']:['touring','radio','radio-story','touring-cities','life']
  for(const script of scenarios.filter(s=>process.argv.length===2||process.argv.slice(2).includes(s))){
   const child=spawn(process.execPath,['tests/'+script+'.cjs'],{cwd,env:{...process.env,PORT:port},stdio:'inherit'})
   const [code]=await once(child,'exit')

@@ -1,5 +1,5 @@
 // Measure presented gameplay frames at full drawing-buffer resolution.
-// Run with PORT=4268 node tests/framebudget.cjs and a running workspace server.
+// Run with PORT=4269 node tests/framebudget.cjs and a running workspace server.
 const {chromium}=require('playwright')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
@@ -10,9 +10,18 @@ fs.mkdirSync(out,{recursive:true})
  try{
  const page=await b.newPage({viewport:{width:2560,height:1440},deviceScaleFactor:1})
  const errors=[]
+ page.on('response',r=>{if(r.status()>=400)console.error(r.status(),r.url())})
  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
  page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(-900));errors.push(m.text().slice(0,160))}})
- await page.goto('http://127.0.0.1:'+(process.env.PORT||4268)+'/')
+ if(process.env.REFERENCE){
+  // Replay the very same workspace and actors without visibility optimizations.
+  assert(process.env.FRAMES,'Choose a separate FRAMES folder for the reference pass')
+  await page.route('**/src/visibility.js',r=>r.fulfill({contentType:'text/javascript',
+   body:'export function terrainRange(){}; export function visibility(){return {prepare(){},restore(){}};}; export function batchShadows(){}'}))
+ }
+ await page.goto('http://127.0.0.1:'+(process.env.PORT||4269)+'/')
+ await page.waitForFunction(()=>window.ship?.stats.frames>=4,null,{timeout:120000})
+ await page.keyboard.press('w')
  await page.waitForFunction(()=>window.ship?.stats.frames>55,null,{timeout:120000})
  const info=await page.evaluate(()=>{
   const {renderer:r,scene:s}=ship,gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
@@ -64,10 +73,14 @@ fs.mkdirSync(out,{recursive:true})
  await page.evaluate(()=>ship.p.set(10,0,6))
  await page.waitForTimeout(900)
  await measure('Street')
- await page.keyboard.press('t');await page.keyboard.press('n')
+ await page.keyboard.press('n')
+ await page.waitForFunction(()=>ship.stats.life.night)
+ await page.waitForTimeout(350)
+ if(!await page.evaluate(()=>ship.stats.wet))await page.keyboard.press('t')
  await page.waitForTimeout(2400)
+ assert(await page.evaluate(()=>ship.stats.wet&&ship.stats.night))
  await measure('NightRain')
- fs.writeFileSync(out+'/frames.json',JSON.stringify({info,log},null,2))
+ fs.writeFileSync(out+'/frames.json',JSON.stringify({reference:!!process.env.REFERENCE,info,log},null,2))
  assert.deepEqual(errors,[])
  }finally{await b.close()}
 })()

@@ -17,7 +17,7 @@ const publicOrigin=process.env.PUBLIC_ORIGIN||process.env.RENDER_EXTERNAL_URL||'
 if(publicOrigin&&(new URL(publicOrigin).origin!==publicOrigin||!publicOrigin.startsWith('https://')))throw Error('Expected a public HTTPS origin')
 if(process.env.RENDER&&!publicOrigin)throw Error('Missing Render public URL')
 const port=Number(process.env.PORT||4178)
-const host=process.env.HOST||(publicOrigin?'0.0.0.0':'127.0.0.1')
+const host=publicOrigin?'0.0.0.0':process.env.HOST||'127.0.0.1'
 const local=host==='127.0.0.1'
 const origins=publicOrigin?[publicOrigin]:local?['http://localhost:'+port,'http://127.0.0.1:'+port]:[]
 const rooms=new Map()

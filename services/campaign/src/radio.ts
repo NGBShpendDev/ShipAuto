@@ -238,11 +238,26 @@ function communityChapters(radio:Radio,base:Route[]):Route[]{
   const h=sponsor(radio,r.id),pledge=support(radio,h?.name)
   if(!h||!pledge)continue
   const stop=r.stops[0]!
-  const [en,sq]=h.replies[pledge.option]
+  const second=pledge.option===1
   r.brief=h.name+' · '+h.offers[pledge.option]+'. '+r.brief
-  // Preserve the original storm warning and all its story information.
-  const original=stop.line!
-  stop.line=r.id==='storm'?[original[0],original[1]+' '+en,original[2]+' '+sq]:[h.name,en,sq]
+  // At the handoff, show what changed since the player left the booth.
+  if(r.id==='signatures')stop.line=['Hava',
+   second?'The letters filled a whole page. We need a high roof to reach everyone.':'Half the village signed up over bread. Find us a roof high enough to reach them.',
+   second?'Letrat mbushën një faqe. Na duhet një çati e lartë që të na dëgjojnë të gjithë.':'Gjysma e fshatit u regjistrua te furra. Gjej një çati të lartë që të na dëgjojnë.']
+  if(r.id==='deadline')stop.line=['Besa',
+   second?'Luan just unplugged this battery at the terminal. We have an hour.':'The night shift left this battery next to the coffee pot. We have an hour.',
+   second?'Luani sapo e hoqi baterinë nga priza në stacion. Kemi një orë.':'Ndërrimi i natës la baterinë pranë kafesë. Kemi një orë.']
+  if(r.id==='faces')stop.line=h.name==='Besa'
+   ?['Besa',second?'Read the names under those photos. They all come here for coffee.':'Read the names in the margins. Every book has had three owners.',
+    second?'Lexo emrat nën fotografi. Të gjithë vijnë këtu për kafe.':'Lexo emrat në anë të faqeve. Çdo libër ka pasur tre pronarë.']
+   :['Rrahman',second?'Sage put the growers’ names on every crate. Read those out.':'The names on those seed packets go back three generations. Read them out.',
+    second?'Sage shënoi emrat e bujqve në çdo arkë. Lexoji në radio.':'Emrat në ato qese farash vijnë nga tri breza. Lexoji në radio.']
+  if(r.id==='reel')stop.line=['Teuta',
+   second?'We found these tapes under the chairs. Did everyone agree to go on air?':'We listened to the first tape together. Did everyone agree to go on air?',
+   second?'I gjetëm kasetat nën karrige. A pranuan të gjithë të dalin në radio?':'E dëgjuam kasetën e parë bashkë. A pranuan të gjithë të dalin në radio?']
+  if(r.id==='storm')r.stops[1]!.line=['Fadil',
+   second?'The repair crew left cable for you in the biscuit tin.':'The school driver hid the spare cable in that biscuit tin.',
+   second?'Ekipi i riparimit la kabllo për ty në kutinë e biskotave.':'Shoferi i shkollës e fshehu kabllon rezervë në kutinë e biskotave.']
  }
  if(!linked(radio))return base
  // The first host in each district owns its invitation, even when another joins later.

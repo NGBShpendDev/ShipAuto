@@ -1,3 +1,4 @@
+import {weaponPose} from './weaponPose.js'
 import {vehiclePose} from './vehiclePose.js'
 import {sampler} from './capture.js'
 import {maneuvers} from './maneuvers.js'
@@ -134,6 +135,7 @@ export function locomotion(seed=0,scale=1){
     }
     applyActions(frame,dt,state,speed,landed,launch,lead)
     if(state.passage)vehiclePose(frame,state.passage)
+    else if(state.weapon)weaponPose(frame,state.weapon)
     return frame
   }
 }

@@ -67,6 +67,8 @@ export function neighbourhood(body,ui,game,{track,clear,close,focus,render}){
  add(heading,'small','RADIO URA    /    '+day.phase.toUpperCase()+'    ·    '+day.display)
  add(heading,'h3',local.label)
  add(heading,'p',day.forecast+'   ·   Sound check 18:00 – 01:00')
+ const best=career.state.nightShows[city]
+ if(best)add(heading,'small','Best mix   '+best+' / 100   ·   '+(best>=70?'Station credit earned':'Target 70'))
  const actions=add(row,'div')
  if(desk&&day.open)button(actions,'Start sound check',()=>{
   body.replaceChildren()
@@ -89,10 +91,10 @@ export function neighbourhood(body,ui,game,{track,clear,close,focus,render}){
   add(body,'p','This session is running an older campaign service. Open Play ShipAuto Collection for neighbourhood projects.')
   return
  }
- const support=radio.support
+ const support=radio.support||[]
  const met=new Set(support.map(v=>hosts.find(h=>h.name===v.host).district))
  add(body,'h3','Sunday edition   ·   '+met.size+' / 3 districts')
- add(body,'p','Start one project per district to unlock two chapters after Radio Ura. Each project counts toward the local shuttle. Your choice is shared by the whole room.')
+ add(body,'p',(met.size===3?'Two extra chapters unlocked after Radio Ura.':'Start one project per district to unlock two chapters after Radio Ura.')+' Each project counts toward the local shuttle. Your choice is shared by the whole room.')
  const grid=add(body,'div','','badgeGrid')
  const priority=h=>h.name===focus?-5:h.district===city?-2:0
  for(const h of [...hosts].sort((a,b)=>priority(a)-priority(b))){

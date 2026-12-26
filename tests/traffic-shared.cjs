@@ -4,22 +4,24 @@ const fs=require('node:fs')
 const {randomBytes}=require('node:crypto')
 const url='http://127.0.0.1:'+(process.env.PORT||4178)+'/'
 ;(async()=>{
- const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-angle=metal','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']})
+ const browsers=[]
  try{
   const errors=[],room=randomBytes(12).toString('hex')
   const wait=(page,fn)=>page.waitForFunction(fn,null,{timeout:100000})
-  async function join(){
-   const page=await browser.newPage({viewport:{width:880,height:550}})
+  async function join(observer=false){
+   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-angle=metal','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']})
+   browsers.push(browser)
+   const page=await browser.newPage({viewport:observer?{width:1200,height:750}:{width:800,height:500}})
    page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
    page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,350))})
    await page.addInitScript(()=>localStorage.gumnshitaStep='1')
    assert.equal(await (await page.request.get(url+'src/game.js')).text(),fs.readFileSync('src/game.js','utf8'))
-   await page.goto(url+'?low#'+room)
+   await page.goto(url+(observer?'?play#':'?low#')+room)
    await wait(page,()=>window.ship?.stats.trafficShared&&ship.traffic?.tick)
    console.log('Connected at',await page.evaluate(()=>ship.traffic.tick))
    return page
   }
-  const a=await join(),b=await join()
+  const a=await join(),b=await join(true)
   await wait(a,()=>ship.stats.peers===1)
   await a.evaluate(()=>ship.p.set(2,0,1.75))
   await a.waitForTimeout(650)
@@ -61,11 +63,12 @@ const url='http://127.0.0.1:'+(process.env.PORT||4178)+'/'
    renderer.render(scene,cam)
    return renderer.domElement.toDataURL('image/jpeg',.95).split(',')[1]
   })
+  assert(shot.length>18000,'Missing spectator render')
   fs.writeFileSync('/tmp/sa-shared-crash.jpg',Buffer.from(shot,'base64'))
   await wait(b,()=>ship.traffic.cars.some(v=>v.crashes&&v.signal===0&&v.speed>0)||ship.traffic.cars.some(v=>v.crashes&&v.signal===0&&v.braking))
   await a.keyboard.press('g')
   await wait(b,()=>ship.cars[0].cabin.damage===0)
   assert.deepEqual(errors,[])
   console.log('Hazards, recovery and shared repair passed')
- }finally{await browser.close()}
+ }finally{await Promise.all(browsers.map(b=>b.close()))}
 })()
