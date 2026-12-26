@@ -196,16 +196,16 @@ export function fitCar(car,title){
 // Pool the two beams across the fleet so switching cars never changes the shader.
 export function beams(scene){
  const pair=[-1,1].map(()=>{
-  const light=new T.SpotLight(0xffedd1,0,47,.43,.61,1.36)
+  const light=new T.SpotLight(0xffedd1,0,88,.54,.85,.9)
   scene.add(light,light.target)
   return light
  })
  return car=>pair.forEach((light,i)=>{
-  light.intensity=car?295:0
+  light.intensity=car?150:0
   if(!car)return
   const s=i?1:-1,{x,y}=car.cabin
   car.localToWorld(light.position.set(s*x,y,-1.97))
-  car.localToWorld(light.target.position.set(s*1.78,-.65,-17))
+  car.localToWorld(light.target.position.set(s*1.6,-.6,-21))
  })
 }
 

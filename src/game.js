@@ -530,11 +530,23 @@ function controls(code){
   if(abs(c.speed)>1.5)return message('Stop to open the doors.',2)
   if(guns.active)c.toggleDoor()
   else transition.toggle(v,riding)
- }else c.lights=!c.lights
+ }else{c.lights=!c.lights;autoLit=null}
  syncControls(v)
+}
+// Headlights come on once when the driver meets the dark, and go off by day
+// only if they came on by themselves. L always has the last word.
+let dim=false,dimCar=null,autoLit=null
+function autoLights(){
+ dim=w.sky.material.uniforms.practicals.value>(dim?.45:.6)
+ const now=riding&&driver&&dim?car:null
+ if(now===dimCar)return
+ if(now&&!now.cabin.lights){now.cabin.lights=true;autoLit=now;syncControls(now)}
+ else if(!now&&riding&&driver&&autoLit===car){car.cabin.lights=false;autoLit=null;syncControls(car)}
+ dimCar=now
 }
 function updateCars(dt){
  damage.tick(dt)
+ autoLights()
  let lit=null
  for(const v of garage){
   if(!v.visible)continue

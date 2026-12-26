@@ -5,6 +5,20 @@ const finishes = {
   stucco:[.9,0,4], tile:[.78,0,3.2], oak:[.77,0,2], grass:[.97,0,9],
   dust:[.95,0,7], bark:[.98,0,2], type:[.62,0,1]
 }
+// Terrain quads do not share corners. Average their normals where they meet,
+// otherwise every four-metre face catches the low sun as a separate plate.
+export function roll(geo){
+  const {position:p,normal:n}=geo.attributes,joined=new Map(),keys=[]
+  for(let i=0;i<p.count;i++){
+    const key=keys[i]=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*100)).join()
+    const sum=joined.get(key)??joined.set(key,[0,0,0]).get(key)
+    sum[0]+=n.getX(i);sum[1]+=n.getY(i);sum[2]+=n.getZ(i)
+  }
+  for(let i=0;i<p.count;i++){
+    const [x,y,z]=joined.get(keys[i]),l=Math.hypot(x,y,z)
+    if(l>.01)n.setXYZ(i,x/l,y/l,z/l)
+  }
+}
 export function workshop(T,root) {
   const mats={}, tasks=[], colors={}, copies=new Map()
   let batch, origin=[0,0,0], co=1, si=0, seed=27183
@@ -111,6 +125,7 @@ export function workshop(T,root) {
       if(p.uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(p.uv,2))
       geo.setIndex(p.ix)
       geo.computeVertexNormals()
+      if(k==='grass'&&!placements)roll(geo)
       const mat=material(k)
       const mesh=placements?new T.InstancedMesh(geo,mat,placements.length):new T.Mesh(geo,mat)
       if(placements)placements.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))

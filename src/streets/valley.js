@@ -209,17 +209,21 @@ export function countryside(root,world,uniforms,low){
 // directions. Mip the rows out at grazing angles to keep them stable in motion.
 export function furrows(m){
  const base=m.onBeforeCompile
- m.customProgramCacheKey=()=>'east-meadow-rows'
+ m.customProgramCacheKey=()=>'east-meadow-rows-2'
  m.onBeforeCompile=(s,r)=>{
   base(s,r)
-  s.vertexShader='varying float elevation;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nelevation=position.y;')
-  s.fragmentShader='varying float elevation;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+  s.vertexShader='varying float elevation,level;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nelevation=position.y;level=normal.y;')
+  s.fragmentShader='varying float elevation,level;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
    vec2 parcel=soil/vec2(52.,36.)+vec2(0.,204./36.);
    vec2 idx=floor(parcel);
    vec2 inside=abs(fract(parcel)-.5);
    float cropMask=smoothstep(.0,.066,.5-max(inside.x,inside.y));
    float eastPlot=step(1.,mod(idx.x+3.*idx.y,4.));
    float cultivate=cropMask*eastPlot*smoothstep(.13,.64,elevation);
+   // Nobody ploughs the ridge. Steep and high ground returns to rough pasture and scrub.
+   cultivate*=(1.-smoothstep(6.,10.,elevation))*smoothstep(.86,.95,level);
+   float scrub=smoothstep(7.,17.,elevation)*smoothstep(.34,.6,texture2D(mineralMap,soil*.021).a+.16*sin(soil.x*.11+2.*sin(soil.y*.07)));
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.41,.53,.45),scrub);
    vec2 axis=mod(idx.y,2.)<1.?vec2(.976,.21):vec2(-.14,.99);
    float stripe=dot(soil,axis)+.083*sin(dot(soil,axis.yx)*.24);
    float rows=sin(7.8*stripe);

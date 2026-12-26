@@ -30,6 +30,38 @@ async function load(id,low){
  if(!/[RN]$/.test(id))t.colorSpace=T.SRGBColorSpace
  t.anisotropy=4
 }
+// The outer meadow climbs as it leaves the playable ground.
+function horizonGround(x,z){
+ const v=Math.sqrt(max(0,-305-z)/325)
+ return ground(x,z)+v*(12+9*sin(.042*x)*cos(.035*z))
+}
+function hipRoof(){
+ const g=new T.BufferGeometry(),eave=[[-.5,0,.5],[.5,0,.5],[.5,0,-.5],[-.5,0,-.5]],a=[0,1,.2],b=[0,1,-.2]
+ const [p,q,r,s]=eave
+ g.setAttribute('position',new T.Float32BufferAttribute([p,q,a, q,r,b,q,b,a, r,s,b, s,p,a,s,a,b, p,s,r,p,r,q].flat(),3))
+ g.computeVertexNormals()
+ return g
+}
+function farWindows(m,lamps){
+ m.customProgramCacheKey=()=>'far-quarter'
+ m.onBeforeCompile=s=>{
+  s.uniforms.farLamps=lamps
+  s.vertexShader='varying vec3 farPos,farFace;varying float farTop;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   farPos=(instanceMatrix*vec4(position,1.)).xyz;farFace=normal;
+   farTop=(.5-position.y)*length(instanceMatrix[1].xyz);`)
+  s.fragmentShader='uniform float farLamps;varying vec3 farPos,farFace;varying float farTop;\n'+s.fragmentShader
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    float along=abs(farFace.x)>.5?farPos.z:farPos.x;
+    vec2 bay=vec2(along/2.7,farTop/3.);
+    vec2 pane=abs(fract(bay)-.5),soft=fwidth(bay)+.02;
+    vec2 cut=1.-smoothstep(vec2(.2,.25)-soft,vec2(.2,.25)+soft,pane);
+    float farPane=cut.x*cut.y*step(abs(farFace.y),.5);
+    float lived=smoothstep(.76,1.,fract(sin(dot(floor(bay),vec2(12.7,71.3))+floor(farPos.z*.05)*3.1)*4371.3));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.085,.1),farPane*.8)*(1.-.45*farLamps);`)
+   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    totalEmissiveRadiance+=vec3(1.,.58,.25)*farPane*lived*farLamps*2.2;`)
+ }
+}
 export async function world(scene,renderer,low,onLoad){
  const maps={stone:3.2,brick:2.6,tile:2.7,oak:2.5,lime:3.4,grass:6.1,road:4.5,dust:3.4,court:2.38}
  const ids=['tree','flag','sky','alps','bark','leaf','fir',...Object.keys(maps).flatMap(k=>[k,k+'N',k+'R'])]
@@ -303,10 +335,17 @@ export async function world(scene,renderer,low,onLoad){
   return o.geometry.applyMatrix4(o.matrix)
  }))
  mesh(rails,plank,0,0,0).castShadow=true
- const distant=solid(0xb5aba0)
+ // The far quarter is a skyline of tiled roofs. Its windows come from the shader.
+ const distant=solid(0xb3a796,{roughness:.95}),farRoof=solid(0x9a5a43,{roughness:.9})
+ farWindows(distant,sky.material.uniforms.practicals)
+ const farWall=new T.BoxGeometry(),hip=hipRoof()
+ farWall.userData.distant=hip.userData.distant=true
  for(let i=0;i<130;i++){
-  const x=rnd()*230-123,z=-280-rnd()*60,h=7+Math.pow(rnd(),3)*39
-  box(distant,x,h/2-3,z,5+rnd()*9,h,6+rnd()*12,0,0,0,new C().setScalar(.38+rnd()*.6))
+  const x=rnd()*230-123,z=-280-rnd()*60,h=5.4+3*Math.round(Math.pow(rnd(),2.2)*4)
+  const w=7+rnd()*7,d=7+rnd()*8,tone=rnd(),y=horizonGround(x,z)
+  const shade=new C().setHSL(.075+.03*Math.sin(i*2.7),.12+.16*tone,.5+.3*tone)
+  put(farWall,distant,x,y+h/2-1,z,w,h+2,d,0,0,0,shade)
+  put(hip,farRoof,x,y+h,z,w+1,1.5+w*.16,d+1,0,0,0,new C().setScalar(.68+.4*tone))
  }
  const detail=dress({mesh,box,put,tex,mats,wood,iron,black,cream,solid,rnd,scene,sign})
  const breeze={value:0}

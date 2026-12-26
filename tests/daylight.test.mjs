@@ -92,3 +92,16 @@ test('window gardens stay on their facade and the flower batch follows the playe
  loggias(home,[],g,g,{},true)
  assert.equal(home.getObjectByName('Gallery · ivy and geraniums').count,18)
 })
+
+test('hill faces share one normal where their corners meet',async()=>{
+ const {roll}=await import('../districts/gjlian/geometry.js')
+ const g=new T.BufferGeometry()
+ // Two separate slopes meeting along x=0.
+ g.setAttribute('position',new T.Float32BufferAttribute([-4,0,4,0,2,4,0,2,0, 0,2,4,4,0,4,0,2,0],3))
+ g.computeVertexNormals()
+ const n=g.attributes.normal
+ assert(Math.abs(n.getX(1)-n.getX(3))>.5)
+ roll(g)
+ assert(Math.abs(n.getX(1)-n.getX(3))<1e-6&&Math.abs(n.getX(1))<1e-6)
+ assert(n.getY(1)>.99&&n.getX(0)<-.1&&n.getX(4)>.1)
+})
