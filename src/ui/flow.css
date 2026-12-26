@@ -5,7 +5,7 @@
  --shell:linear-gradient(120deg,#182b37,#0a131c 68%)
 }
 #loading.ready .loadTray{display:none}
-#loading:not(.ready) .frontArt{background-image:url(../../assets/title.webp);background-size:cover;background-position:72% 50%}
+#loading:not(.ready) .frontArt{animation-play-state:paused;background-image:url(../../assets/title.webp);background-size:cover;background-position:72% 50%}
 body:not(.atTitle) #loading:not(.ready) .frontFocus{left:var(--edge)}
 #loading:not(.ready) #frontActions{display:none}
 .loadTray{position:absolute;left:var(--edge);bottom:9dvh;width:min(36vw,56dvh,600px);color:var(--paper)}

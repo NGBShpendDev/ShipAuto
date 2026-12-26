@@ -1,3 +1,4 @@
+import {storage} from '../home/account.js'
 import {districts} from '../characters/collections.js'
 import {icon} from '../characters/icons.js'
 import {dyes,hairColors} from '../characters/catalog.js'
@@ -39,14 +40,14 @@ export function counter({el,stage,focus,store,data,onApply,close}){
   $('.heading').append(number)
   const note=document.createElement('div')
   note.className='shop-note'
-  note.textContent='Earn €1 per career XP · Each profile starts with €500'
+  note.textContent=storage.wallet?'Cash · H → Work for jobs and banking':'Earn €1 per career XP · Each profile starts with €500'
   $('.actions').after(note)
   const palette=document.createElement('div')
   palette.className='swatches'
   if(barber)$('.subnav').after(palette)
-  let lastItem
+  let lastItem,busy=false
   function render(){
-    const income=store.xp(),funds=balance(customer(),income)
+    const income=store.xp(),funds=storage.wallet?.cash??balance(customer(),income)
     const rows=$('.rows'),savedScroll=rows.scrollTop
     const item=catalog[tab][index],equipped=current(data)
     const previous=document.activeElement?.dataset.do
@@ -77,7 +78,7 @@ export function counter({el,stage,focus,store,data,onApply,close}){
     el.toggleAttribute('data-short',price>funds)
     if(stage.walk)$('[data-do=walk]').disabled=same
     pay.textContent=price>funds?'Need €'+(price-funds)+' more':price?'Buy & wear · €'+price:same?'Equipped':barber?'Apply style':'Wear now'
-    $('[role=status]').textContent=price>funds?'Complete jobs or drive to earn more.':price?'€'+(funds-price)+' left after purchase'+(item.color?' · Unlocks '+finishes[item.color-baseDyes]+' dye':''):barber?'Your hat comes off for styling.':'Already in your wardrobe.'
+    $('[role=status]').textContent=price>funds?(storage.wallet?'Withdraw funds or take a job in H → Work.':'Complete jobs or drive to earn more.'):price?'€'+(funds-price)+' left after purchase'+(item.color?' · Unlocks '+finishes[item.color-baseDyes]+' dye':''):barber?'Your hat comes off for styling.':'Already in your wardrobe.'
     if(!barber&&item!==lastItem){
       const closeup=['hat','glasses','ears','neck','wrist','pack'].includes(item.icon)
       focus(closeup?'face':'full')
@@ -96,7 +97,8 @@ export function counter({el,stage,focus,store,data,onApply,close}){
   }
   select(categories.includes(store.tab)?store.tab:tab)
   if(store.index!=null){index=store.index;render()}
-  return (action,key)=>{
+  return async(action,key)=>{
+    if(busy)return
     if(action==='walk'){
       stage.walk({tab,index,item:catalog[tab][index]})
       return close()
@@ -111,15 +113,25 @@ export function counter({el,stage,focus,store,data,onApply,close}){
       render()
     }
     if(action==='purchase'&&!pay.disabled){
-      const name=catalog[tab][index].name
+      const {name,id,price}=catalog[tab][index]
       let next
       try{
-        next=checkout(data,store.xp(),store.kind,tab,index,tint,store.city)
+        next=checkout(data,store.xp(),store.kind,tab,index,tint,store.city,storage.wallet?.cash)
+        if(storage.wallet&&price&&!owns(customer(),id)){
+          busy=pay.disabled=true
+          pay.textContent='Processing…'
+          await storage.trade('shop',id)
+        }
+        if(storage.wallet)for(const p of next.profiles)p.purchases=[...storage.wallet.items]
+        if(!el.isConnected)return
         saveProfiles(next)
-      }catch{
-        $('[role=status]').textContent='Unable to save. No charge made.'
+      }catch(e){
+        if(!el.isConnected)return
+        if(storage.wallet)customer().purchases=[...storage.wallet.items]
+        render()
+        $('[role=status]').textContent=storage.wallet?e.message:'Unable to save. No charge made.'
         return
-      }
+      }finally{busy=false}
       data=next
       onApply(next)
       stage.purchased?.(name)

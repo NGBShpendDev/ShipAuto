@@ -1,5 +1,6 @@
 // 64-unit paths shared by Radio Ura world signs and HUD markers.
 export const symbols={
+  street:'M24 19a8 8 0 0 1 16 0v11a8 8 0 0 1-16 0z M16 27v3a16 16 0 0 0 32 0v-3 M32 46v8 M23 54h18 M24 22h5m-5 6h5m6-6h5m-5 6h5',
   search:'M9 18h46v31H9z M10 19l22 17 22-17 M11 47l15-15m27 15L38 32',
   dial:'M10 22h44v28H10z M14 22L45 9 M17 30h29 M18 38h11m-11 5h11 M46 41a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
   photo:'M9 21h13l4-6h12l4 6h13v28H9z M42 35a10 10 0 1 0-20 0 10 10 0 1 0 20 0 M47 27h1',

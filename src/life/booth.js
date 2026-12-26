@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {joint,box,oval,ring,line,finish} from '../characters/shapes.js'
+import {transmitter} from './airwaves.js'
 import {booths} from './calendar.js'
 
 const brass=0xc8964e,oak=0x804327,ink=0x142426,linen=0xe9d8b9,rust=0xb63724,blue=0x276061
@@ -106,16 +107,18 @@ export function kiosk(scene){
  }
  placard(2.276,-.224,2.91,.42,0,152)
  placard(.46,.439,2.47,.69,172,488)
- let previous,city
+ let previous,city,pa
  const displays=new Map()
- function update(name,map,weather,visits,finale,p){
+ function update(name,map,weather,visits,finale,p,feature,live,t){
   const loc=booths[name]
   root.visible=Math.hypot(p.x-loc.x,p.z-loc.z)<83
   if(!root.visible)return
   if(city!==name){
    root.position.set(loc.x,map.ground(loc.x,loc.z),loc.z);root.rotation.y=loc.yaw;city=name
   }
-  const key=[name,weather.open,visits.map(v=>v.host+v.option),finale].join('/')
+  if(feature&&!pa)pa=transmitter(root)
+  pa?.(!!feature,live,t)
+  const key=[name,weather.open,visits.map(v=>v.host+v.option),finale,feature?.id,live].join('/')
   lamp.intensity=weather.night?14:weather.wet?6:1.8
   glow.emissiveIntensity=weather.open?1.7:.05
   if(key===previous)return
@@ -134,11 +137,11 @@ export function kiosk(scene){
   ctx.fillText('RADIO   /   URA',512,106)
   ctx.fillStyle='#fff1d0';ctx.fillRect(0,172,1024,340)
   ctx.fillStyle='#a63623';ctx.font='800 38px system-ui'
-  ctx.fillText(name.toUpperCase()+'    •    '+(finale?'SUNDAY EDITION':weather.open?'ON AIR':'18:00 – 01:00'),512,247)
+  ctx.fillText(name.toUpperCase()+'    •    '+(live?'LIVE    /    NË TRANSMETIM':finale?'SUNDAY EDITION':weather.open?'ON AIR':'18:00 – 01:00'),512,247)
   ctx.fillStyle='#12383a';ctx.font='850 78px system-ui'
-  ctx.fillText(visits.at(-1)?.label||'MIRË SE VINI',512,352,970)
+  ctx.fillText(feature?.title||visits.at(-1)?.label||'MIRË SE VINI',512,352,970)
   ctx.font='700 36px system-ui'
-  ctx.fillText(visits.length===2?visits[0].label+'   +   '+visits[1].label:'ZËRAT E LAGJES    /    01',512,432,950)
+  ctx.fillText(feature?feature.host+'    /    '+(live?'LISTENING PARTY':'EVERY HOUR'):visits.length===2?visits[0].label+'   +   '+visits[1].label:'ZËRAT E LAGJES    /    01',512,432,950)
   texture.needsUpdate=true
  }
  return {update,root}

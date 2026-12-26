@@ -11,6 +11,12 @@ export function front(city){
  const {x,z,yaw,label}=booths[city]
  return {x:x+1.95*Math.sin(yaw),z:z+1.95*Math.cos(yaw),title:label}
 }
+// Sunday can follow the valley and a street encore in older campaigns.
+export function sundayOnAir(radio){
+ if(!radio)return false
+ const end=radio.eastFirst?(radio.encoreFirst?23:22):14
+ return radio.chapter>=end&&radio.choices[radio.eastFirst?5:3]!==undefined
+}
 export const stamp=m=>[Math.floor(m/60),Math.floor(m%60)].map(n=>String(n).padStart(2,'0')).join(':')
 const times=[0,300,365,480,670,752,910,990,1060,1170,1260,1380,1440]
 export function clock(start=1122){

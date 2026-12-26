@@ -1,4 +1,6 @@
 import {playbackFrames} from './trafficFrames.js'
+import {boarding} from './boarding.js'
+import {serviceModel,serviceDetails} from './serviceVehicles.js'
 import {dressCar} from './commuterStyle.js'
 import {ride,flashing} from './commuterMotion.js'
 import {wipers,roadMist} from './trafficWeather.js'
@@ -85,7 +87,7 @@ function junction(flow,floor){
 
 // Share the original undamaged meshes and atlases. Each commuter has its own
 // lamp materials, occupant, steering pivots and wheel transforms.
-function commuter(source,v,eye,driver,guest){
+function commuter(source,v,eye,driver,guest,handles){
  const root=source.clone(),wheels=[],front=[],tail=[],indicators=[],doors=[],glass=[],optics=[]
  root.name='Commuter · '+v.spec.name
  root.userData.slot=v.slot
@@ -97,22 +99,28 @@ function commuter(source,v,eye,driver,guest){
   if(o.material?.name==='Optics')optics.push(o.material=o.material.clone())
   if(o.userData.lamp==='Headlamp')front.push(o.material=o.material.clone())
   if(o.userData.lamp==='StopLamp')tail.push(o.material=o.material.clone())
-  if(o.material?.isMeshBasicMaterial&&o.material.map&&!o.material.transparent)o.visible=false
+  if(o.material?.isMeshBasicMaterial&&o.material.map&&!o.material.transparent&&o.name!=='Route lettering')o.visible=false
  })
  const figure=driver.clone()
  figure.position.copy(eye);figure.position.y-=.038
  root.add(figure)
- root.cabin={eye,glass,doors,damage:0,shake:0}
+ root.spec=v.spec
+ root.cabin={eye,glass,doors,handles,pulls:new Map(),wheel:root.getObjectByName('Steering'),speed:0,steer:0,damage:0,shake:0}
+ const leaves=root.children.filter(o=>o.userData.slide)
+ for(const leaf of leaves)leaf.userData.closed=leaf.position.z
+ serviceDetails(root,v)
  fitLamps(root,v.spec.id)
+ const style=dressCar(root,v,figure,guest)
  return {root,front,tail,figure,indicators,optics,lamps:lensCenters(root),wipe:wipers(root),
-  style:dressCar(root,v,figure,guest),ride:ride(v.spec,root,wheels),drive:trafficDriver(figure,root.getObjectByName('Steering'))}
+  leaves,style,passenger:root.getObjectByName('Front passenger'),ride:ride(v.spec,root,wheels),drive:trafficDriver(figure,root.cabin.wheel)}
 }
 
 export function traffic(scene,garage,map,residents){
  const drivers=['Dren','Luan'].map((name,i)=>occupant(residents.getObjectByName(name),i+1))
  const group=new T.Group(),pool=[],cache=new Map()
  group.name='Road traffic';scene.add(group)
- const templates=garage.slice(0,-1).map(car=>({model:car.clone(),eye:car.cabin.eye}))
+ const templates=garage.slice(0,-1).map(car=>({model:car.clone(),eye:car.cabin.eye,handles:car.cabin.handles}))
+ const travellers=boarding(scene)
  const remote=playbackFrames()
  const mist=roadMist(scene),lighting=trafficLights(scene)
  let flow,signals,nearby,shared=false
@@ -136,7 +144,7 @@ export function traffic(scene,garage,map,residents){
  // Clear the solo course during an event. Once it ends, bring traffic
  // back outside the immediate braking zone, never inside the player's car.
  const diverted=new Set()
- function tick(dt,time,p,riding,wet,closed=false){
+ function tick(dt,time,p,riding,wet,closed=false,minute){
   if(flow?.city!==map.name){diverted.clear();switchCity()}
   if(shared){
    diverted.clear()
@@ -152,11 +160,11 @@ export function traffic(scene,garage,map,residents){
    if(v.visible&&!(v.flight?.height>2.2))
     targets.push({x:v.position.x,z:v.position.z,yaw:v.rotation.y,speed:v.cabin.speed,spec:v.spec||fleet[i]||vanSpec})
   })
-  moveTraffic(flow,dt,time,targets,wet)
+  moveTraffic(flow,dt,time,targets,wet,minute,[p])
  }
  function draw(p,night,yaw,inside,damage,rain=0,height=900){
   if(!flow)return
-  mist.begin(flow);lighting.begin()
+  mist.begin(flow);lighting.begin();travellers.begin()
   signals.update(flow.lanes)
   for(const obj of pool)obj.root.visible=false
   nearby=null
@@ -167,12 +175,12 @@ export function traffic(scene,garage,map,residents){
     trafficHorn(v.id,clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1),dist,inside)
    v.heard=v.horn
    if(dist>92)continue
-   if(dist<26&&(!nearby||dist<nearby.dist))nearby={dist,id:v.spec.id,speed:v.speed,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1)}
-   let obj=pool.find(q=>q.root.userData.slot===v.slot&&q.id===v.id)
+   if(dist<26&&(!nearby||dist<nearby.dist))nearby={dist,id:v.spec.height?'van':v.spec.id,speed:v.speed,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1)}
+   let obj=pool.find(q=>q.root.userData.slot===v.slot&&q.id===v.id&&q.job===v.job)
    if(!obj){
-    const t=templates[v.id]
-    const i=(v.slot+v.id)%2
-    obj=commuter(t.model,v,t.eye,drivers[i],drivers[1-i]);obj.id=v.id;group.add(obj.root);pool.push(obj)
+    const t=v.spec.height?(templates[v.job]??=serviceModel(v.job,templates[3].model)):templates[v.id]
+    const i=v.job==='park'?1:(v.slot+v.id)%2
+    obj=commuter(t.model,v,t.eye,drivers[i],drivers[1-i],t.handles);obj.id=v.id;obj.job=v.job;group.add(obj.root);pool.push(obj)
    }
    const {root,front,tail,indicators}=obj
    const flash=flashing(v,flow.time)
@@ -181,6 +189,7 @@ export function traffic(scene,garage,map,residents){
    const pose=obj.ride(v,flow.time,map.ground)
    if(obj.figure.visible)obj.drive(flow.time+v.slot*.77,pose.steer,v.braking,pose)
    obj.style(flow.time,dist,pose)
+   travellers.update(obj,v,dist)
    obj.wipe(flow.time,v.slot,rain,dist)
    mist.emit(v,pose.contacts,rain,dist)
    root.visible=true
@@ -201,7 +210,7 @@ export function traffic(scene,garage,map,residents){
    for(const m of tail)m.color.setRGB(.085+.29*dipped+.85*obj.brake,.002+.021*obj.brake,.001+.004*obj.brake)
    lighting.add(v,obj.lamps,root,obj.brake,night,rain,dist,map.ground)
   }
-  mist.end(night,height);lighting.end()
+  mist.end(night,height);lighting.end();travellers.end()
  }
  function hit(x,z,r){
   return flow?.cars.some(v=>!diverted.has(v)&&overlaps(v,x,z,r))||signals?.poles.some(p=>hypot(x-p.x,z-p.z)<r+.11)

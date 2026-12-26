@@ -77,3 +77,30 @@ body.tour-contrast #tourHint{top:calc(4vh + 164px)}
 #touring .mixDesk input{grid-column:2;width:100%;max-width:none}
 #touring .mixDesk+output{display:block;color:var(--gold);margin:10px 0}
 @media(max-width:750px),(max-height:590px){#bulletin{display:none}}
+
+/* The recorder uses the objective header, so it stays visible in a car. */
+#hud .streetMeter{height:11px;margin-top:10px;background:#43515b;position:relative;overflow:hidden}
+#hud .streetMeter i{display:block;height:100%;transform-origin:left;background:#87ecd1}
+#hud .streetMeter.pulse:after{content:'';position:absolute;inset:0 0 0 72%;background:#ffc04399;border-left:3px solid #fff3aa}
+#hud .streetMeter.miss i{background:#ff7663}
+#touring .streetHead{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:4px 0 18px}
+#touring .streetHead h3{font:italic 900 clamp(30px,3vw,48px)/1.2 var(--display)}
+#touring .streetHead p{max-width:62ch;margin-bottom:0}
+#touring .airCount{min-width:210px;display:grid;gap:7px}
+#touring .airCount div,#touring .streetMeta{display:flex;justify-content:space-between;align-items:center;gap:15px}
+#touring .airCount b,#touring .streetMeta b{font:800 11px system-ui;letter-spacing:.08em;color:#ffcb79}
+#touring .aired b{color:#8cf1cf}
+#touring .streetGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#touring .streetGrid article{display:flex;flex-direction:column;border-top:3px solid #8ce7cf;background:linear-gradient(120deg,#133237,#0b1823 85%)}
+#touring .streetGrid article+article{border-color:#ffbd60;background:linear-gradient(120deg,#28292b,#0b1823 85%)}
+#touring .streetGrid h3{font:italic 850 28px var(--display);margin-top:12px}
+#touring .streetGrid ol{padding:0;list-style:none;margin:0 0 16px;counter-reset:take}
+#touring .streetGrid li{padding:8px 0;border-top:1px solid #fff2;font-size:13px;counter-increment:take}
+#touring .streetGrid li:before{content:'0' counter(take);color:#a5bfc6;margin-right:14px;font:700 11px monospace}
+#touring .streetGrid li small{display:inline;margin-left:10px}
+#touring .streetActions{margin-top:auto;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding-top:16px}
+#touring .streetActions p{margin:0 auto 0 0}
+@media(max-width:730px){
+ #touring .streetGrid{grid-template-columns:1fr}
+ #touring .streetHead{align-items:stretch;flex-direction:column;gap:14px}
+}

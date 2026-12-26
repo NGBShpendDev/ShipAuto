@@ -3,6 +3,8 @@ import {sin,cos,abs,min,max,clamp,damp,mix,smooth,road} from './layout.js'
 // Mass (kg), static front load, front drive share, centre of mass height,
 // peak dry friction, ride frequency (Hz), damping ratio, idle, redline, gears.
 const setup={
+ bus:      [6240,.41,0,1.02,.78,1.12,.77,630,3300,5],
+ truck:    [3610,.53,0,.9,.81,1.41,.67,760,4100,6],
  diesel:   [1190,.61,1,.53,.94,1.43,.67,820,4600,5],
  adriatic: [1510,.49,0,.44,1.12,1.92,.73,890,7550,6],
  prestige: [1940,.52,.32,.52,1.02,1.32,.76,680,6600,7],

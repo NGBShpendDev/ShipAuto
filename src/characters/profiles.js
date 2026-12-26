@@ -3,7 +3,7 @@ import {initial,outfit,validLook} from './catalog.js'
 
 const key='shipauto.characters.v1'
 export function profile(name='My Ape',model='ape'){
-  return {name,model,ape:initial(),human:initial('human'),sets:[]}
+  return {name,model,ape:initial(),human:initial('human'),sets:[],...(storage.wallet?{purchases:[...storage.wallet.items]}:{})}
 }
 // Only the old web edition forced an unedited "Player" to be human. Never
 // reinterpret a saved choice made after both models became available.
@@ -27,6 +27,7 @@ export function loadProfiles(){
     }
     for(const p of data.profiles){
       if(!Array.isArray(p.purchases)||!p.purchases.every(id=>typeof id==='string'))delete p.purchases
+      if(storage.wallet)p.purchases=[...storage.wallet.items]
       if(!Number.isSafeInteger(p.spent)||p.spent<0)delete p.spent
     }
     if(Number.isInteger(data.active)&&data.profiles[data.active]&&data.profiles.every(p=>

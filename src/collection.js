@@ -27,8 +27,12 @@ const plates={
  prestige:[2.591,.56,'01  500  IL'],velour:[2.394,.921,'02  440  BJ'],
  metro:[1.748,.514,'03  110  MR'],regent:[2.211,.726,'01  280  RG']
 }
-export function registration(root,id,number=plates[id][2]){
- const [z,y]=plates[id]
+export function registration(root,id,number){
+ // A service route can use a different chassis from its visual template.
+ const recess=plates[id]??plates[root.name]
+ if(!recess)return
+ const [z,y,standard]=recess
+ number??=standard
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=116
  const ctx=canvas.getContext('2d')

@@ -1,5 +1,5 @@
 // The same vector mark as the title screen. Reuse the symbol in index.html.
-export const menuBrand='<svg class="menuBrand" viewBox="0 0 594 100" role="img" aria-label="ShipAuto"><use href="#wordmark"/></svg>'
+export const menuBrand='<svg class="menuBrand" viewBox="0 0 594 100" role="img" aria-label="Kosova Nights"><use href="#wordmark"/></svg>'
 
 // Arrow keys activate only choices such as tabs and colors. Never trigger
 // save, purchase, reset or other commands while moving the focus.

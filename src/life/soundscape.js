@@ -30,6 +30,12 @@ export function soundscape(ctx,out,noise){
   next=t+.8+rand()*2.5
   if(booth.distance<14){
    const volume=Math.max(.08,1-booth.distance/14)*level
+   if(booth.live){
+    // Short, uneven handclaps clustered around the listening post.
+    for(let j=0;j<8;j++)pulse(t+j*.072+rand()*.06,900+rand()*1500,0,.085,.16*volume,Math.max(-1,Math.min(1,booth.pan+rand()*.5-.25)),true)
+    next=t+4+rand()*5
+    return
+   }
    for(let n=0;n<3;n++)pulse(t+.025*n,1530+rand()*820,1370,.15,.06*volume,booth.pan)
    pulse(t+.13,550,0,.65,.26*volume,booth.pan,true)
   }else if(wet){

@@ -47,6 +47,15 @@ export function terrain(x,z){
   return -.13+rolling*blend+(blend===1?0:(western(260,z)+.13)*(1-blend))
 }
 
+// Interpolate the same diagonal as the 4 m ground mesh. An analytic
+// height alone can leave small plants suspended on the steeper slopes.
+export function soilHeight(x,z){
+ const a=floor4(x),b=floor4(z),u=(x-a)/4,v=(z-b)/4
+ if(u+v<=1)return (1-u-v)*terrain(a,b)+u*terrain(a+4,b)+v*terrain(a,b+4)
+ return (u+v-1)*terrain(a+4,b+4)+(1-u)*terrain(a,b+4)+(1-v)*terrain(a+4,b)
+}
+const floor4=v=>4*Math.floor(v/4)
+
 function surface(g,valley){
   const {begin,finish,face,deck,box,solid,beam}=g
   begin('Eastern pasture and river')
@@ -222,23 +231,26 @@ export function buildEast(g,valley,actors){
   // Cluster larger shade trees beside buildings, then plant pollarded rows.
   for(const [x,z] of [[432,33],[426,23],[454,30],[473,32],[496,34],[451,57],[432,59],[455,76],
     [421,135],[431,135],[381,126],[332,-47],[340,-90],[458,-144],[430,-146],[580,126],[554,130],[623,-47]]){
-    tree(x,terrain(x,z)-.16,z,.94+.28*g.rand(),0,true)
+    tree(x,soilHeight(x,z)-.16,z,.94+.28*g.rand(),0,true)
   }
   for(const [x,z,u,v,n] of [[272,37,12,0,4],[280,60,11,0,4],[347,32,14,0,5],[344,65,12,0,7],
     [504,34,0,-13,12],[545,37,13,0,6],[548,64,13,0,6],[311,17,0,-12,9],[339,19,0,-13,5],
     [391,-117,14,0,4],[479,-116,15,0,3],[547,-120,12,0,3],[622,-76,0,14,8],[482,104,11,0,3]]){
     for(let i=0;i<n;i++){
       const a=x+i*u+g.rand()*2,b=z+i*v+g.rand()*2
-      if(distance(a,b)>9)tree(a,terrain(a,b)-.18,b,.77+g.rand()*.55,i%3===0?2:1,true)
+      if(distance(a,b)>9)tree(a,soilHeight(a,b)-.18,b,.77+g.rand()*.55,i%3===0?2:1,true)
     }
   }
   // Reuse instanced grove geometry and keep trunks clear of every route.
-  for(let i=0;i<8;i++)for(let j=0;j<5;j++)tree(379+i*6,-.26,-114+j*6,.68,1,true)
+  for(let i=0;i<8;i++)for(let j=0;j<5;j++){
+    const x=379+i*6,z=-114+j*6
+    tree(x,soilHeight(x,z)-.13,z,.68,1,true)
+  }
   for(let j=0;j<372;j++){
     const x=273+g.rand()*420,z=g.rand()*390-195
     if(distance(x,z)<30||abs(x-526)<13||landmarks.some(([,a,b])=>hypot(x-a,z-b)<31))continue
     if(x<440&&x>367&&z< -80&&z> -120||x>585&&x<615&&z< -98&&z> -122)continue
-    tree(x,terrain(x,z)-.38,z,.73+.68*g.rand(),j%3,true)
+    tree(x,soilHeight(x,z)-.23,z,.73+.68*g.rand(),j%3,true)
   }
 }
 

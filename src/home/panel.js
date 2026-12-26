@@ -1,6 +1,8 @@
 import {paintStudio,paintControls} from './paint.js'
 import {menuBrand,choiceKeys} from '../ui/menus.js'
-import {saveLabel,accountLabel,accountsEnabled} from './account.js'
+import {work} from './work.js'
+import {carPrices,euro} from './economy.js'
+import {storage,saveLabel,accountLabel,accountsEnabled} from './account.js'
 import * as T from 'three'
 import {fleet} from '../fleet.js'
 import {colors,spawns,milestones,threshold,maxLevel,skills,skillCap} from './career.js'
@@ -8,6 +10,7 @@ import {friends,houseRank,label,homeActions} from './social.js'
 import {bayOf} from './parking.js'
 
 const icons={
+ Work:'M3 7H21V20H3ZM8 7V4H16V7M3 11L12 14L21 11M12 12V16',
  Friends:'M4 20v-2a6 6 0 0 1 12 0v2M10 4a3.5 3.5 0 1 0 .01 0M16 5a3 3 0 0 1 0 6M18 14q3 1 3 6',
  Home:'M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9',
  Garage:'M2 21V7l10-4 10 4v14M6 21V10h12v11M6 14h12M6 18h12',
@@ -39,6 +42,8 @@ export function estatePanel(game){
  const lens=new T.PerspectiveCamera(50,1,.08,780)
  let tab='Home',car=0,view=0,started=0,training=false
  const tabs=['Home','Garage','Career']
+ let page='jobs'
+ if(!game.preview&&accountsEnabled())tabs.push('Work')
  if(!game.preview)tabs.push('Friends')
  function tourControls(){return game.inVillage()?`<div class="tour">${button('prev','‹')}<div><small>Property tour &nbsp; ${number(view+1)} / 05</small>${tour[view][0]}<div class="viewSteps" aria-hidden="true">${tour.map((_,i)=>'<span class="'+(i===view?'current':'')+'"></span>').join('')}</div></div>${button('next','›')}</div>`:'<div class="tour">Tour available in Gumnshita</div>'}
  function home(){
@@ -72,11 +77,12 @@ export function estatePanel(game){
  function garage(){
   const guest=game.visiting(),room=game.room(),collection=guest?room.house:s
   const {tier}=guest?houseRank(collection):career.rank,spec=fleet[car],slot=bayOf(collection,spec.id),stored=slot>=0
+  const wallet=!guest&&storage.wallet,buy=wallet&&!wallet.cars.includes(spec.id)
   const full=collection.bays.filter(Boolean).length>=tier
   const reason=!game.local()?'Enter your own home to manage vehicles.':!game.keys()?'Get the keys from the tower house (kulla) first.':game.riding()?'Exit the car to manage your collection.':!game.atHome()?'Return home to manage your collection.':''
   const list=fleet.map(({name,id},i)=>{
    const b=bayOf(collection,id)
-   return button('car:'+i,`<img src="assets/garage/${id}.jpg" alt="">${name}<small>${b>=0?'BAY '+number(b+1):'Village'}</small>`,i===car)
+   return button('car:'+i,`<img src="assets/garage/${id}.jpg" alt="">${name}<small>${b>=0?'BAY '+number(b+1):wallet?wallet.cars.includes(id)?'Owned':euro(carPrices[id]):'Village'}</small>`,i===car)
   }).join('')
   const stage=`<div class="vehicleStage">
     <canvas tabindex="0" aria-label="Rotate ${spec.name} by dragging or using arrow keys"></canvas>
@@ -89,7 +95,7 @@ export function estatePanel(game){
    <h2>Collection</h2><div class="carList" aria-label="Vehicles">${list}</div></section>
    <section class="vehicle" aria-live="polite">
    ${stage}
-   <div class="eyebrow">${stored?(slot<3?'North':'South')+' bay '+number(slot+1):'Village car'} &nbsp; / &nbsp; ${number(car+1)} of ${number(fleet.length)}</div>
+   <div class="eyebrow">${stored?(slot<3?'North':'South')+' bay '+number(slot+1):wallet?'Cash '+euro(wallet.cash):'Village car'} &nbsp; / &nbsp; ${number(car+1)} of ${number(fleet.length)}</div>
    <h2>${spec.name}</h2>
    <dl class="specs">
     <div><dt>Top speed</dt><dd>${Math.round((spec.flight?.cruise||spec.limit)*3.6)} <span>km/h</span></dd></div>
@@ -98,11 +104,11 @@ export function estatePanel(game){
    </dl>
    ${guest?'<p>Guest access · Only the owner can manage these cars.</p>'+button('Friends','Visit details'):`
    <div class="actions">${button('customPaint','Customize paint',true)}${room&&!room.space?button('enter','Enter my home',true,game.riding()||!game.inVillage()):''}
-   ${button('park',stored?'Park in bay':'Store car',false,!!reason||(!stored&&full))}
+   ${buy?button('buy:'+car,'Buy · '+euro(carPrices[spec.id]),true,wallet.cash<carPrices[spec.id])+button('Work','Work & bank'):button('park',stored?'Park in bay':'Store car',false,!!reason||(!stored&&full))}
    ${button('deliver','Bring to drive',false,!!reason||!stored)}
    ${stored&&room?.space&&!game.campaign()?button('takeOut','Drive into village',false,!!reason):''}
    ${stored?button('remove','Release bay',false,!!reason):''}</div>
-   <p>${reason||(!stored&&full?'Release a bay to store this car.':stored?'Bring this car to the front drive. Releasing it returns it to its village spot.':'Store this car at home across visits. The workshop lane stays clear.')}</p>
+   <p>${buy?'Borrow village cars for free. Buy a title to store this model in your garage.':reason||(!stored&&full?'Release a bay to store this car.':stored?'Bring this car to the front drive. Releasing it returns it to its village spot.':'Store this car at home across visits. The workshop lane stays clear.')}</p>
    ${tier>=3?button('service','Service stored cars',false,!!reason||!s.bays.some(Boolean)):''}`}
   </section>`
  }
@@ -151,7 +157,7 @@ export function estatePanel(game){
   dialog.innerHTML=`<div class="estateTop">${menuBrand}<nav aria-label="Home and career">${tabs.map(name=>button(name,icon(name)+name+(name==='Friends'&&incoming?' ('+incoming+')':''),tab===name)).join('')}</nav>
    <div class="levelMeter"><b>LV ${number(r.level)}</b><div>${r.level===maxLevel?'MAX LEVEL':r.earned+' / '+r.needed+' XP'}${bar(r.fraction)}</div></div>
    <button aria-label="Back to game" data-action="close">${icon('close')}</button></div>
-   <main>${tab==='Home'?home():tab==='Garage'?garage():tab==='Friends'?friends(game,button):careerPage()}</main>
+   <main>${tab==='Home'?home():tab==='Garage'?garage():tab==='Friends'?friends(game,button):tab==='Work'?work(game,button,page):careerPage()}</main>
    <footer><span><kbd>H</kbd> or <kbd>Esc</kbd> &nbsp; Back to game</span><output></output><span>${accountsEnabled()?'<button data-player data-action="account">'+accountLabel()+'</button>':''}<span data-save-status>${career.saved?saveLabel():'Save unavailable'}</span></span></footer>`
   dialog.querySelector('output').textContent=note||''
   const link=dialog.querySelector('input[readonly]')
@@ -178,11 +184,24 @@ export function estatePanel(game){
   dialog.showModal()
   render()
  }
- dialog.onclick=e=>{
+ dialog.onclick=async e=>{
   const btn=e.target.closest('button')
-  if(!btn)return
+  if(!btn||dialog.hasAttribute('aria-busy'))return
   const [action,index]=btn.dataset.action.split(':'),i=Number(index)
   let note=''
+  if(action==='jobs'||action==='deeds')page=action
+  if(['start','cancel','deposit','withdraw','buy','property'].includes(action)){
+   dialog.setAttribute('aria-busy','true')
+   dialog.querySelector('output').textContent='Saving transaction…'
+   try{
+    const w=await storage.trade(action==='buy'?'car':action,action==='buy'?fleet[i].id:i,i)
+    if(action==='property')game.apply()
+    if(action==='start')return dialog.close()
+    note=action==='cancel'?'Job cancelled':w.history[0].name+' · Cash '+euro(w.cash)
+   }catch(e){note=e.message}
+   finally{dialog.removeAttribute('aria-busy')}
+   if(!dialog.open)return
+  }
   if(homeActions.includes(action))return game.socialAction(action,i)
   if(action==='close')return dialog.close()
   if(action==='return'||action==='closet'){

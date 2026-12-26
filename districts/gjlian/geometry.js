@@ -1,6 +1,6 @@
 // Local coordinates are right-handed. Facades look down +Z. Distances are metres.
 const finishes = {
-  paint: [0.76], steel: [.38,.52], glass: [.2,.28], water:[.18,.22],
+  paint: [0.76], canvas:[.9], steel: [.38,.52], glass: [.2,.28], water:[.18,.22],
   road:[.91,0,6], stone:[.85,0,3.5], court:[.84,0,3.5], brick:[.82,0,3],
   stucco:[.9,0,4], tile:[.78,0,3.2], oak:[.77,0,2], grass:[.97,0,9],
   dust:[.95,0,7], bark:[.98,0,2], type:[.62,0,1]
@@ -121,6 +121,7 @@ export function workshop(T,root) {
     }
     target.add(g)
     batch=null
+    return g
   }
   function instance(target,id,x,y,z,a,s,model){
     if(!copies.has(id))copies.set(id,{target,model,poses:[]})

@@ -92,15 +92,15 @@ export function purchasedOutfits(profile){
 
 // Return a new save only after validating the current catalog and balance.
 // Callers write it once before publishing the changed appearance to peers.
-export function checkout(data,xp,kind,tab,index,tint,city){
+export function checkout(data,xp,kind,tab,index,tint,city,cash){
   const profile=data.profiles[data.active],model=profile.model
   const item=stock(model,kind,city)[tab]?.[index]
   if(!item||!Number.isInteger(index)||!Number.isSafeInteger(xp)||xp<0)throw Error('Choose a valid item.')
   const cost=owns(profile,item.id)?0:item.price
-  if(balance(profile,xp)<cost)throw Error('Earn more career XP to afford this item.')
+  if((cash??balance(profile,xp))<cost)throw Error('Earn more career XP to afford this item.')
   const next=structuredClone(data),buyer=next.profiles[next.active]
   if(cost){
-    buyer.spent=(buyer.spent??0)+cost
+    if(cash===undefined)buyer.spent=(buyer.spent??0)+cost
     buyer.purchases??=[]
     buyer.purchases.push(item.id)
   }

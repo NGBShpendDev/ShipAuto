@@ -1,6 +1,7 @@
 import {choiceKeys,menuBrand} from '../ui/menus.js'
 import * as T from 'three'
 import {competition} from './series.js'
+import {recording} from '../life/stories.js'
 import {markers} from './markers.js'
 
 const label={search:'Finds',photo:'Photography',dial:'Radio',drive:'Time trial',run:'Foot race',courier:'Delivery',talk:'Story',choice:'Decision'}
@@ -82,7 +83,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     state=next
     races?.update(next)
     const info=next.radio
-    const version=[next.epoch,game.map.name,next.quest.journal.length,info.journal.length,info.support?.length,JSON.stringify(info.runs)].join('/')
+    const version=[next.epoch,game.map.name,next.quest.journal.length,info.journal.length,info.support?.length,info.reports?.length,JSON.stringify(info.runs)].join('/')
     if(previous===version)return
     if(lastEpoch!==undefined&&lastEpoch!==next.epoch) {
       setPin('')
@@ -95,6 +96,15 @@ export function routeBook({game,api,send,client,who,busy}) {
         const [en,sq]=host.replies[visit.option]
         game.subtitle({speaker:visit.host,en,sq})
         if(travelCredit(info,host.district)>=2&&travelCredit(radio,host.district)<2)game.notify(host.district+' shuttle unlocked')
+      }
+      for(const report of (info.reports||[]).slice(radio.reports?.length||0)){
+        const feature=api.radio.features?.find(f=>f.id===report.id)
+        if(!feature)continue
+        game.subtitle({speaker:feature.host,en:feature.en,sq:feature.sq})
+        const city=feature.district
+        if(travelCredit(info,city)>=2&&travelCredit(radio,city)<2)game.notify(city+' shuttle unlocked')
+        if(api.districts.every(d=>api.radio.aired(info,d))&&!api.districts.every(d=>api.radio.aired(radio,d)))
+          game.notify('Bonus chapter unlocked · A street on every line')
       }
       if(api.radio.busOpen?.(info)&&!api.radio.busOpen(radio))
         game.notify('East valley bus unlocked · M → Travel in Gjlian')
@@ -135,7 +145,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     const titleBox=el(head,'div')
     if(kind==='board')titleBox.innerHTML=menuBrand
     else {
-      el(titleBox,'small','SHIPAUTO    /    RADIO URA')
+      el(titleBox,'small','KOSOVA NIGHTS    /    RADIO URA')
       el(titleBox,'h2',title)
     }
     if(['decision','dial','photo'].includes(kind)){
@@ -210,7 +220,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     if(tab==='Story'){
       const first=state.quest.active
       const hero=el(body,'article',null,'routeFeature')
-      el(hero,'small',first?'PART I    /    THE FAMILY TAPE':episode&&['sunday','firstlight'].includes(episode.id)?'BONUS    /    SUNDAY EDITION':episode&&radio.chapter>=12?'PART III    /    THE LAST BUS':episode?'PART II    /    RADIO URA':'ON AIR    /    COMPLETE')
+      el(hero,'small',first?'PART I    /    THE FAMILY TAPE':episode?.id==='echoes'?'BONUS    /    STREET STORIES':episode&&['sunday','firstlight'].includes(episode.id)?'BONUS    /    SUNDAY EDITION':episode&&radio.chapter>=12?'PART III    /    THE LAST BUS':episode?'PART II    /    RADIO URA':'ON AIR    /    COMPLETE')
       el(hero,'h3',first?.title||episode?.title||'The line stays open')
       el(hero,'p',first?.objective.prompt||episode?.brief||radio.journal.at(-1)?.en)
       if(episode&&!needed.length)el(hero,'div',(radio.scene+1)+' / '+episode.stops.length+'   ·   '+entry(episode).s.label+'   ·   '+entry(episode).s.district)
@@ -224,6 +234,16 @@ export function routeBook({game,api,send,client,who,busy}) {
         el(support,'p',lead?h.name+' backed this chapter with '+h.offers[lead.option]+'.':needed.length&&h?'Alternate lead · Bring a touring result to '+h.name+' at '+h.location+' in '+h.district+'.':
           cities.size===3?'Sunday edition   ·   All three districts have joined. Two extra chapters unlocked.':'Sunday edition   ·   '+cities.size+' / 3 districts. Back a neighbour in each district to unlock two chapters after Radio Ura.')
         button(support,h?'Visit '+h.name:'Meet the neighbours',()=>{book.close();game.neighbours(h?.name)})
+      }
+      if(api.radio.features){
+        const feature=episode&&api.radio.fieldLead(radio,episode.id)
+        const next=episode&&api.radio.features.find(f=>f.host===api.radio.sponsor(radio,episode.id)?.name)
+        const box=el(body,'aside',null,'routeSupport')
+        const n=api.districts.filter(d=>api.radio.aired(radio,d)).length
+        el(box,'p',feature?'On air · '+recording(feature.id).title+' changed this lead.':
+          next?'Another way in · Record '+recording(next.id).title+' in '+next.district+' and air it at the local desk.':
+          n===3?'A street on every line · Bonus chapter unlocked.':'Street stories · '+n+' / 3 districts on air. Broadcast from all three for another chapter.')
+        button(box,'Street stories',()=>{book.close();game.neighbours('stories')})
       }
       if(needed.length){
         el(body,'h3','Complete either lead to continue')
@@ -253,7 +273,7 @@ export function routeBook({game,api,send,client,who,busy}) {
       const priority=r=>r===selected?.r?-1000:needed.includes(r.id)?-500:entry(r).s.district===pos.district?distance(pos,entry(r).s):500
       for(const r of jobs.sort((a,b)=>priority(a)-priority(b)))card(grid,r)
     }else if(tab==='Travel'){
-      el(body,'p','Complete two different routes or neighbourhood projects in a district to unlock a direct shuttle there. Travel on foot. Your car stays behind. Every district gate remains free from the start.')
+      el(body,'p','Complete two local routes, neighbourhood projects or street broadcasts in a district to unlock a direct shuttle there. Travel on foot. Your car stays behind. Every district gate remains free from the start.')
       const stops=el(body,'div',null,'shuttleStops')
       for(const d of api.districts){
         const n=travelCredit(radio,d)
@@ -265,6 +285,7 @@ export function routeBook({game,api,send,client,who,busy}) {
         else if(n<2)el(row,'p',(2-n)+' more to unlock')
         else button(row,'Ride to '+d,async()=>{if(await commit({type:'shuttle',to:d}))book.close()},'gold')
       }
+      if(game.worldMap&&!game.preview&&!races?.run)button(body,'World map',()=>{book.close();game.worldMap()},'gold')
       button(body,'Mark local gate',()=>track('gate'))
       if(api.radio.valleyStops){
         const open=api.radio.busOpen(radio)
@@ -286,6 +307,10 @@ export function routeBook({game,api,send,client,who,busy}) {
       for(const v of radio.support||[]){
         const h=api.radio.hosts.find(h=>h.name===v.host),[en,sq]=h.replies[v.option]
         lines.push({speaker:h.name+' · '+h.offers[v.option],en,sq,by:v.by})
+      }
+      for(const r of radio.reports||[]){
+        const f=api.radio.features.find(f=>f.id===r.id)
+        if(f)lines.push({speaker:f.host+' · '+recording(f.id).title,en:f.en,sq:f.sq,by:r.by})
       }
       if(!lines.length)emptyBook(body,false)
       for(const line of lines.reverse()){
@@ -474,12 +499,18 @@ export function routeBook({game,api,send,client,who,busy}) {
     get routeCount(){return routes.length},
     get hosts(){return radio?.support?api.radio.hosts:[]},
     get lead(){return episode&&api.radio.sponsor?.(radio,episode.id)?.name},
+    get reports(){return radio?.reports||[]},
+    get canAir(){return !!api.radio.features},
+    async airReport(id){
+      if(!api.radio.features||!game.recorded(id)||game.auto||!state)return false
+      return commit({type:'airReport',id})
+    },
     async contribute(host,event,option){
       if(!radio?.support||!game.hasResult(event)||game.auto||!state)return false
       return commit({type:'contribute',host,event,option})
     },
-    localRoutes(){
-      return routes.map(entry).filter(o=>o.s.district===game.map.name)
+    localRoutes(city=game.map.name){
+      return routes.map(entry).filter(o=>o.s.district===city)
        .map(({r,s,run})=>({id:r.id,title:r.title,detail:r.brief,x:s.x,z:s.z,wins:run?.wins||0,lead:needed.includes(r.id)}))
     },
     trackRoute(id){if(side(id)&&!busy()&&!game.auto)track(id)},
@@ -491,7 +522,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     },
     get openNow(){return book.open},
     get progress(){
-      return {race:races?.run,records:state?.series?.records,chapter:radio?.chapter,scene:radio?.scene,route:selected?.r.id,stop:selected?.i,pin,
+      return {race:races?.run,records:state?.series?.records,reports:radio?.reports||[],chapter:radio?.chapter,scene:radio?.scene,route:selected?.r.id,stop:selected?.i,pin,
         clears:Object.values(radio?.runs??{}).filter(run=>run.wins).length,
         photos:Object.keys(album).length,choices:radio?.choices?.slice()}
     }

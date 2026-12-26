@@ -8,7 +8,7 @@ export const boxes=[
  [-8,.28,-3.25,1.42],[3.95,.28,-3.32,1.19]
 ]
 
-function foliage(u){
+export function foliage(u){
  const m=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.72})
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u)

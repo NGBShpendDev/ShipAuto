@@ -99,15 +99,25 @@ export function dashboard(){
    }
    text(mark.lastElementChild,Math.round(metres)+' m')
   },
-  tips(mode){
+  tips(mode,controller=false){
    const tips=byId('tips')
-   if(mode===tips.dataset.mode)return
-   tips.dataset.mode=mode
-   tips.innerHTML=hints[mode].map(([key,label])=>'<span><kbd>'+key+'</kbd> '+label+'</span>').join('')
+   const id=(controller?'pad-':'')+mode
+   if(id===tips.dataset.mode)return
+   tips.dataset.mode=id
+   tips.innerHTML=(controller?padHints:hints)[mode].map(([key,label])=>'<span><kbd>'+key+'</kbd> '+label+'</span>').join('')
   }
  }
 }
 
+const padHints={
+ walk:[['LS','Move'],['✕','Interact'],['□','Jump'],['○','Sprint'],['R3','View']],
+ eye:[['L2','Focus'],['✕','Interact'],['R3','View']],
+ driver:[['R2','Gas'],['L2','Brake'],['R1','Drift'],['△','Exit']],
+ passenger:[['R3','View'],['△','Exit']],
+ melee:[['R2','Punch'],['□','Kick'],['L2','Block'],['R1','Relax']],
+ weapon:[['L2','Aim'],['R2','Fire'],['□','Reload'],['L1','Cycle']],
+ home:[['←','Home & friends'],['△','Vehicle']]
+}
 const hints={
  walk:[['WASD','Move'],['E','Interact'],['V','View'],['C','Wardrobe']],
  eye:[['RMB','Focus'],['Wheel','Zoom'],['V','View']],

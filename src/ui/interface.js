@@ -32,8 +32,18 @@ function icon(el,id,label){
 const controls={
  'On foot':[['W A S D','Move'],['Shift','Sprint'],['Space','Jump, vault or catch a ledge'],['W / S','Pull up or drop from a ledge'],['Mouse','Drag to look, click to capture'],['← →','Turn camera'],['V','Change view'],['E','Interact at the gold marker'],['F','Enter a nearby vehicle'],['U','Locate the clothing shop or barber'],['C','Character and wardrobe']],
  Driving:[['W S','Accelerate and reverse'],['A D','Steer'],['Space','Brake'],['Q / Shift','Aircraft · rise or descend to land'],['Shift','Tap in a turn to drift, then countersteer'],['V','Change view'],['O','Doors'],['L','Headlights'],['Z X','Left and right signals'],['J','Hazards'],['G','Repair when stopped'],['R','Recover a village car outside a campaign'],['F','Exit when stopped']],
- 'Story & co-op':[['M','Story, routes, journal and photos'],['Q','Follow a nearby route'],['E','Interact or travel at a gate'],['F','Take an available seat'],['E','Take a vacant wheel as a passenger'],['H','Home, garage and friends'],['I','Atlas, neighbours and postcards'],['Enter','Talk to a neighbour or use the radio desk'],['Y','Touring action'],['P','Auto play or take over'],['Space','Pause or resume Auto play'],['T','Rain'],['N','Day or night']],
+ 'Story & co-op':[['M','Story, routes, journal and photos'],['Q','Follow a nearby route'],['E','Interact or travel at a gate'],['F','Take an available seat'],['E','Take a vacant wheel as a passenger'],['H','Home, garage and friends'],['Tab','World map and destinations'],['I','Local atlas, neighbours and postcards'],['Enter','Talk to a neighbour or use the radio desk'],['Y','Touring action'],['P','Auto play or take over'],['Space','Pause or resume Auto play'],['T','Rain'],['N','Day or night']],
  Melee:[['3','Fighting stance'],['LMB K','Punch'],['J','Front kick'],['RMB L','Hold block'],['A D + X','Dodge left or right'],['0','Relax']],
+ 'PS5 controller':[
+  ['Left stick','Move or steer'],['Right stick','Look around'],['✕','Interact or select'],['△','Enter or exit a vehicle'],
+  ['○','Hold to sprint or brake'],['□','Jump, vault or toggle doors while driving'],['R3','Change view'],
+  ['R2 L2','Accelerate and brake or reverse'],['R1','Drift or climb in aircraft'],['L1','Lights or descend in aircraft'],
+  ['← →','Home and wardrobe or driving signals'],['↑','Story and routes'],['↓','Touring action or talk to a neighbour'],
+  ['Create','World map'],['Options','Pause or resume'],['L3','Use shop counter, refill ammo or repair'],
+  ['L1','Cycle weapons or holster'],['R1','Toggle melee stance'],['L2 R2','Aim and fire or block and punch'],
+  ['□ ○','Reload or kick, dodge in melee'],['D-pad','Navigate menus or adjust sliders'],['L1 R1','Previous or next control'],
+  ['○','Back in menus'],['□','Pause or resume Auto play'],['← →','Change Auto play speed'],['✕','Take over from Auto play']
+ ],
  Equipment:[['1','Sidearm'],['2','Shotgun'],['0','Holster'],['RMB','Aim'],['LMB K','Fire'],['R','Reload'],['B','Collect ammunition at Fadil’s counter']]
 }
 
@@ -49,7 +59,7 @@ function button(parent,label,action,cls){
  el.onclick=action
  return el
 }
-function bindings(parent,tab='On foot'){
+function bindings(parent,tab=document.body.classList.contains('usingPad')?'PS5 controller':'On foot'){
  parent.replaceChildren()
  const nav=add(parent,'nav',null,'keyTabs')
  for(const name of Object.keys(controls)){
@@ -59,6 +69,7 @@ function bindings(parent,tab='On foot'){
   },name===tab?'chosen':'')
   b.setAttribute('aria-pressed',name===tab)
  }
+ if(tab==='PS5 controller')add(parent,'p','','padStatus').setAttribute('role','status')
  const grid=add(parent,'div',null,'bindingGrid')
  for(const [key,description] of controls[tab]){
   const row=add(grid,'div')
@@ -160,7 +171,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  $('frontHome').onclick=$('frontRank').onclick=()=>enter(()=>$('manage').click())
  $('menuButton').onclick=$('dismissMenu').onclick=toggle
  $('toTitle').onclick=title
- $('atlasMenu').onclick=()=>{menu.close();touring.request()}
+ $('atlasMenu').onclick=()=>{menu.close();touring.world()}
  function pauseSummary(){
   const rank=progress.rank
   $('pauseRank').textContent='Level '+String(rank.level).padStart(2,'0')+'   /   '+(rank.fraction===1?'Max level':rank.earned+' of '+rank.needed+' XP')
@@ -181,7 +192,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
   $('pauseMeter').setAttribute('aria-valuenow',count)
   $('pauseMeter').style.setProperty('--total',total)
   $('pauseMeter').style.setProperty('--completed',count/total)
-  $('atlasMenu').hidden=preview||indoor()
+  $('atlasMenu').hidden=preview||indoor()||!!story.book?.racing
   $('watchMenu').hidden=indoor()
   $('toTitle').hidden=preview||shared()
   $('play').focus()

@@ -24,6 +24,8 @@ export interface Run {
   car?: string
 }
 export interface Radio {
+  reports?:Report[]
+  encoreFirst?:boolean
   support?:Contribution[]
   eastFirst?:boolean
   busTrips?:Record<string,number>
@@ -174,11 +176,12 @@ export function chapters(radio:Radio,ending?:Ending):Route[]{
   // the valley begins, a late invitation must never replace the active stop.
   const start=radio.eastFirst?12:episodes.length
   episodes.splice(start,0,...valleyChapters(radio,start===12?3:4))
+  streetEdition(radio,episodes)
   return episodes
 }
 
 export function required(radio:Radio,chapter:Route){
-  if(support(radio,sponsor(radio,chapter.id)?.name))return []
+  if(fieldLead(radio,chapter.id)||support(radio,sponsor(radio,chapter.id)?.name))return []
   return chapter.needs && !chapter.needs.some(id=>radio.runs[id]?.wins) ? chapter.needs : []
 }
 export const valleyStops=[point('clock','talk'),point('millStop','talk'),point('fruitYard','talk'),
@@ -186,6 +189,7 @@ export const valleyStops=[point('clock','talk'),point('millStop','talk'),point('
 export const busOpen=(radio:Radio)=>radio.chapter>=(radio.eastFirst?20:22)
 export const departure=(radio:Radio)=>radio.choices[radio.eastFirst?4:5]?'22:10':'06:10'
 export type RadioCommand =
+  | {type:'airReport'; id:string}
   | {type:'valleyBus'; stop:number}
   | {type:'radio'; id:string; step:number; lap:number; input?:number}
   | {type:'restartRoute'; id:string; lap:number}
@@ -252,11 +256,61 @@ export function sponsor(radio:Radio,id:string){
 }
 export function support(radio:Radio,name?:string){return radio.support?.find(s=>s.host===name)}
 export function travelCredit(radio:Radio,city:District){
- return rating(radio,city)+hosts.filter(h=>h.district===city&&support(radio,h.name)).length
+ return rating(radio,city)+features.filter(f=>f.district===city&&radio.reports?.some(r=>r.id===f.id)).length+hosts.filter(h=>h.district===city&&support(radio,h.name)).length
 }
 export function linked(radio:Radio){
  return [G,P,J].every(city=>hosts.some(h=>h.district===city&&support(radio,h.name)))
 }
+// A street recording is earned like a passport result. Only the local desk
+// can put it on the shared airwaves. The first broadcast owns the credit.
+export const features=[
+ {id:'iron',host:'Hava',district:G,x:-13.7,z:6.08,spot:'spring',action:'Meet the bell keeper at the spring',
+  en:'The third knock brought the whole village. We have enough names for a frequency.',sq:'Trokitja e tretë mblodhi gjithë fshatin. Kemi mjaft emra për një frekuencë.'},
+ {id:'relayKit',host:'Fadil',district:G,x:-13.7,z:6.08,spot:'mast',action:'Switch to your backup battery on the pass',
+  en:'The battery you charged is carrying the school signal. The cable is waiting at the junction.',sq:'Bateria që e mbushe po përcjell sinjalin e shkollës. Kablloja të pret te udhëkryqi.'},
+ {id:'window',host:'Besa',district:P,x:4.05,z:3,spot:'bistro',action:'Interview the balcony neighbours at the bistro',
+  en:'Both balconies called after your report. They want to share a table and read the names together.',sq:'Pas reportazhit tënd telefonuan nga të dy ballkonet. Duan të ulen në një tryezë e t’i lexojnë emrat bashkë.'},
+ {id:'nightCab',host:'Luan',district:P,x:4.05,z:3,spot:'cafe',action:'Collect the night crew’s battery at the café',
+  en:'The passengers left a battery at the café. They heard their own ride on the radio.',sq:'Udhëtarët lanë një bateri në kafene. E dëgjuan në radio udhëtimin e tyre.'},
+ {id:'crates',host:'Sage',district:J,x:-19,z:-9.05,spot:'clock',action:'Read the seed labels under the clock',
+  en:'The families heard your piece. They signed every packet so we can read their names aloud.',sq:'Familjet e dëgjuan reportazhin. Nënshkruan çdo pako që t’ua lexojmë emrat në radio.'},
+ {id:'soundtruck',host:'Teuta',district:J,x:-19,z:-9.05,spot:'market',action:'Open the archive at the market listening post',
+  en:'The speakers reached the square. People brought their tapes here to tell us which ones we may play.',sq:'Zëri arriti deri në shesh. Njerëzit sollën kasetat që të na tregojnë cilat mund t’i lëshojmë.'}
+] as const
+export interface Report {id:string;by:string}
+export function aired(radio:Radio,district:District){
+ return radio.reports?.some(r=>features.some(f=>f.id===r.id&&f.district===district))??false
+}
+export function fieldLead(radio:Radio,id:string){
+ const h=sponsor(radio,id)
+ return h&&features.find(f=>f.host===h.name&&radio.reports?.some(r=>r.id===f.id))
+}
+function streetEdition(radio:Radio,episodes:Route[]){
+ for(const r of episodes){
+  const f=fieldLead(radio,r.id)
+  if(!f)continue
+  r.brief=f.host+' heard your street report. '+r.brief
+  r.stops[0]=scene(f.spot,'talk',f.action,f.host,f.en,f.sq)
+ }
+ if(!([G,P,J] as const).every(city=>aired(radio,city)))return
+ const first=(city:District)=>radio.reports!.find(r=>features.some(f=>f.id===r.id&&f.district===city))!.id
+ const bells=first(G)==='iron',cab=first(P)==='nightCab',seed=first(J)==='crates'
+ const encore=chapter('echoes','A street on every line','Bring the first reports from all three districts back to their listeners.',[
+  scene(bells?'oven':'mast','dial',bells?'Play the third knock outside the oven':'Put the emergency channel on air','Hava',
+   bells?'That silence after the bell is my favourite part. Everyone is listening.':'Even the houses beyond the pass can hear the school now.',
+   bells?'Më së shumti më pëlqen heshtja pas ziles. Të gjithë po dëgjojnë.':'Edhe shtëpitë përtej qafës tani e dëgjojnë shkollën.'),
+  scene(cab?'steps':'square','photo',cab?'Photograph the night crew’s first bus':'Frame both balconies in one photograph','Besa',
+   cab?'The cook brought breakfast for the early shift. They finally met.':'The neighbours have strung a line between the windows to share recipes.',
+   cab?'Kuzhinieri solli mëngjesin për ndërrimin e parë. Më në fund u takuan.':'Fqinjët kanë lidhur një litar mes dritareve për t’i shkëmbyer recetat.'),
+  scene(seed?'market':'hall','talk',seed?'Bring the recording to the growers':'Hand the microphone to the back row','Drita',
+   seed?'The school sent a photograph of the first green shoots. I put it beside the names.':'The boy who tested the microphone has his own show now. It starts in a minute.',
+   seed?'Shkolla dërgoi fotografinë e filizave të parë. E vura pranë emrave.':'Djali që provoi mikrofonin tani ka emisionin e vet. Fillon pas një minute.')
+ ])
+ // A late Sunday invitation cannot displace an encore already in the journal.
+ const sunday=episodes.findIndex(r=>r.id==='sunday')
+ episodes.splice(radio.encoreFirst&&sunday>=0?sunday:episodes.length,0,encore)
+}
+
 function communityChapters(radio:Radio,base:Route[]):Route[]{
  for(const r of base){
   const h=sponsor(radio,r.id),pledge=support(radio,h?.name)

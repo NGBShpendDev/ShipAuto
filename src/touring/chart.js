@@ -1,8 +1,9 @@
 import {roadTrip} from '../phase4/roads.js'
 import {distance} from './events.js'
 
-export const paint={memory:'#89ebcb',pace:'#f8bb83',parking:'#9fcfff',freight:'#e2b3ff',place:'#eee9cf',radio:'#ffcb6e'}
+export const paint={street:'#ff9179',memory:'#89ebcb',pace:'#f8bb83',parking:'#9fcfff',freight:'#e2b3ff',place:'#eee9cf',radio:'#ffcb6e'}
 const symbols={
+ street:'M9 4a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 9v2a7 7 0 0 0 14 0V9M12 18v4M8 22h8',
  memory:'M3 5h18v14H3z M3 6l9 7 9-7',
  pace:'M5 22V3M5 5q4-4 8-1t8-1v10q-4 4-8 1t-8 1',
  parking:'M8 20V4h6a5 5 0 0 1 0 10H8',

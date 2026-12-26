@@ -24,7 +24,7 @@ function buckle(figure,side,seed){
 // Tint only panel paint. Rubber, wheel faces, emblems and glass stay intact.
 export function dressCar(root,v,figure,guest){
  const seed=v.slot*7+v.id*3
- const shade=new T.Color(shades[seed%shades.length])
+ const shade=new T.Color(v.job==='taxi'?0xffb708:shades[seed%shades.length])
  const plate=root.children.find(o=>o.userData.registration)
  if(plate)root.remove(plate)
  const number=100+(v.slot*157+v.id*43)%900
@@ -36,13 +36,13 @@ export function dressCar(root,v,figure,guest){
   if(!src?.name.includes('finish')||o.name.startsWith('Wheel_'))return
   if(!materials.has(src)){
    const m=src.clone()
-   m.customProgramCacheKey=()=>'commuter-paint'
+   m.customProgramCacheKey=()=>v.job==='taxi'?'cab-paint':'commuter-paint'
    m.onBeforeCompile=(shader,renderer)=>{
     src.onBeforeCompile(shader,renderer)
     shader.uniforms.enamel={value:shade}
     shader.fragmentShader='uniform vec3 enamel;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
      float commuterPanel=paint*smoothstep(.022,.12,bright)*(1.-smoothstep(.75,1.,bright)*.52);
-     diffuseColor.rgb=mix(diffuseColor.rgb,enamel*(.14+.73*bright)*(.69+.31*diffuseColor.g),commuterPanel*.83);
+     diffuseColor.rgb=mix(diffuseColor.rgb,enamel*(${v.job==='taxi'?'.46+1.08':'.14+.73'}*bright)*(.69+.31*diffuseColor.g),commuterPanel*.83);
      #include <roughnessmap_fragment>`)
    }
    materials.set(src,m)
@@ -50,7 +50,7 @@ export function dressCar(root,v,figure,guest){
   o.material=materials.get(src)
  })
  buckle(figure,-1,seed)
- const passenger=(v.slot%4===0||v.slot%7===2)?guest.clone():null
+ const passenger=(!v.spec.height&&(v.job==='taxi'||v.job!=='park'&&(v.slot%4===0||v.slot%7===2)))?guest.clone():null
  if(passenger){
   passenger.name='Front passenger'
   passenger.position.copy(figure.position)

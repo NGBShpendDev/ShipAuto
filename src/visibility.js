@@ -420,7 +420,10 @@ export function visibility(scene,sun,cars,people){
   }
   if(village)for(const o of cars)test(o,3.6,1,2.8,true)
   traffic??=scene.getObjectByName('Road traffic')
-  if(traffic)for(const o of traffic.children)test(o,3.6,1,2.8,true)
+  if(traffic)for(const o of traffic.children){
+   if(o.spec?.height)test(o,4.4,1.5,3.4,true)
+   else test(o,3.6,1,2.8,true)
+  }
   if(village){
    herd.draw(view,sunView,shadow,hide,camera,sun.shadow.camera)
    projectWalls(camera.position,view)

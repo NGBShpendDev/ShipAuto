@@ -68,8 +68,9 @@ export function solidWorld(map,residents,garage,traffic,peers,solidTraffic){
   }
   if(traffic.flow?.city===map.name){
    for(const pole of traffic.poles)if(feet<4)list.push(disc(pole.x,pole.z,.15))
-   if(solidTraffic()&&feet<2.2)for(const v of traffic.flow.cars){
-    if(Math.abs(x-v.x)>range+3.2||Math.abs(z-v.z)>range+3.2||traffic.diverted(v))continue
+   if(solidTraffic()&&feet<3.1)for(const v of traffic.flow.cars){
+    if(feet>=(v.spec.height||2.2))continue
+    if(Math.abs(x-v.x)>range+3.75||Math.abs(z-v.z)>range+3.75||traffic.diverted(v))continue
     const body=rectangle(v.x,v.z,v.yaw,v.spec.width,v.spec.length)
     body.traffic=v
     list.push(body)

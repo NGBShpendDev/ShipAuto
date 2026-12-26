@@ -114,6 +114,7 @@ export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
   if(d<4.29||(x> -19.5&&x<6.4&&z<14&&z> -16)||(x>13&&x<27&&z> -18&&z< -3)||buildings.some(([_,X,Z])=>abs(x-X)<5&&abs(z-Z)<4))continue
   const tint=new C().setHSL(.191+.039*sin(.61*x+sin(z))+.018*rnd(),.36+rnd()*.28,.235+rnd()*.205)
   const scale=rnd()*.87+.39,yaw=6.28*rnd()
+  if(x>13&&x<17.42&&z>7.5&&z<20.38)continue
   if(paving.some(s=>abs(x-s.x)<(s.flight?4:1.98)&&abs(z-s.z)<(s.flight?4:3.15)))continue
   put(blade,green,x,ground(x,z)-.033,z,1,scale,1,0,yaw,0,tint)
  }
@@ -126,7 +127,8 @@ export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
   if(random()>.63+.5*patch)continue
   const fringe=Math.max(0,1-Math.min(abs(z-11),abs(x-16),abs(x-30))*1.6)
   const tint=new C().setHSL(.158+.062*patch+.014*random(),.4+random()*.24,.19+.095*random()+.047*patch)
+  if(x<16&&z>7.5||x<17.42&&z>11.23)continue
   put(blade,green,x,ground(x,z)-.016,z,.59,.24+patch*.42+fringe*.61+random()*.2,.64,0,6.28*random(),0,tint)
  }
- return {stem,limbs,lightCrown,bark,leaves}
+ return {stem,limbs,canopy,lightCrown,bark,leaves}
 }

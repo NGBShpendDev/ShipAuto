@@ -1,6 +1,6 @@
 import {outputVolume} from '../foley.js'
 
-export const defaults={volume:100,sensitivity:100,scale:100,headMotion:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,flip:false,large:false,contrast:false,quiet:false,guidance:true,tint:'Mint'}
+export const defaults={deadzone:15,rumble:true,volume:100,sensitivity:100,scale:100,headMotion:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,flip:false,large:false,contrast:false,quiet:false,guidance:true,tint:'Mint'}
 export const colors={Mint:'#77f5cf',White:'#ffffff',Coral:'#ff917b',Ice:'#72d9ff',Amber:'#ffc366'}
 const key='shipauto.touring.options'
 let raw
@@ -9,7 +9,7 @@ export const prefs={...defaults}
 for(const [k,v] of Object.entries(defaults)){
  if(typeof raw?.[k]===typeof v)prefs[k]=raw[k]
 }
-for(const [k,min,max] of [['volume',0,100],['sensitivity',40,200],['scale',50,100]])
+for(const [k,min,max] of [['deadzone',5,35],['volume',0,100],['sensitivity',40,200],['scale',50,100]])
  prefs[k]=Math.max(min,Math.min(max,prefs[k]))
 if(!Object.hasOwn(colors,prefs.tint))prefs.tint='Mint'
 export function applyPrefs(save=false){
@@ -56,6 +56,10 @@ export function options(parent,ui,earned,resize){
  control(input,'sensitivity','Look speed',40,200)
  control(input,'volume','Game audio',0,100)
  control(input,'scale','Render scale',50,100)
+ add(input,'h3','Controller')
+ add(input,'p','','padStatus').setAttribute('role','status')
+ control(input,'deadzone','Stick dead zone',5,35)
+ control(input,'rumble','Impact vibration when supported')
  add(visual,'p','Route color · unlock more in Passport')
  const palette=add(visual,'div','','routeColors')
  function selectColor(){
@@ -88,5 +92,5 @@ export function options(parent,ui,earned,resize){
   selectColor()
  },'restorePrefs')
  reset.title='Reset settings for this device'
- add(parent,'p','I   Atlas   ·   Y   Touring action   ·   M   Story & free roam   ·   U   Shops   ·   H   Home   ·   C   Character   ·   Esc   Game menu')
+ add(parent,'p','Tab   World map   ·   I   Local atlas   ·   Y   Touring action   ·   M   Story & free roam   ·   U   Shops   ·   H   Home   ·   C   Character   ·   Esc   Game menu')
 }

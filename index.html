@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preload" as="image" fetchpriority="high" href="assets/title.webp">
-<title>ShipAuto • Gumnshita</title>
+<title>Kosova Nights • Gumnshita</title>
 <link rel="stylesheet" href="src/home/home.css"><link rel="stylesheet" href="src/home/account.css">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{
@@ -10,20 +10,27 @@
  "./districts/gjlian/vendor/three.module.min.js":"./vendor/three.module.js",
  "./districts/gjlian/vendor/loaders/GLTFLoader.js":"./vendor/loaders/GLTFLoader.js",
  "./districts/gjlian/vendor/utils/BufferGeometryUtils.js":"./vendor/utils/BufferGeometryUtils.js"
-}}</script><link rel="stylesheet" href="src/characters/studio.css"><link rel="stylesheet" href="src/phase4/campaign.css"><link rel="stylesheet" href="src/touring/touring.css"><link rel="stylesheet" href="src/ui/interface.css"><link rel="stylesheet" href="src/ui/menus.css"><link rel="stylesheet" href="src/ui/landing.css"><link rel="stylesheet" href="src/ui/hud.css"><link rel="stylesheet" href="src/ui/flow.css"><link rel="stylesheet" href="src/ui/detail.css"></head>
+}}</script><link rel="stylesheet" href="src/characters/studio.css"><link rel="stylesheet" href="src/phase4/campaign.css"><link rel="stylesheet" href="src/touring/touring.css"><link rel="stylesheet" href="src/ui/interface.css"><link rel="stylesheet" href="src/ui/menus.css"><link rel="stylesheet" href="src/ui/landing.css"><link rel="stylesheet" href="src/ui/hud.css"><link rel="stylesheet" href="src/ui/flow.css"><link rel="stylesheet" href="src/ui/detail.css"><link rel="stylesheet" href="src/ui/world.css"><link rel="stylesheet" href="src/ui/controller.css"></head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="wordmark" viewBox="0 0 594 100">
- <g transform="translate(21 1) skewX(-12)" fill="#fff9e9" fill-rule="evenodd">
-  <path d="M14 0H77V20H25V38H62L75 51V84L61 98H0V78H50V58H13L0 45V14Z"/>
-  <path d="M83 0H109V37H132V0H158V98H132V59H109V98H83Z"/>
-  <path d="M166 0H192V98H166Z"/>
-  <path d="M200 0H262L275 13V53L261 67H226V98H200ZM226 20V47H250V20Z"/>
-  <g fill="#ffbf32">
-   <path d="M299 0H338L354 98H327L325 80H299L294 98H268ZM304 60H323L319 20H316Z"/>
-   <path d="M355 0H381V77H400V0H426V84L412 98H368L359 88L355 62Z"/>
-   <path d="M432 0H492V21H475V98H449V21H432Z"/>
-   <path d="M515 0H559L572 13V84L558 98H512L499 85V15ZM525 21V77H546V21Z" transform="translate(-1 0)"/>
-  </g>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="KOSOVA" fill-rule="evenodd" stroke="none">
+  <path transform="translate(0 0)" d="M0 0H22V36H25L41 0H65L42 47L65 98H40L25 60H22V98H0Z"/>
+  <path transform="translate(71 0)" d="M12 0H50L62 12V86L50 98H12L0 86V12ZM22 20V78H40V20Z"/>
+  <path transform="translate(139 0)" d="M12 0H61V20H22V39H50L62 51V86L50 98H0V78H40V59H12L0 47V12Z"/>
+  <path transform="translate(207 0)" d="M12 0H50L62 12V86L50 98H12L0 86V12ZM22 20V78H40V20Z"/>
+  <path transform="translate(275 0)" d="M0 0H23L31 72H34L42 0H65L48 98H17Z"/>
+  <path transform="translate(346 0)" d="M16 0H50L66 98H43L41 79H25L23 98H0ZM27 60H39L34 21H32Z"/>
+ </g><g id="NIGHTS" fill-rule="evenodd" stroke="none">
+  <path transform="translate(0 0)" d="M0 0H22L43 52V0H64V98H42L21 46V98H0Z"/>
+  <path transform="translate(70 0)" d="M0 0H24V98H0Z"/>
+  <path transform="translate(100 0)" d="M12 0H62V20H22V78H41V59H31V40H63V86L51 98H12L0 86V12Z"/>
+  <path transform="translate(169 0)" d="M0 0H22V38H41V0H63V98H41V59H22V98H0Z"/>
+  <path transform="translate(238 0)" d="M0 0H60V20H41V98H19V20H0Z"/>
+  <path transform="translate(304 0)" d="M12 0H61V20H22V39H50L62 51V86L50 98H0V78H40V59H12L0 47V12Z"/>
+ </g></defs>
+<symbol id="wordmark" viewBox="0 0 594 100">
+ <g transform="translate(20 1) skewX(-11)">
+  <use href="#KOSOVA" fill="#fff9e9" transform="scale(.7 1)"/>
+  <use href="#NIGHTS" fill="#ffbf32" transform="translate(300 0) scale(.715 1)"/>
  </g>
 </symbol>
 </svg>
@@ -49,7 +56,7 @@
   <path fill="currentColor" stroke="#131c21" stroke-width="2" d="M20 1 38 10V29L20 43 2 29V10Z"/>
   <path id="targetIcon" fill="none" stroke="#101920" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" transform="translate(8 8)"/>
  </svg><span></span></div>
- <section id="radar" aria-label="Minimap"><div id="tourHint"></div><canvas width="360" height="360" id="map"></canvas><div id="location">Oborri</div><button id="tourChip" hidden aria-keyshortcuts="I">I   Touring atlas</button></section>
+ <section id="radar" aria-label="Minimap"><div id="tourHint"></div><button id="openMap" title="World map · Tab" aria-label="Open world map" aria-keyshortcuts="Tab" aria-haspopup="dialog"><canvas width="360" height="360" id="map"></canvas></button><div id="location">Oborri</div><button id="tourChip" hidden>Tab · World map</button></section>
  <div id="instruments" hidden>
   <div id="damage"></div>
   <div class="cluster">
@@ -76,7 +83,10 @@
   <div class="utilities"><button data-player hidden>Player account</button><button id="soundSwitch" aria-label="Mute audio" data-icon="sound"></button><button id="screenSwitch" aria-label="Enter fullscreen" data-icon="expand"></button></div>
  </div>
  <div class="frontFocus">
-  <h1><svg class="titleType" viewBox="0 0 344 210" role="img" aria-label="ShipAuto"><defs><linearGradient id="racingGold" x2="0" y2="1"><stop stop-color="#ffdb54"/><stop offset="1" stop-color="#ff9e19"/></linearGradient></defs><g transform="translate(44 1) skewX(-12)" fill="#fff9e9" fill-rule="evenodd"><path d="M14 0H77V20H25V38H62L75 51V84L61 98H0V78H50V58H13L0 45V14Z"/><path d="M83 0H109V37H132V0H158V98H132V59H109V98H83Z"/><path d="M166 0H192V98H166Z"/><path d="M200 0H262L275 13V53L261 67H226V98H200ZM226 20V47H250V20Z"/><path fill="#ffba22" d="M284 0h11l-3 56h-11z"/><path fill="#ff7641" d="M300 0h8l-3 56h-8z"/><g fill="url(#racingGold)" transform="translate(-268 104)"><path d="M299 0H338L354 98H327L325 80H299L294 98H268ZM304 60H323L319 20H316Z"/><path d="M355 0H381V77H400V0H426V84L412 98H368L359 88L355 62Z"/><path d="M432 0H492V21H475V98H449V21H432Z"/><path d="M515 0H559L572 13V84L558 98H512L499 85V15ZM525 21V77H546V21Z" transform="translate(-1 0)"/></g></g></svg></h1>
+  <h1><svg class="titleType" viewBox="0 0 344 210" role="img" aria-label="Kosova Nights"><defs><linearGradient id="racingGold" x2="0" y2="1"><stop stop-color="#ffdb54"/><stop offset="1" stop-color="#ff9e19"/></linearGradient></defs>
+   <use href="#KOSOVA" fill="#fff9e9" transform="translate(32 3) skewX(-11) scale(.75 1)"/>
+   <use href="#NIGHTS" fill="url(#racingGold)" transform="translate(20 107) skewX(-11) scale(.82 1)"/>
+  </svg></h1>
   <div class="edition" aria-hidden="true">Gumnshita</div>
   <nav id="frontActions" class="actionList" aria-label="Main menu">
    <button id="startGame" data-icon="play">Play game</button>
@@ -86,7 +96,7 @@
    <button data-guide="Settings" data-icon="gear">Settings</button>
   </nav>
  </div>
- <section class="loadTray" aria-label="Loading ShipAuto">
+ <section class="loadTray" aria-label="Loading Kosova Nights">
   <div class="loadPlace">Gumnshita <span>/</span> Kosovo</div>
   <div class="loadRail"></div>
   <div class="loadText"><span id="loadline" role="status">Opening the village…</span><span id="loadAmount"></span><button id="loadRetry" hidden>Retry</button></div>
@@ -109,7 +119,7 @@
 <dialog id="estate" aria-label="Home and career"></dialog>
 <dialog id="menu" aria-labelledby="pauseTitle">
  <div class="pauseLayout">
-  <div class="pauseHead"><svg class="wordmark" viewBox="0 0 594 100" role="img" aria-label="ShipAuto"><use href="#wordmark"/></svg><span id="pauseRank"></span><button id="dismissMenu" aria-label="Close pause menu" data-icon="close"></button></div>
+  <div class="pauseHead"><svg class="wordmark" viewBox="0 0 594 100" role="img" aria-label="Kosova Nights"><use href="#wordmark"/></svg><span id="pauseRank"></span><button id="dismissMenu" aria-label="Close pause menu" data-icon="close"></button></div>
   <section>
    <h2 id="pauseTitle">Paused</h2>
    <nav class="actionList" aria-label="Pause menu">
@@ -117,7 +127,7 @@
     <button id="campaignMenu" data-icon="people">Campaign &amp; saves</button>
     <button id="manage" data-icon="house">Home &amp; career</button>
     <button id="customize" data-icon="shirt">Character &amp; wardrobe</button>
-    <button id="atlasMenu" data-icon="map">Touring atlas</button>
+    <button id="atlasMenu" data-icon="map">World map</button>
     <button id="watchMenu" data-icon="film">Auto play</button>
     <button data-guide="Settings" data-icon="gear">Settings</button>
     <button data-guide="Controls" data-icon="pad">Controls</button>
@@ -143,7 +153,7 @@
  </div>
 </dialog>
 <dialog id="guide" aria-label="Game settings and controls">
- <div class="guideHead"><svg class="menuBrand" viewBox="0 0 594 100" role="img" aria-label="ShipAuto"><use href="#wordmark"/></svg><button data-guide="Settings">Settings</button><button data-guide="Controls">Controls</button><button id="guideBack" data-icon="close" aria-label="Close guide"></button></div>
+ <div class="guideHead"><svg class="menuBrand" viewBox="0 0 594 100" role="img" aria-label="Kosova Nights"><use href="#wordmark"/></svg><button data-guide="Settings">Settings</button><button data-guide="Controls">Controls</button><button id="guideBack" data-icon="close" aria-label="Close guide"></button></div>
  <div id="guideContent"></div>
 </dialog>
 <script>

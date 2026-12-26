@@ -12,7 +12,7 @@ const fronts=[
  ['BILETA    •    INFORMATA',0x215354,0x2a4748,true,0xc28263],
  ['STACIONI  I  UJIT',0x294f69,0x566465,false,0xb59681]
 ]
-const plots=[
+export const plots=[
  [347,-64,-PI/2,19,11,2,0xecdbb7],[448,-154,0,18,11,1,0xf4bd8b],
  [442,23,0,16,10,2,0xffe5b3],[485,31,0,13,10,2,0xead3b9],
  [442,69,PI,18,10,1,0xe7c7a5],[398,141,PI,18,11,1,0xedcc9a],
@@ -56,11 +56,21 @@ function canopy(g,x,d,width,pigment){
  const n=Math.round(width/.3)
  for(let j=0;j<n;j++){
   const a=x+width*(j/n-.5),b=a+width/n,c=j%2?pigment:0xe2d4b5
-  face('stucco',c,[[a,2.78,d+1.76],[b,2.78,d+1.76],[b,3.31,d+.16],[a,3.31,d+.16]])
-  box((a+b)/2,2.68,d+1.74,b-a,.22,.047,c,'stucco')
+  // Slight sag between the roller and the weighted front rail.
+  const top=(u,t)=>[u,3.31-.53*t-.072*sin(t*PI),d+.16+1.6*t]
+  for(let q=0;q<4;q++){
+   const t=q/4,l=t+.25
+   face('canvas',c,[top(a,l),top(b,l),top(b,t),top(a,t)])
+  }
+  const hem=t=>[a+(b-a)*t,2.64-.071*sin(PI*t),d+1.763]
+  for(let q=0;q<6;q++){
+   const t=q/6,l=t+1/6,A=hem(t),B=hem(l)
+   face('canvas',c,[A,B,[B[0],2.78,B[2]],[A[0],2.78,A[2]]],null,[.72,.75,.98,1])
+  }
  }
  for(const k of [-1,1]){
   const a=x+k*(width/2-.12)
+  box(a,2.18,d+.099,.099,.27,.18,iron,'steel')
   beam([a,2.14,d+.12],[a,2.78,d+1.73],.036,iron,'steel')
   beam([a,3.28,d+.12],[a,2.76,d+1.73],.038,iron,'steel')
  }
@@ -79,11 +89,9 @@ function balcony(g,x,d,w){
  for(const s of [-1,1]){
   const a=x+s*w*.29
   box(a,4.13,d+1.48,1.12,.27,.29,terra,'stucco')
-  for(let j=0;j<18;j++){
-   const u=a+.49*sin(3.4*j)
-   box(u,4.28+.112*sin(7*j),d+1.57+.105*sin(j),.149,.145,.176,j%3?0x426132:0x657842)
-   if(j%3===0)box(u,4.38+.08*sin(j),d+1.68,.079,.093,.08,j%2?0xe6c0bc:0xb32b34)
-  }
+  box(a,4.274,d+1.48,1.17,.053,.346,0xc07856,'stucco')
+  box(a,4.306,d+1.48,1.086,.023,.275,0x402a19)
+  for(const k of [-1,1])box(a+k*.362,4.142,d+1.658,.037,.33,.033,iron,'steel')
  }
 }
 export function farmsteads(g,valley){
@@ -102,6 +110,13 @@ export function farmsteads(g,valley){
     box(0,y+.108,0,w+.355,.067,d+.355,0xcac2ad,'stone')
    }
    roof(g,w,d,H,2.46,tile)
+   // Overlapping clay ridge caps and the shadow gap beneath the flashing.
+   const ridge=w+.94-(d+.94)*.76
+   for(let j=0;j<ridge-.25;j+=.34){
+    const k=j-ridge/2
+    beam([k,H+2.48,0],[k+.318,H+2.48,0],.158,j%3?0xa75332:0xb8603a,'paint',9)
+    beam([k+.306,H+2.48,0],[k+.35,H+2.48,0],.174,0x8e4029,'paint',9)
+   }
    for(const s of [-1,1])drum(-(w+.94)*.28+s*.216,H+3.29,-.65,.151,.164,.42,terra,'brick')
    for(let wall=0;wall<4;wall++)at(0,0,0,wall*PI/2,()=>{
     const W=wall%2?d:w,D=(wall%2?w:d)/2
@@ -123,6 +138,19 @@ export function farmsteads(g,valley){
     beam([a,H-.34,D+.205],[a,H+.06,D+.51],.078,iron,'steel')
     for(let y=.5;y<H-.5;y+=1.76)drum(a,y,D+.205,.091,.091,.07,0x918778,'steel')
     if(!wall){
+     // Gooseneck sign lamps, mounting brackets and a door intercom.
+     for(const side of [-1,1]){
+      const a=side*2.24
+      box(a,3.81,D+.18,.104,.25,.086,iron,'steel')
+      beam([a,3.82,D+.183],[a,3.84,D+.694],.026,iron,'steel')
+      drum(a,3.7,D+.694,.131,.045,.137,iron,'steel')
+      drum(a,3.684,D+.694,.105,.118,.02,0xffe8b9)
+     }
+     const bell=bay*(floor(n/2)+.5-n/2)-1.131
+     box(bell,1.432,D+.085,.178,.356,.093,iron,'steel')
+     panel(bell,1.43,D+.133,.145,.317,0xb6a182,'steel')
+     for(let k=0;k<5;k++)panel(bell,1.548-k*.018,D+.135,.112,.006,0x211f1a)
+     box(bell,1.346,D+.145,.101,.05,.035,cream)
      if(shade)for(const s of [-1,1])canopy(g,s*W*.245,D,W*.464,accent)
      if(levels===2&&id!==0)balcony(g,0,D,W*.49)
      box(0,3.43,D+.235,5.73,.61,.239,shadow,'oak')
@@ -134,7 +162,7 @@ export function farmsteads(g,valley){
     }
    })
   })
-  g.finish(valley)
+  g.finish(valley).userData.plot=id
  })
 }
 

@@ -2,8 +2,11 @@ import {choiceKeys,menuBrand} from '../ui/menus.js'
 import {distance,events,types,medal} from './events.js'
 import {badges,daily} from './passport.js'
 import {options} from './prefs.js'
+import {worldMap} from './world.js'
 import {chart,paint} from './chart.js'
 import {postcards} from './postcards.js'
+import {stories,assignment} from '../life/stories.js'
+import {streetDesk} from '../life/streetDesk.js'
 import {neighbourhood} from '../life/studio.js'
 import {booths,front} from '../life/calendar.js'
 import {shops} from '../shops/locations.js'
@@ -20,35 +23,41 @@ function button(parent,text,handler,cls){
  return b
 }
 const ui={add,button}
-const labels={...types,place:'Places',radio:'Radio Ura'}
+const labels={street:'Street stories',...types,place:'Places',radio:'Radio Ura'}
 const place=(title,x,z,detail)=>({title,x,z,detail,type:'place'})
 
 export function guide(game,nav,track,clear,selection){
  const {map,career,p,story}=game
  const dialog=add(document.body,'dialog')
  dialog.id='touring'
- dialog.setAttribute('aria-label','Touring atlas')
+ dialog.setAttribute('aria-label','Maps and touring')
  choiceKeys(dialog,'.tourTop nav button')
  choiceKeys(dialog,'.tourFilters button')
  choiceKeys(dialog,'.routeColors button')
  choiceKeys(dialog,'.tourList button',()=>true)
  let focus,dispose,tab='Atlas',filter='All',source
- dialog.onclose=()=>{dispose?.();dispose=null;source=null;dialog.replaceChildren()}
+ dialog.onclose=()=>{
+  dispose?.();dispose=null;source=null;dialog.replaceChildren()
+  if(document.activeElement.closest('#radar'))document.activeElement.blur()
+ }
  const tour=career.state.tour
- function items(){
-  const city=map.name
+ function items(city=map.name){
+  const local=city===map.name
   const list=events.filter(e=>e.city===city).map(e=>({...e,...e.stops[0],event:e,done:!!tour.best[e.id]}))
-  for(const [label,x,z] of map.root?.userData?.landmarks??[])
+  for(const e of stories)if(e.city===city)list.push({...e,...e.stops[0],event:e,done:!!career.state.recordings[e.id],lead:story.book?.lead===e.host})
+  if(local)for(const [label,x,z] of map.root?.userData?.landmarks??[])
     list.push(place(label,x,z,'East valley · Follow Valley Road east from Workshop Street.'))
   const desk=front(city)
-  list.push(place(booths[city].label,desk.x,desk.z,'Radio Ura · Enter on foot for the evening sound check.'))
+  list.push(place(booths[city].label,desk.x,desk.z,'Radio Ura · Enter on foot to air street stories or join the evening sound check.'))
   for(const h of story.book?.hosts||[])if(h.district===city)list.push(place(h.name,h.x,h.z,h.location+' · Enter on foot to discuss a project.'))
-  for(const s of shops[city])list.push(place(s.title,s.x,s.z,s.label+' · E on foot at the entrance'))
+  for(const s of shops[city])list.push({...place(s.title,s.x,s.z,s.label+' · E on foot at the entrance'),
+   category:s.kind==='barber'?'Barber shop':'Clothing shop'})
   if(city==='Gumnshita')list.push(place('Family home',-4,-7,'H opens your home and career.'),place('Garage',-13,0,'Manage the fleet with H.'),place('Exotic cars',1.05,21.3,'Flaka, Deti and Rrufe. Press F to drive.'),place('Flight pads',26,-21.45,'F to board, Q to lift and Shift to land.'),place('Fadil’s shop',24,-10,'B to refill ammunition.'))
-  if(story.frame)list.push(place('District gate',story.gate.x,story.gate.z,'Stop and press E to travel.'))
-  for(const v of game.cars())list.push({...place(v.name,v.x,v.z,'F to board this vehicle.'),icon:'car'})
-  for(const r of story.book?.localRoutes()||[])list.push({...r,type:'radio',done:!!r.wins})
-  return list.sort((a,b)=>distance(a,p)-distance(b,p))
+  if(local&&story.frame)list.push(place('District gate',story.gate.x,story.gate.z,'Stop and press E to travel.'))
+  if(local)for(const v of game.cars())list.push({...place(v.name,v.x,v.z,'F to board this vehicle.'),icon:'car'})
+  for(const r of story.book?.localRoutes(city)||[])list.push({...r,type:'radio',done:!!r.wins})
+  for(const item of list)item.city=city
+  return local?list.sort((a,b)=>distance(a,p)-distance(b,p)):list
  }
  function atlas(body){
   const strip=add(body,'div','','tourFilters')
@@ -104,7 +113,8 @@ export function guide(game,nav,track,clear,selection){
    add(detail,'small',labels[item.type]+'   /   '+Math.round(distance(p,item))+' m')
    add(detail,'h3',item.title)
    add(detail,'p',item.detail)
-   if(item.event){
+   if(item.type==='street')add(detail,'small',item.host+'   /   '+item.event.lead+'   ·   '+assignment(item.event,story.state?.radio,game.life.day).stops.length+' stops')
+   else if(item.event){
     if(item.event.stops.length>1)add(detail,'p',item.event.stops.map(s=>s.label+(s.at!=null?' ('+s.at+'s)':'')).join(' → '))
     const best=tour.best[item.id]
     if(best&&item.type!=='memory'){
@@ -208,13 +218,19 @@ export function guide(game,nav,track,clear,selection){
   brand.innerHTML=menuBrand
   add(brand,'h2',map.name)
   const nav=add(top,'nav')
-  for(const name of ['Atlas','Neighbours','Daily','Passport','Postcards','Settings']){
-   const b=button(nav,name,()=>{tab=name;render();dialog.querySelector('nav .selected').focus({preventScroll:true})},name===tab?'selected':'')
+  for(const name of ['World','Atlas','Street stories','Neighbours','Daily','Passport','Postcards','Settings']){
+   const b=button(nav,name==='World'?'World map':name,()=>{tab=name;render();dialog.querySelector('nav .selected').focus({preventScroll:true})},name===tab?'selected':'')
    b.setAttribute('aria-pressed',String(name===tab))
   }
   button(top,'Close  ×',()=>dialog.close(),'closeAtlas').setAttribute('aria-label','Close atlas')
   const main=add(dialog,'main')
+  if(tab==='World')worldMap(main,ui,{game,items,labels,selection,start,
+   end(){clear();dialog.close()},
+   atlas(){tab='Atlas';filter='All';render();dialog.querySelector('nav .selected').focus()},
+   campaign(){dialog.close();story.routes()}
+  })
   if(tab==='Atlas')atlas(main)
+  if(tab==='Street stories')streetDesk(main,ui,game,{track,clear,close:()=>dialog.close(),render})
   if(tab==='Neighbours')neighbourhood(main,ui,game,{track,clear,close:()=>dialog.close(),focus,render})
   if(tab==='Daily')dailyBoard(main)
   if(tab==='Passport')passport(main)
@@ -222,11 +238,11 @@ export function guide(game,nav,track,clear,selection){
   if(tab==='Settings')options(main,ui,tour.badges,game.resize)
  }
  function open(canvas,neighbours){
-  focus=neighbours
+  focus=neighbours==='world'?null:neighbours
   source=document.createElement('canvas')
   source.width=canvas.width;source.height=canvas.height
   source.getContext('2d').drawImage(canvas,0,0)
-  tab=focus?'Neighbours':'Atlas';filter='All'
+  tab=neighbours==='world'?'World':focus==='stories'?'Street stories':focus?'Neighbours':'Atlas';filter='All'
   dialog.showModal()
   game.pause()
   render()

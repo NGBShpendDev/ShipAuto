@@ -5,6 +5,7 @@ import {applyPreset,initial} from '../characters/catalog.js'
 import {icon} from '../characters/icons.js'
 import {contact} from '../detail.js'
 import {effect,footstep} from '../foley.js'
+import {storage} from '../home/account.js'
 import {balance,owns} from './stock.js'
 import {floorPlan} from './floor.js'
 import {decorate} from './decor.js'
@@ -139,6 +140,10 @@ export function interior(game,store){
     e.preventDefault()
     if(e.repeat)return
     held.add(e.code)
+    action(e.code)
+  }
+  function action(code){
+    const e={code}
     if(e.code==='KeyE')use()
     if(e.code==='KeyV')first=!first
     if(e.code==='KeyC'){resetMotion();undo();game.customize(null,element=>fitting(element,false))}
@@ -250,8 +255,10 @@ export function interior(game,store){
   const key=k=>Number(held.has(k))
   function move(dt){
     yaw+=(key('ArrowLeft')-key('ArrowRight'))*2.12*dt
-    const f=key('KeyW')-key('KeyS'),s=key('KeyD')-key('KeyA')
-    const speed=(key('ShiftLeft')?4.2:2.55)/Math.max(1,hypot(f,s))
+    const pad=game.pad?.()
+    if(pad)lookAt(pad.rx*dt*450,pad.ry*dt*450)
+    const f=key('KeyW')-key('KeyS')-(pad?.y||0),s=key('KeyD')-key('KeyA')+(pad?.x||0)
+    const speed=(key('ShiftLeft')||pad?.down.has('l3')?4.2:2.55)/Math.max(1,hypot(f,s))
     vx=damp(vx,(s*cos(yaw)-f*sin(yaw))*speed,15,dt)
     vz=damp(vz,(-s*sin(yaw)-f*cos(yaw))*speed,15,dt)
     const x=p.x,z=p.z
@@ -396,12 +403,20 @@ export function interior(game,store){
       }
       notice-=dt
       $('.shop-talk').hidden=notice<=0
-      const funds='€'+balance(game.profile(),game.xp()).toLocaleString('en')
+      const funds='€'+(storage.wallet?.cash??balance(game.profile(),game.xp())).toLocaleString('en')
       if($('output').textContent!==funds)$('output').textContent=funds
       $('.shop-wallet span').textContent=visitors.size?'Crew · '+(visitors.size+1):''
     }
     cameraView()
   }
-  return {frame,leave,get stats(){return {city:store.city,kind:store.kind,x:p.x,z:p.z,yaw,station:focusStation?.id,preview:trial?.item.id,
+  function control({pressed}){
+    if(pressed.has('options')||pressed.has('circle'))return leave()
+    if(pressed.has('cross'))action('KeyE')
+    if(pressed.has('r3'))action('KeyV')
+    if(pressed.has('right'))action('KeyC')
+    if(pressed.has('square'))action('KeyR')
+    if(pressed.has('triangle'))action('KeyX')
+  }
+  return {frame,leave,control,get stats(){return {city:store.city,kind:store.kind,x:p.x,z:p.z,yaw,station:focusStation?.id,preview:trial?.item.id,
     staff:[staff.root.name,assistant.root.name],visitors:visitors.size,fitting:!!fit,seated:!!fit?.chair}}}
 }

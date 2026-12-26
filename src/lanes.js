@@ -1,6 +1,6 @@
 import {road,clamp,cos,sin,min,max,abs,hypot,angle} from './layout.js'
 import {contact,rectangle,disc} from './contacts.js'
-import {fleet} from './fleet.js'
+import {assignment,demand,junctionPlan,finishRoute,curb,curbOffset,guide} from './trafficRoutes.js'
 import {routes} from '../districts/prishtina/index.js'
 import {roads,eastRoads} from '../districts/gjlian/east.js'
 
@@ -32,7 +32,7 @@ function lane(points,cx,cz,setback,axis,width){
   return {x:x+cos(yaw)*offset,z:z-sin(yaw)*offset,yaw}
  }
  const stop=cross-setback
- return {length,loop,pose,stop,axis,width,light:pose(stop),cross,phase:'red'}
+ return {begin:0,length,loop,pose,stop,axis,width,light:pose(stop),cross,phase:'red'}
 }
 // Each river circuit turns right at both ends of Valley road. Offset the
 // control polygon first so opposing cars remain on their side of the bridge.
@@ -98,6 +98,21 @@ export function populate(city){
  const lanes=network(city),cars=[]
  const count=city==='Gjlian'?5:6,types=[5,2,0,4,3,1,6,8,7]
  lanes.forEach((lane,i)=>{
+  lane.index=i
+  // Use the same distance reference at the central junction on all four
+  // approaches. Preserve each road's actual endpoints and length.
+  if(city==='Gjlian'&&!lane.uncontrolled){
+   const origin=272-lane.cross,pose=lane.pose
+   lane.begin=origin;lane.stop+=origin;lane.cross=272
+   lane.pose=(at,offset)=>pose(at-origin,offset)
+  }
+  if(lane.uncontrolled){
+   let best=Infinity
+   for(let j=0;j<lane.length;j++){
+    const p=lane.pose(j),d=hypot(p.x-416,p.z-(i===5?118:48))
+    if(d<best){best=d;lane.depot=j}
+   }
+  }
   // The broad city streets have two tracks per direction. Stay in
   // single file on the tapered north road and the narrow village road.
   // On Prishtina's 10 m boulevard, leave extra room by the centre
@@ -106,17 +121,18 @@ export function populate(city){
   lane.passing=city==='Prishtina'?-1.14:-lane.track
   const total=lane.uncontrolled?9:count
   for(let k=0;k<total;k++){
-   const id=types[(k+3*i)%types.length],spec=fleet[id]
-   const at=(lane.stop-26-13*i+k*lane.length/total+lane.length)%lane.length
-   const offset=k%3===0?lane.passing:lane.track
+   const {id,spec,job}=assignment(city,cars.length,types[(k+3*i)%types.length])
+   let at=lane.begin+(lane.stop-lane.begin-26-13*i+k*lane.length/total+lane.length)%lane.length
+   if(city==='Gumnshita'&&i===0&&(k===1||k===2))at=lane.cross-(k===1?57:124)
+   const offset=k%3===0&&job==='car'?lane.passing:lane.track
    const style=((cars.length*17+id*13)%23)/22
-   cars.push({lane,id,spec,at,offset,...lane.pose(at,offset),speed:6,cruise:7.8+id*.37,
+   cars.push({lane,id,spec,job,trips:0,at,offset,...lane.pose(at,offset),speed:6,cruise:job==='bus'?7.9:job==='truck'?8.3:7.8+id*.37,
     style,accel:0,restart:0,blinkAt:0,
     slot:cars.length,braking:false,travel:0,steer:0,signal:0,horn:0,hornUntil:0,
     stunned:0,caution:0,waiting:0,cooldown:1+k*.36,crashes:0})
   }
  })
- return {lanes,cars,city,time:0}
+ return {lanes,cars,city,time:0,base:cars.length}
 }
 export function overlaps(v,x,z,r){
  const dx=x-v.x,dz=z-v.z,c=cos(v.yaw),s=sin(v.yaw)
@@ -186,7 +202,7 @@ function laneChoice(flow,v,objects,time,dt,leader,blocker){
  if(!v.change&&time>v.cooldown&&v.speed>.3){
   const toLine=l.stop-v.at
   const straight=abs(angle(l.pose(v.at-3).yaw,l.pose(v.at+20).yaw))<.2
-  const clear=straight&&(toLine>31||toLine< -15)&&v.at+30<l.length
+  const clear=straight&&(toLine>31||toLine< -15)&&v.at+30<l.begin+l.length
   let goal=v.offset
   if(v.offset<0){
    if(!track||clear)goal=track
@@ -217,9 +233,10 @@ function laneChoice(flow,v,objects,time,dt,leader,blocker){
   v.change=null;v.signal=0;v.cooldown=time+(track?3.5:1.1)
  }
 }
-export function moveTraffic(flow,dt,time,objects,wet){
+export function moveTraffic(flow,dt,time,objects,wet,minute,focus=objects){
  const {city,lanes,cars}=flow
  flow.time=time
+ demand(flow,minute,objects,focus)
  for(const l of lanes)l.phase=l.uncontrolled?'green':lights(city,time,l.axis)
  for(const v of cars){
   const {lane:l,at,speed,spec}=v
@@ -229,12 +246,22 @@ export function moveTraffic(flow,dt,time,objects,wet){
   if(l.phase==='green'||toStop<0)v.committed=false
   if(l.phase==='amber'&&toStop>=0&&toStop<speed*speed/8+.3&&speed>1)v.committed=true
   if(toStop>=0&&l.phase!=='green'&&!v.committed)room=toStop-.44
+  room=min(room,junctionPlan(flow,v,objects,time),curb(flow,v,dt,time,objects))
   const lightLimit=room
+  // Long wheelbases need the neighbouring lane clear on the ring's
+  // tight bends. Let the leading driver finish before drawing alongside.
+  const bendAhead=city==='Prishtina'&&abs(angle(l.pose(at-4).yaw,l.pose(at+17).yaw))>.28
   for(const q of cars){
    if(v===q)continue
    if(q.lane===l){
     const gap=aheadOf(l,at,q.at)-half-q.spec.length*.5-1.55
-    if(abs(q.offset-v.offset)>2.17&&abs((v.change?.goal??v.offset)-q.offset)>2.17)continue
+    if(abs(q.offset-v.offset)>2.17&&abs((v.change?.goal??v.offset)-q.offset)>2.17&&!q.bay?.out){
+     // Leave a merge gap for a driver waiting at the kerb. Vehicles
+     // already alongside continue through before the driver pulls out.
+     if(q.bay?.request&&gap>0&&gap<32)room=min(room,gap)
+     if(bendAhead&&(v.spec.height||q.spec.height)&&gap<11)room=min(room,gap+.62)
+     continue
+    }
     if(gap<room){
      room=gap;leader=gap<20?q:null
      if(q.stunned>time&&gap<25)blocker=true
@@ -253,7 +280,7 @@ export function moveTraffic(flow,dt,time,objects,wet){
    const ahead=-dx*sin(v.yaw)-dz*cos(v.yaw)
    if(ahead<0)continue
    for(let t=max(half-1,ahead-5);t<=ahead+4&&t<obstacle+half+1;t+=.55){
-    const p=l.pose(at+t,v.offset)
+    const p=v.turn?v.turn.pose(at+t):l.pose(at+t,v.bay?curbOffset(v,at+t):v.offset)
     if(overlaps(target,p.x,p.z,spec.width/2+.19)){
      obstacle=t-half-.66
      if(target.spec.length>2&&abs(target.speed||0)<2&&obstacle>10&&obstacle<27)blocker=true
@@ -266,7 +293,8 @@ export function moveTraffic(flow,dt,time,objects,wet){
   if((v.waiting>1.15||blocked&&speed>5)&&lightLimit>6&&time>=v.caution)honk(v,time)
   room=min(room,obstacle)
   const oldOffset=v.offset,previousSignal=v.signal,change=v.change,progress=change?.progress
-  laneChoice(flow,v,objects,time,dt,leader,blocker)
+  if(!v.turn&&!v.bay)laneChoice(flow,v,objects,time,dt,leader,blocker)
+  v.signal=guide(v,time)
   if(v.signal!==previousSignal)v.blinkAt=time
   const bend=abs(angle(l.pose(at).yaw,l.pose(at+6).yaw))
   // React to the car ahead before the hard stopping limit. This keeps a
@@ -277,7 +305,7 @@ export function moveTraffic(flow,dt,time,objects,wet){
   const limit=Math.sqrt(2*decel*max(0,room))
   if(!speed&&room<.12)v.restart=time+.18+.31*(1-v.style)
   const held=time<v.stunned||time<v.restart
-  const desired=held?0:max(0,min(v.cruise*(wet?.83:1)*(time<v.caution?.36:1),
+  const desired=held?0:max(0,min(v.turn?4.6:v.bay?4.1:Infinity,v.cruise*(wet?.83:1)*(time<v.caution?.36:1),
    Math.sqrt(21/max(.1,bend)),limit,following))
   const goal=clamp((desired-speed)*3.6,-6,1.75+.78*v.style)
   const urgent=speed>limit+.25
@@ -289,9 +317,10 @@ export function moveTraffic(flow,dt,time,objects,wet){
   if(next<speed-dt*.62||distance<dt*.32)v.brakeUntil=time+.22
   v.braking=time<v.brakeUntil
   v.speed=distance/dt
-  v.at=(at+distance)%l.length
+  v.at=l.begin+(at-l.begin+distance)%l.length
   v.travel+=distance
-  const pos=l.pose(v.at,v.offset)
+  if(v.bay)v.offset=curbOffset(v,v.at)
+  const pos=v.turn?v.turn.pose(v.at):l.pose(v.at,v.offset)
   if(distance>.0001)pos.yaw-=Math.atan2(v.offset-oldOffset,distance)
   else pos.yaw=v.yaw
   // The forward braking probes can miss a side-swipe on a bend or during
@@ -312,5 +341,6 @@ export function moveTraffic(flow,dt,time,objects,wet){
   const target=distance>.0001?clamp(angle(v.yaw,pos.yaw)*2.6/distance,-.5,.5):0
   v.steer+=clamp(target-v.steer,-1.65*dt,1.65*dt)
   Object.assign(v,pos)
+  finishRoute(v,at+v.speed*dt)
  }
 }

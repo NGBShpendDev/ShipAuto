@@ -49,7 +49,7 @@ export function verge({put,box,iron,mats,low}){
  for(const side of [-1,1]){
   for(let i=-33;i<24;i++){
    const z=i*.57
-   if(abs(z)<3.93||side>0&&z< -5.1&&z> -16)continue
+   if(abs(z)<3.93||side>0&&(z>5||z< -5.1&&z> -16))continue
    const x=road(z)+side*3.43
    box(curb,x,.013+random()*.009,z,.224,.093,.561,0,.018*(random()-.5),0,new T.Color().setScalar(.61+random()*.35))
   }

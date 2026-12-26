@@ -1,7 +1,7 @@
 import { CampaignError } from './protocol.ts'
 import type { Cousin } from './protocol.ts'
 import type { World } from './world.ts'
-import { busOpen, valleyStops, hosts, support, chapters, emptyRadio, frequency, motor, radius, travelCredit, required, routes, shortcuts, timed } from './radio.ts'
+import { features, linked, busOpen, valleyStops, hosts, support, chapters, emptyRadio, frequency, motor, radius, travelCredit, required, routes, shortcuts, timed } from './radio.ts'
 import type { RadioCommand } from './radio.ts'
 
 function check(ok:unknown, code:string):asserts ok{
@@ -12,6 +12,16 @@ export function playRadio(world:World,player:Pick<Cousin,'id'|'name'>,cmd:RadioC
   const data=world.radio??=emptyRadio()
   const pose=world.poses[player.id]!
   const ride=world.vehicles.find(v=>v.seats.includes(player.id))
+  if(cmd.type==='airReport'){
+    const f=features.find(f=>f.id===cmd.id)
+    check(f,'BAD_REPORT')
+    check(!ride,'EXIT_FIRST')
+    check(pose.district===f.district&&Math.hypot(f.x-pose.x,f.z-pose.z)<=3,'TOO_FAR')
+    check(!data.reports?.some(r=>r.id===cmd.id),'ALREADY_ON_AIR')
+    data.reports??=[]
+    data.reports.push({id:f.id,by:player.name})
+    return
+  }
   if(cmd.type==='contribute'){
     // Personal passport results are client-owned. This server owns the
     // on-foot handoff and first decision for each host in a shared room.
@@ -83,6 +93,7 @@ export function playRadio(world:World,player:Pick<Cousin,'id'|'name'>,cmd:RadioC
       check(cmd.input===0||cmd.input===1,'BAD_CHOICE')
       data.choices.push(cmd.input)
     }
+    if(task.id==='echoes'&&index===0)data.encoreFirst=!linked(data)
     if(task.id==='punch'&&index===0)data.eastFirst=data.chapter===12
     // Re-evaluate after a decision so the journal contains the selected reply.
     const [speaker,en,sq]=chapters(data,world.ending)[data.chapter]!.stops[index]!.line!

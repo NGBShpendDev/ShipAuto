@@ -3,7 +3,7 @@ import {symbols} from '../ui/activity-icons.js'
 
 // Camera-facing map signs are visible at pedestrian distances. Only the
 // pinned activity and nearest discovery get an icon, never the entire map.
-function signs(tint){
+export function signs(tint){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=192
   const ctx=canvas.getContext('2d')

@@ -1,9 +1,9 @@
-import {signedIn,accountsEnabled} from './account.js'
+import {signedIn,accountsEnabled,storage} from './account.js'
 import {rank,threshold} from './career.js'
 
-export const houseRank=house=>rank(threshold(house.level))
+export const houseRank=house=>rank(threshold(house.level),house.tier)
 export const label=p=>p.name+' #'+p.id
-export const homeActions=['account','enter','leave','invite','cancel','accept','decline','dismiss','share','quit','session']
+export const homeActions=['account','enter','leave','invite','cancel','accept','decline','dismiss','share','rejoin','quit','session']
 export function friends(game,button){
  const room=game.room(),campaign=game.campaign()
  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
@@ -13,6 +13,7 @@ export function friends(game,button){
    <h2>Friends at home</h2>
    ${accountsEnabled()?'<div class="actions">'+button('account',signedIn()?'Check invitations':'Sign in or register')+'</div>':''}
    ${campaign?button('session','Session & saves',true):button('share','Start room & copy link',true,game.riding())}
+   ${!campaign&&storage.wallet?.room?button('rejoin','Rejoin last village',false,game.riding()):''}
    <p>${campaign?'Use a private campaign to visit friends.':game.riding()?'Step out of the car first.':tip}</p></section>
    <section><div class="eyebrow">How to host</div>
     <h3>01 &nbsp; Join the same room</h3><p>Everyone keeps their own home, garage and career.</p>

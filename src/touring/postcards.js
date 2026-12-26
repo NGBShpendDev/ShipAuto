@@ -30,7 +30,7 @@ async function access(action){
 }
 function download(url){
  const link=document.createElement('a')
- link.download='ShipAuto-'+Date.now()+'.jpg';link.href=url;link.click()
+ link.download='Kosova-Nights-'+Date.now()+'.jpg';link.href=url;link.click()
 }
 export function postcards(parent,{add,button},image,town,earned){
  const body=add(parent,'div','','postLayout')
@@ -65,7 +65,7 @@ export function postcards(parent,{add,button},image,town,earned){
   if(frame.value==='Clean')return
   ctx.fillStyle='#f7f1e1';ctx.fillRect(0,h-105,w,105)
   ctx.fillStyle='#152f34';ctx.font='italic 800 49px system-ui';ctx.fillText(town,48,h-36)
-  ctx.font='650 24px system-ui';ctx.textAlign='right';ctx.fillText('SHIPAUTO    /    KOSOVË',w-48,h-40)
+  ctx.font='650 24px system-ui';ctx.textAlign='right';ctx.fillText('KOSOVA NIGHTS    /    KOSOVË',w-48,h-40)
   if(frame.value==='Postmark'){
    ctx.translate(w-147,h-132);ctx.rotate(-.3)
    ctx.strokeStyle=ctx.fillStyle='#dc512e';ctx.lineWidth=6;ctx.textAlign='center'

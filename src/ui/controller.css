@@ -1,0 +1,23 @@
+body.usingPad :is(dialog[open],#loading) :is(button,input,select,a,canvas):focus{
+ outline:2px solid #ffda66!important;outline-offset:-3px!important;
+ box-shadow:inset 0 0 0 4px #10182199
+}
+body.usingPad #loading .picked:focus,body.usingPad #menu .picked:focus{outline:0!important;box-shadow:none}
+body.usingPad #hud #tips kbd,body.usingPad #hud #prompt kbd,body.usingPad #loading .navHelp kbd{
+ font:750 13px/1.1 system-ui;min-width:21px;text-align:center;border-radius:12px
+}
+body.usingPad #hud #prompt kbd{font-size:16px}
+#guide .padStatus,#touring .padStatus{
+ color:var(--mist);border-left:3px solid var(--sun);padding:8px 12px;background:#08131e88;
+ font:600 14px/1.5 system-ui;margin:14px auto;max-width:1340px
+}
+.padStatus:before{content:'Connect a DualSense by USB or Bluetooth, then press and release a button.'}
+body[data-pad=waiting] .padStatus:before{content:'Controller detected · Release the buttons and center both sticks.'}
+body[data-pad=connected] .padStatus{border-color:#86e6d0!important}
+body[data-pad=connected] .padStatus:before{content:'Controller connected · PlayStation layout'}
+:is(#touring,#guide) .tourOptions .restorePrefs{margin-top:12px}
+body.usingPad #menu .pauseFoot kbd{font-size:0}
+body.usingPad #menu .pauseFoot kbd:after{content:'Options';font-size:12px}
+body.usingPad .shop-guide{font-size:0!important}
+body.usingPad .shop-guide kbd{display:none}
+body.usingPad .shop-guide:after{content:'LS   Move     RS   Look     R3   View     →   Wardrobe';white-space:pre;font:650 12px system-ui}

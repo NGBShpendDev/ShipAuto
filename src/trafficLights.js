@@ -44,7 +44,7 @@ export function lensCenters(root){
 }
 
 export function trafficLights(scene){
- const g=new T.BufferGeometry(),max=20*16*4,index=[]
+ const g=new T.BufferGeometry(),max=64*16*4,index=[]
  const attr=(name,size)=>{
   const a=new T.BufferAttribute(new Float32Array(size*max),size).setUsage(T.DynamicDrawUsage)
   g.setAttribute(name,a);return a

@@ -10,7 +10,7 @@ const clean=name=>typeof name==='string'?name.replace(/[^\p{L}\p{N} ._-]/gu,'').
 const validXP=x=>Number.isSafeInteger(x)&&x>=0&&x<=1e9
 const pose=({x,z,yaw})=>({x,z,yaw,speed:0,steer:0,lights:false,signal:0,open:false})
 const roads=[driveway,{x:10,z:6,yaw:0},{x:10,z:-6,yaw:0},{x:10,z:13,yaw:0}]
-const publicInfo=h=>({id:h.p.id,cousin:h.cousin,name:h.name,level:rank(h.xp).level,space:h.p.space})
+const publicInfo=h=>({id:h.p.id,cousin:h.cousin,name:h.name,contract:h.socket.wallet?.job?.route,tier:rank(h.xp,h.socket.wallet?.property).tier,level:rank(h.xp,h.socket.wallet?.property).level,space:h.p.space})
 const propertyInfo=h=>({...publicInfo(h),color:h.color,bays:h.bays,night:h.night})
 
 export function neighborhood(r){
@@ -82,7 +82,7 @@ export function neighborhood(r){
  }
  function sync(h,o){
   if(validXP(o.xp))h.xp=Math.max(h.xp,o.xp)
-  const tier=rank(h.xp).tier
+  const tier=rank(h.xp,h.socket.wallet?.property).tier
   if(Number.isInteger(o.color)&&colors[o.color]&&tier>=4)h.color=o.color
   if(Number.isInteger(o.spawn)&&o.spawn>=0&&o.spawn<Math.min(3,tier))h.spawn=o.spawn
   if(typeof o.night==='boolean')h.night=o.night
@@ -93,10 +93,10 @@ export function neighborhood(r){
    cousin:r.campaign&&typeof o.cousin==='string'&&/^[a-f0-9-]{36}$/.test(o.cousin)?o.cousin:undefined,
    keys:o.keys===true,invites:new Map(),cars:parked(),bays:Array(6).fill(null)}
   sync(h,o)
-  const {tier}=rank(h.xp)
+  const {tier}=rank(h.xp,h.socket.wallet?.property)
   if(Array.isArray(o.bays))for(let i=0;i<tier;i++){
    const id=o.bays[i],model=fleet.findIndex(v=>v.id===id)
-   if(model<0||h.bays.includes(id))continue
+   if(model<0||h.bays.includes(id)||socket.wallet&&!socket.wallet.cars.includes(id))continue
    h.bays[i]=id
    h.cars[model]=pose(bays[i])
   }
@@ -112,7 +112,7 @@ export function neighborhood(r){
   if(p.seat>=0||!here(p))return notify(p,'Return to your property on foot.')
   if(!h.keys)return notify(p,'Collect your house keys first.')
   if(op==='service'){
-   if(rank(h.xp).tier<3)return
+   if(rank(h.xp,h.socket.wallet?.property).tier<3)return
    h.cars.forEach((v,i)=>{
     if(h.bays.includes(fleet[i].id)){v.impacts=[];v.revision=(v.revision||0)+1}
    })
@@ -120,6 +120,7 @@ export function neighborhood(r){
   }
   if(!Number.isInteger(model)||!fleet[model])return
   const spec=fleet[model],old=h.bays.indexOf(spec.id)
+  if(h.socket.wallet&&!h.socket.wallet.cars.includes(spec.id))return notify(p,'Buy this vehicle in the garage first.')
   if(old<0&&op!=='park')return notify(p,'Store this car first.')
   if(inside(p.id).some(q=>q.vehicle===model))return notify(p,'Someone is in that car.')
   if(op==='takeOut'){
@@ -134,7 +135,7 @@ export function neighborhood(r){
    return
   }
   if(!['park','deliver','remove'].includes(op))return
-  const slot=old>=0?old:h.bays.slice(0,rank(h.xp).tier).indexOf(null)
+  const slot=old>=0?old:h.bays.slice(0,rank(h.xp,h.socket.wallet?.property).tier).indexOf(null)
   if(slot<0)return notify(p,'Release a bay first.')
   const point=op==='remove'?spec:op==='deliver'?driveway:bays[slot]
   if(!canPlace(point,model,h.cars,model,p.id))return notify(p,'Space occupied. Move clear and try again.')

@@ -1,5 +1,8 @@
 import * as T from 'three'
-import {distance,terrain,eastRoads,landmarks} from '../../districts/gjlian/east.js'
+import {valleyShadows,villageLights} from './valleyLight.js'
+import {conifers} from './conifers.js'
+import {understory} from './understory.js'
+import {distance,soilHeight,eastRoads,landmarks} from '../../districts/gjlian/east.js'
 
 // The eastern strips carry cumulative distance on U and signed lateral
 // position on V. Paint and tyre wear follow the centreline through bends.
@@ -74,7 +77,7 @@ export function countryside(root,world,uniforms,low){
    temp.decompose(obj.position,obj.quaternion,obj.scale)
    const {x,y,z}=obj.position,s=obj.scale.y,h=(thin?10.4:8.45)*s
    const tone=rnd(),turn=rnd()*6.28
-   sites.push({x,z,y,h,thin,turn,tone})
+   sites.push({x,z,y,h,thin,turn,tone,fir:thin&&x>260&&distance(x,z)>26})
   }
  }
  const thickets=[],tufts=[]
@@ -90,8 +93,8 @@ export function countryside(root,world,uniforms,low){
      if(!allowed(a,b)||distance(a,b)<width/2+1.1)continue
      if(a>412&&a<498&&b>28&&b<65||a>382&&a<446&&b>122&&b<140)continue
      const v=.5+.5*Math.sin(a*.48+b*.36)
-     tufts.push([a,terrain(a,b)-.038,b,.43+rnd()*.65+v*.39])
-     if(rnd()<.064&&Math.abs(r)>width/2+2.3)thickets.push([a,terrain(a,b),b,.73+rnd()*1.16])
+     tufts.push([a,soilHeight(a,b)-.038,b,.43+rnd()*.65+v*.39])
+     if(rnd()<.064&&Math.abs(r)>width/2+2.3)thickets.push([a,soilHeight(a,b),b,.73+rnd()*1.16])
     }
    }
   }
@@ -114,7 +117,14 @@ export function countryside(root,world,uniforms,low){
   parent.add(mesh)
   return mesh
  }
- const mature=[wood.stem,wood.limbs,wood.lightCrown].map((g,i)=>batch(g,i===2?wood.leaves:wood.bark,sites.length,true,['Trunks','Branches','Windblown crowns'][i]))
+ const firs=conifers(parent,sites,tex,low,uniforms)
+ const meadow=understory(parent,valley,uniforms,low)
+ const shadows=valleyShadows(sites,low)
+ const lights=villageLights(root,uniforms,low)
+ let last=uniforms.streetTime.value
+ const mature=[wood.stem,wood.limbs].map((g,i)=>batch(g,wood.bark,sites.length,true,['Trunks','Branches'][i]))
+ const crowns=batch(wood.lightCrown,wood.leaves,sites.length,true,'Windblown crowns')
+ const close=low?null:batch(wood.canopy,wood.leaves,sites.length,true,'Near leaf sprays')
  const distant=new T.MeshLambertMaterial({map:tex.tree,side:T.DoubleSide,alphaTest:.42})
  const horizon=batch(new T.PlaneGeometry(),distant,sites.length*2,false,'Distant tree line')
  const hedge=batch(wood.lightCrown,wood.leaves,thickets.length,true,'Hawthorn')
@@ -140,17 +150,27 @@ export function countryside(root,world,uniforms,low){
  }
  const previous=new T.Vector2(Infinity,Infinity)
  function update(p){
+  shadows.update(world.sky.material.uniforms.sunDir.value)
+  const time=uniforms.streetTime.value
+  lights(p,Math.max(0,time-last))
+  last=time
   if(Math.hypot(p.x-previous.x,p.z-previous.y)<2.5)return
   previous.set(p.x,p.z)
-  let n=0,f=0,hb=0,t=0
-  for(const {x,y,z,h,thin,tone,turn} of sites){
+  meadow(p)
+  firs(p)
+  let n=0,f=0,hb=0,t=0,nc=0,nf=0
+  for(const {x,y,z,h,thin,tone,turn,fir} of sites){
+   if(fir)continue
    const d=Math.hypot(p.x-x,p.z-z)
    if(d>443)continue
    if(d<(low?45:77)+tone*17){
     const s=h/4.52,r=thin?.55:1.05+tone*.29
     const matrix=place(x,y,z,turn,r*s,s,r*s)
     for(const m of mature)m.setMatrixAt(n,matrix)
-    mature[2].setColorAt(n,tint.setRGB(.77+tone*.51,1.01+tone*.24,.74-.24*tone))
+    const detailed=close&&d<23+tone*9
+    const leaves=detailed?close:crowns,index=detailed?nc++:nf++
+    leaves.setMatrixAt(index,matrix)
+    leaves.setColorAt(index,tint.setRGB(.71+tone*.57,.9+tone*.24,.74-.24*tone))
     n++
    }else{
     tint.setRGB(1.52+tone*.84,1.62+.53*tone,1.06)
@@ -178,9 +198,11 @@ export function countryside(root,world,uniforms,low){
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
   for(const mesh of mature)upload(mesh,n)
+  if(close)upload(close,nc)
+  upload(crowns,nf)
   upload(horizon,f);upload(hedge,hb);upload(weeds,t)
  }
- return update
+ return {update,shadow:shadows.map}
 }
 
 // The cadastral plots on this side of the river are planted in alternating
@@ -233,7 +255,7 @@ export function current(m,u,tex){
 
 // The original town light field spans 256 m. The east needs its own metric
 // projection. Bake contact shade in red, lantern falloff in green, once per load.
-export function groundShading(root,u,tex){
+export function groundShading(root,u,tex,shadow){
  const size=896,bytes=new Uint8Array(size*size*2)
  for(const {kind,min:[x,y,z],max:[a,h,b]} of root.userData.collisions){
   if(a<260||y>.8||h<.35||kind==='River')continue
@@ -245,7 +267,7 @@ export function groundShading(root,u,tex){
    const d=Math.hypot(Math.max(0,x-X,X-a),Math.max(0,z-Z,Z-b)),k=(j*size+i)*2
    const shade=Math.max(0,1-d/(lamp?1.11:r))
    bytes[k]=Math.max(bytes[k],Math.round(255*shade*shade))
-   if(lamp)bytes[k+1]=Math.round(255*Math.max(0,1-d*d/(r*r))**3)
+   if(lamp)bytes[k+1]=Math.max(bytes[k+1],Math.round(255*Math.max(0,1-d*d/(r*r))**3))
   }
  }
  const field=new T.DataTexture(bytes,size,size,T.RGFormat)
@@ -262,10 +284,18 @@ export function groundShading(root,u,tex){
   m.customProgramCacheKey=()=>key+'/east-shade/'+m.name
   m.onBeforeCompile=(s,r)=>{
    base(s,r)
-   Object.assign(s.uniforms,{valleyField:{value:field},litLevel:u.lampLevel})
+   Object.assign(s.uniforms,{valleyField:{value:field},silhouette:{value:shadow},litLevel:u.lampLevel})
    s.vertexShader='varying vec2 valleyXZ;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     valleyXZ=position.xz;`)
-   s.fragmentShader='uniform sampler2D valleyField; uniform float litLevel; varying vec2 valleyXZ;\n'+s.fragmentShader
+   s.fragmentShader='uniform sampler2D valleyField,silhouette; uniform float litLevel; varying vec2 valleyXZ;\n'+s.fragmentShader
+    .replace('#include <lights_fragment_end>',`
+      #include <lights_fragment_end>
+      vec2 proj=(valleyXZ-vec2(256.,-224.))/448.;
+      float farMask=smoothstep(17.,31.,distance(cameraPosition.xz,valleyXZ))*smoothstep(260.,268.,valleyXZ.x);
+      float sunMask=1.-texture2D(silhouette,proj).r*farMask;
+      reflectedLight.directDiffuse*=sunMask;
+      reflectedLight.directSpecular*=sunMask;
+    `)
     .replace('#include <opaque_fragment>',`
       vec2 shade=texture2D(valleyField,(valleyXZ-vec2(256.,-224.))/448.).rg;
       outgoingLight*=1.-shade.r*.46;

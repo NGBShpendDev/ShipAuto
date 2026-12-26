@@ -158,3 +158,17 @@ dialog#estate{--gold:#ffcf80;--mint:#93e9cd;--muted:#bdc9ca;--rule:1px solid #d6
  #estate .levelMeter{display:none}
  #estate .estateTop{padding:0 6px}
 }
+/* Private account and delivery contracts */
+#estate[data-tab=Work] main{gap:6vw}
+#estate .wallet{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+#estate .wallet>div{padding:20px 14px;background:linear-gradient(140deg,#204949,#143037);border:var(--rule);border-radius:10px}
+#estate .wallet>div+div{background:linear-gradient(140deg,#304255,#172738)}
+#estate .wallet strong{display:block;font-size:clamp(21px,2vw,38px);letter-spacing:-.04em;margin-top:5px}
+#estate .contract,#estate .cashLine{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:var(--rule);padding:14px 0}
+#estate .contract button{white-space:nowrap;padding:12px 14px;font-variant-numeric:tabular-nums}
+#estate .contract+.actions,#estate[data-tab=Work] p+.actions{margin-top:20px}
+#estate .cashHistory{max-height:20vh;overflow:auto}
+#estate .cashLine{padding:10px 6px;font-size:14px}
+#estate .cashLine b,#estate .contract small{color:var(--mint)}
+@media(max-width:1120px){#estate nav{gap:10px}#estate .estateTop{gap:12px}}
+@media(max-width:620px){#estate .estateTop .levelMeter,#estate .estateTop .menuBrand{display:none}#estate nav{gap:3px}#estate nav button{padding-inline:3px}}

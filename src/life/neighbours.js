@@ -4,7 +4,7 @@ import {initial,applyPreset} from '../characters/catalog.js'
 import {contact} from '../detail.js'
 import {angle,clamp} from '../layout.js'
 import {distance} from '../touring/events.js'
-import {booths,walks} from './calendar.js'
+import {booths,walks,sundayOnAir} from './calendar.js'
 
 const people=[
  ['Arben',{top:11,topColor:6,cut:17,beard:3,shoes:2,age:65}],
@@ -23,13 +23,13 @@ export function walkers(scene,map,occupied){
   contact(person.root,1.03,.75,.6)
   return {...person,timer:0}
  }
- return function update(p,t,dt,day,visits,away){
+ return function update(p,t,dt,day,visits,away,live=false){
   const loc=booths[map.name]
   if(away||distance(p,loc)>47){
    for(const a of pool)a.root.visible=false
    return
   }
-  const paths=walks[map.name],count=day.phase==='Late night'&&!day.open?1:day.open||visits.length?3:2
+  const paths=walks[map.name],count=live?3:day.phase==='Late night'&&!day.open?1:day.open||visits.length?3:2
   // Spread initial character setup over several frames.
   if(pool.length<count)pool.push(create(pool.length))
   for(const [i,a] of pool.entries()){
@@ -47,13 +47,15 @@ export function walkers(scene,map,occupied){
     a.motion(dt,t,{speed:0,combat:a.root.combat,floor:map.ground})
     continue
    }
-   const shelter=day.wet||day.open||visits.length>i
-   if(day.wet&&a.index<last)a.step=1
+   const shelter=live||day.wet||day.open||visits.length>i
+   if(live&&!a.listening&&a.index<last){a.step=1;a.timer=i*.45}
+   a.listening=live
+   if((live||day.wet)&&a.index<last)a.step=1
    const [x,z]=route[a.index]
    const left=Math.hypot(x-q.x,z-q.z)
    const near=distance(q,p)
    const walking=left>.06&&a.timer<=0&&near>1.48
-   const aim=walking?{x,z}:near<4?p:loc
+   const aim=walking?{x,z}:live&&near>1.8?loc:near<4?p:loc
    const turn=angle(a.root.rotation.y,Math.atan2(aim.x-q.x,aim.z-q.z))
    // Turn into the route, then push off. Brake over the last half metre
    // and slow before entering another person's space.
@@ -76,8 +78,8 @@ export function walkers(scene,map,occupied){
    a.timer-=dt
    if(left<.06&&a.timer<=0){
     if(a.index===last){
-     a.step=day.wet?0:-1
-     a.timer=day.wet?1:shelter?13+i*4:2+i
+     a.step=day.wet||live?0:-1
+     a.timer=day.wet||live?1:shelter?13+i*4:2+i
     }else if(!a.index){a.step=1;a.timer=3+i}
     a.index+=a.step
    }
@@ -87,7 +89,8 @@ export function walkers(scene,map,occupied){
    const watching=near<5&&Math.abs(bearing)<1.48
    const lookYaw=watching?clamp(bearing,-.8,.8):null
    const lookPitch=watching?clamp(Math.atan2(p.y+1.62-q.y-a.eyeHeight,near),-.27,.27):0
-   a.motion(step,t,{speed,turnRate:a.spin,headingError:turn,lookYaw,lookPitch,distance:near,rain:day.wet,floor:map.ground})
+   const acknowledge=live&&!walking?.27*Math.max(0,Math.sin(t*2.6+i*1.8)):0
+   a.motion(step,t,{speed,acknowledge,turnRate:a.spin,headingError:turn,lookYaw,lookPitch,distance:near,rain:day.wet,floor:map.ground})
   }
  }
 }
@@ -96,7 +99,7 @@ export function walkers(scene,map,occupied){
 export function headlines(name,day,visits,radio,score){
  const lines=[]
  const [first,second]=booths[name].guests
- if(radio?.chapter>=(radio?.eastFirst?22:14))lines.push(radio.choices[radio.eastFirst?5:3]?'Sunday edition · The phone lines are full.':'Sunday edition · Mira’s letter is on air.')
+ if(sundayOnAir(radio))lines.push(radio.choices[radio.eastFirst?5:3]?'Sunday edition · The phone lines are full.':'Sunday edition · Mira’s letter is on air.')
  if(radio?.chapter>=(radio?.eastFirst?20:22))lines.push(radio.choices[radio.eastFirst?4:5]?
    'East valley · The 22:10 bus will wait for the night shift.':'East valley · The first bus leaves at 06:10.')
  if(day.storm)lines.push('Luan · Storm over the pass. The school line is down.')

@@ -1,4 +1,5 @@
 import {countryside,laneFinish,current,furrows,groundShading} from './valley.js'
+import {finishFarmsteads} from './farmMaterials.js'
 import {loggias,opening} from './loggia.js'
 import {meadowSurface,barkFinish} from '../surfaces.js'
 import {gardens} from './gardens.js'
@@ -52,15 +53,12 @@ export function streets(scene,renderer,world,low){
    }
    city.traverse(setup)
    if(city!==root)squareTrees(city,world.woodland)
-   if(city!==root)landscape=countryside(root,world,uniforms,low)
-   if(city!==root)root.getObjectByName('Countryside')?.traverse(o=>{
-    if(o.parent?.name.startsWith('Farmstead · ')&&o.material?.name==='glass'){
-     panes+=paneCoordinates(o.geometry)||0
-     if(!seen.has(o.material)){
-      windows(o.material,uniforms,atlas??=interiors())
-      seen.add(o.material)
-     }
-    }
+   const farms=city!==root&&root.getObjectByName('Countryside')
+   if(farms){
+    landscape=countryside(root,world,uniforms,low)
+    panes+=finishFarmsteads(farms,world,uniforms,atlas??=interiors())
+   }
+   if(farms)farms.traverse(o=>{
     if(o.name.endsWith(' · dust')&&/^(East valley|Mill, depot)/.test(o.name))o.material=o.material.clone()
     if(o.name==='Eastern pasture and river · grass'){
      o.material=o.material.clone()
@@ -82,7 +80,7 @@ export function streets(scene,renderer,world,low){
     if(o.material?.name==='grass'&&!seen.has(o.material)){meadowSurface(o.material,world.scans,streetWet);seen.add(o.material)}
     if(o.material?.name==='road'||o.material?.name==='court')setup(o)
    })
-   if(city!==root)groundShading(root,uniforms,world.scans)
+   if(city!==root)groundShading(root,uniforms,world.scans,landscape.shadow)
    // Every mesh using the reflection sampler must sit out the reflection pass.
    root.traverse(o=>{
     if(['road','court','Pavers','Asphalt'].includes(o.material?.name)&&!surfaces.includes(o))surfaces.push(o)
@@ -110,7 +108,7 @@ export function streets(scene,renderer,world,low){
    scene.fog.density*=1-east*.34*(1-streetWet.value)
   }
   streetTime.value=time
-  active.landscape?.(p)
+  active.landscape?.update(p)
   active.balconies?.(p)
   active.planting?.(lampLevel.value)
   active.lamps.update(lampLevel.value,streetWet.value)

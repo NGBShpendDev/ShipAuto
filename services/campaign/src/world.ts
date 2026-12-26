@@ -172,7 +172,7 @@ export function apply(world: World, player: Pick<Cousin, 'id' | 'name'>, cmd: Co
       requireThat(run,'NO_RACE')
       delete world.series!.drivers[id]
       break
-    case 'radio': case 'restartRoute': case 'shuttle': case 'valleyBus': case 'contribute':
+    case 'radio': case 'restartRoute': case 'shuttle': case 'valleyBus': case 'contribute': case 'airReport':
       playRadio(world,player,cmd,now,!quest(world).active)
       break
     case 'walk':

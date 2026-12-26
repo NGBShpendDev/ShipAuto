@@ -181,6 +181,21 @@ export async function world(scene,renderer,low,onLoad){
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
   const o=mesh(new T.PlaneGeometry(w,h),solid(0xffffff,{map:t,side:T.DoubleSide}),x,y,z);o.rotation.y=rot
  }
+ // Paved pull-in beside the paddock. Widen beyond the fence corner
+ // so the passenger has a clear path from the nearside door.
+ yard(14.5,13.95,2.8,12.5)
+ yard(16.58,15.38,1.38,7.9)
+ for(const z of [10.62,16.78]){
+  box(cream,14.59,.012,z,2.49,.006,.071)
+  box(cream,13.38,.012,z+Math.sign(13.7-z)*.33,.07,.006,.69)
+ }
+ for(const z of [11.9,13.1,14.3,15.5])box(cream,13.38,.012,z,.07,.006,.56)
+ box(iron,15.72,1.11,9.6,.061,2.22,.061)
+ for(const s of [-1,1])sign(15.72-.036*s,2,9.6+.036*s,.61,.67,['P','TAXI'],s===1?-PI/4:3*PI/4,'#124377')
+ block(15.72,9.6,.08,.08,2.28)
+ box(iron,6.18,1.36,-11.11,.068,2.72,.068)
+ for(const s of [-1,1])sign(6.18+.036*s,2.45,-11.11-.046*s,.78,.55,['BUS 07','QENDËR'],s===1?2.48:2.48-PI,'#08615e')
+ block(6.18,-11.11,.08,.08,2.72)
  verge({put,box,iron,mats,low})
  const wind=suspension()
  mahalla({lib:trim.scene,mats,tex,put,sign,box,iron,wind})
