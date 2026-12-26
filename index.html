@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShipAuto • Gumnshita</title>
+<link rel="stylesheet" href="src/home/home.css">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{
+ "three":"./vendor/three.module.js",
+ "./districts/gjlian/vendor/three.module.min.js":"./vendor/three.module.js",
+ "./districts/gjlian/vendor/loaders/GLTFLoader.js":"./vendor/loaders/GLTFLoader.js",
+ "./districts/gjlian/vendor/utils/BufferGeometryUtils.js":"./vendor/utils/BufferGeometryUtils.js"
+}}</script><link rel="stylesheet" href="src/characters/studio.css"><link rel="stylesheet" href="src/phase4/campaign.css"><link rel="stylesheet" href="src/touring/touring.css"><link rel="preload" as="image" href="assets/gumnshita-pass.png"><link rel="stylesheet" href="src/ui/interface.css"></head>
+<body>
+<canvas id="game"></canvas>
+<button id="tourChip" hidden aria-keyshortcuts="I">I   Touring atlas</button>
+<div id="hud">
+ <button id="levelHud" aria-keyshortcuts="H" title="Home, garage and career"><b></b><span class="meter"><span></span><em></em></span><kbd>H</kbd> Home</button>
+ <div id="xpToast" role="status"><b></b><span></span></div>
+ <div id="crosshair" hidden></div><div id="weapon" hidden></div>
+ <header><div class="area"><i></i><span id="district">GUMNSHITA</span><span id="jobIndex"></span></div><strong id="title" lang="en"></strong><div id="titleSq" lang="sq"></div><div id="objective"></div><div id="tourHint"></div></header>
+ <div role="status" id="campaignStatus"></div><div id="status"><span id="crew">SOLO</span> &nbsp; <b id="time">18:42</b><button id="menuButton" data-icon="menu" aria-label="Game menu"></button></div>
+ <div id="marker"><div></div><span></span></div>
+ <section id="radar"><canvas width="360" height="360" id="map"></canvas><div id="location">Oborri</div></section>
+ <div id="prompt"></div><div id="damage"></div><div id="signals"></div><div id="speed"></div><div id="driveInfo"></div><div id="cargo"></div>
+ <div id="tips"><kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>E</kbd> Interact &nbsp; <kbd>C</kbd> Wardrobe &nbsp; <kbd>Esc</kbd> Menu</div>
+ <div id="dialog" role="status" aria-live="polite"></div>
+</div>
+<button id="watchRun" title="Continue from here (P)" aria-keyshortcuts="P">▶ &nbsp;Auto play · P</button>
+<div id="playback" hidden>
+ <output aria-live="polite">Village 1/5</output>
+ <button id="takeOver" aria-keyshortcuts="P">Take over · P</button>
+ <button id="pauseRun">Pause</button>
+ <select aria-label="Playback speed">
+  <option value=".5">0.5×</option><option value="1" selected>1×</option>
+  <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option>
+ </select>
+ <button id="stopRun" title="Leave this temporary run" hidden>Exit</button>
+</div>
+<div id="loading">
+ <div class="frontArt"></div>
+ <div class="frontTop">
+  <button id="frontRank" aria-label="View home and career">
+   <svg viewBox="0 0 40 44" aria-hidden="true"><path d="m20 1 18 8v23L20 43 2 32V9Z" fill="#10191cb0" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="m20 10 3.1 6.8 7.5.8-5.6 5.2 1.5 7.4-6.5-3.8-6.5 3.8 1.5-7.4-5.6-5.2 7.5-.8Z"/></svg>
+   <span><b id="rankText"></b><small id="rankXP"></small><span class="rankBar"></span></span>
+  </button>
+  <div class="utilities"><button id="soundSwitch" aria-label="Mute audio" data-icon="sound"></button><button id="screenSwitch" aria-label="Enter fullscreen" data-icon="expand"></button></div>
+ </div>
+ <div class="frontFocus">
+  <h1><img class="wordmark" src="src/ui/wordmark.svg" alt="ShipAuto"></h1>
+  <div class="edition">Gumnshita</div>
+  <div id="loadline" role="status">Opening the village…</div>
+  <nav id="frontActions" class="actionList" aria-label="Main menu">
+   <button id="startGame" data-icon="play">Play game</button>
+   <button id="frontCampaign" data-icon="people">Campaign &amp; co-op</button>
+   <button id="frontHome" data-icon="house">Home &amp; career</button>
+   <button id="frontWatch" data-icon="film">Auto play</button>
+   <button data-guide="Settings" data-icon="gear">Settings</button>
+  </nav>
+ </div>
+ <div class="frontFoot">
+  <div class="navHelp"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><button data-guide="Controls"><kbd>F1</kbd> Controls</button></div>
+  <div class="place" data-icon="pin">Gumnshita <span>/</span> Kosovo</div>
+ </div>
+</div>
+<script>
+ // Invitations, existing sessions and direct gameplay links retain their entry point.
+ const entry=new URLSearchParams(location.search)
+ const direct=location.hash||entry.has('wardrobe')||entry.get('watch')==='1'||entry.has('play')||sessionStorage.getItem('shipauto.campaign.v1.current')
+ if(!direct&&(!entry.has('low')||entry.has('title')))document.body.classList.add('atTitle')
+</script>
+<dialog id="estate" aria-label="Home and career"></dialog>
+<dialog id="menu" aria-labelledby="pauseTitle">
+ <div class="pauseLayout">
+  <div class="pauseHead"><img class="wordmark" src="src/ui/wordmark.svg" alt="ShipAuto"><button id="dismissMenu" aria-label="Close pause menu" data-icon="close"></button></div>
+  <section>
+   <h2 id="pauseTitle">Paused</h2>
+   <nav class="actionList" aria-label="Pause menu">
+    <button id="play" data-icon="play" autofocus>Resume</button>
+    <button id="campaignMenu" data-icon="people">Campaign &amp; saves</button>
+    <button id="manage" data-icon="house">Home &amp; career</button>
+    <button id="customize" data-icon="shirt">Character &amp; wardrobe</button>
+    <button id="atlasMenu" data-icon="map">Touring atlas</button>
+    <button id="watchMenu" data-icon="film">Auto play</button>
+    <button data-guide="Settings" data-icon="gear">Settings</button>
+    <button data-guide="Controls" data-icon="pad">Controls</button>
+   </nav>
+  </section>
+  <aside>
+   <div class="pauseStats"><span id="pauseDistrict" data-icon="pin"></span><span id="pauseTime"></span></div>
+   <article class="pauseMission">
+    <div id="pausePhase"></div><h3 id="pauseJob"></h3><div id="pauseSq"></div>
+    <p id="pauseObjective"></p><div id="pauseMeter"></div>
+   </article>
+   <div class="pauseTools">
+    <button id="weather" data-icon="rain">Toggle rain</button><button id="share" data-icon="people">Invite cousins</button>
+    <button id="home" data-icon="house">Return home</button><button id="restart" data-icon="restart">Replay story</button>
+   </div>
+   <div id="invite">Open Home &amp; career → Friends to host up to three guests.</div>
+  </aside>
+  <div class="pauseFoot"><div><kbd>Esc</kbd> Resume</div><button id="toTitle" data-icon="back">Title screen</button></div>
+ </div>
+</dialog>
+<dialog id="guide" aria-label="Game settings and controls">
+ <div class="guideHead"><button data-guide="Settings">Settings</button><button data-guide="Controls">Controls</button><button id="guideBack" data-icon="close" aria-label="Close guide"></button></div>
+ <div id="guideContent"></div>
+</dialog>
+<script type="module" src="src/game.js"></script></body></html>

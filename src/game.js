@@ -1,0 +1,1142 @@
+import {seatedPlayer} from './occupant.js'
+import {advance as integrate,dynamics,offroad,settle,suspension,transmission,vanSpec} from './dynamics.js'
+import {traffic} from './traffic.js'
+import {tires} from './tires.js'
+import {contactPatch,impacts} from './collision.js'
+import {houseRank,label} from './home/social.js'
+import {session,motorPool} from './home/session.js'
+import {touring as createTouring} from './touring/index.js'
+import {prefs} from './touring/prefs.js'
+import {career} from './home/career.js'
+import {estatePanel} from './home/panel.js'
+import {property} from './home/property.js'
+import {feedback} from './home/feedback.js'
+import {bays,clearSpot,driveway,parkingSpot} from './home/parking.js'
+import {drivingHands,passage} from './driver.js'
+import {effect} from './foley.js'
+import {armory} from './weapons.js'
+import {beams,mirrors} from './cockpit.js'
+import * as T from 'three'
+import {jumpSpeed,gravity} from './characters/maneuvers.js'
+import {actor as createActor} from './characters/actor.js'
+import {studio} from './characters/studio.js'
+import {shops,entrance} from './shops/locations.js'
+import {drawShops} from './shops/fronts.js'
+import {current,loadProfiles} from './characters/profiles.js'
+import {autoplay} from './phase4/autoplay.js'
+import {campaign} from './phase4/campaign.js'
+import {districts} from './phase4/districts.js'
+import {fleet} from './phase4/vehicles.js'
+import {fleet as models,nearest,touchesCar,placeCar} from './fleet.js'
+import {roll} from './collection.js'
+import {road,jobs,sin,cos,PI,hypot,angle,clamp,damp,min,max,abs} from './layout.js'
+import {sound,footstep,unlock} from './foley.js'
+import {contact} from './detail.js'
+import {world} from './world.js'
+import {cameraPass} from './optics.js'
+const $=id=>document.getElementById(id),menu=$('menu'),canvas=$('game')
+const url=new URL(location.href),low=url.searchParams.has('low')
+const preview=url.searchParams.get('watch')==='1'
+let playback,touring
+function exitPreview(){
+ const back=new URL(location.href)
+ back.searchParams.delete('watch')
+ back.searchParams.delete('rate')
+ location.replace(back)
+}
+const V=T.Vector3
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.055,780)
+const renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance'})
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1
+function resize(){
+ renderer.setPixelRatio(prefs.scale/100*min(devicePixelRatio,low?.8:1.5,Math.sqrt(3686400/(innerWidth*innerHeight))))
+ renderer.setSize(innerWidth,innerHeight,false)
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+}
+resize();onresize=resize
+const renderView=cameraPass(renderer,low)
+const w=await world(scene,renderer,low).catch(e=>{$('loadline').textContent=e.message;throw e})
+const applyProperty=property(scene)
+const map=districts(scene,w),{ground,blocked}=map
+const vehicles=fleet(scene,w,ground)
+const rearView=mirrors(renderer,scene,low),lighting=beams(scene),garage=[...w.cars,vehicles.cars.van.model]
+const commuters=traffic(scene,garage,map,w.people.group),trails=tires(scene)
+let smoke=0
+let cockpit=false,night=false,eyeView=false,inspect=false,focusLens=0
+function actor(look,tint){
+ const a=createActor(scene,w.ape,look,tint)
+ a.shadow=contact(a.root,1.15,.85,.87)
+ return a
+}
+let profiles=loadProfiles()
+const me=actor(current(profiles))
+const damage=impacts(scene)
+const hands=drivingHands(),transition=passage(me),seated=seatedPlayer(me)
+const guns=armory({scene,cast:w.cast,camera,map,garage,send,onPlate:bull=>{if(!preview)progress.plate(bull)}})
+function equip(id){
+ eyeView=inspect=false
+ if(id)transition.clear(riding)
+ guns.equip(id)
+ me.root.visible=!id&&!riding
+ if(!id){camTarget.copy(p);camTarget.y+=1.42;pitch=clamp(pitch,-.39,.94)}
+}
+function ready(){return !touring?.active&&!inHouse()&&!playback?.active&&!estate.active&&!story.open&&!story.frozen&&!wardrobe.active&&!menu.open&&!riding}
+function atShop(){return map.name==='Gumnshita'&&dist(24,-11.7)<3.3}
+const wardrobe=studio(w.ape,data=>{
+ profiles=data
+ me.wear(current(data))
+ if(story.active) story.wear(me.look)
+ else send({action:'wear',look:me.look})
+})
+let tracking=-1
+function atCounter(){
+ if(!preview&&ready()&&!air)return entrance(map.name,p)
+}
+function visit(store){
+ if(store.kind==='barber'&&me.look.model==='ape'){
+  message('Human cuts only · Use C to select a human character. Your ape keeps his fur.',4)
+  return
+ }
+ if(guns.active)equip(0)
+ if(shops[map.name][tracking]===store)tracking=-1
+ customize({...store,xp:()=>progress.state.xp})
+}
+function customize(store=null){
+ guns.release()
+ if(wardrobe.active)return
+ if(menu.open)menu.close()
+ keys.clear()
+ document.exitPointerLock?.()
+ wardrobe.open(profiles,'Wardrobe',store)
+}
+$('customize').onclick=()=>customize()
+let selected=0
+let car=w.car, wheels=w.wheels
+const p=me.root.position,keys=new Set(),vel=new V(),camTarget=new V()
+let yaw=0,pitch=.176,vy=0,air=0,wet=false,speed=0,steer=0,riding=false,driver=false,simTime=0,step=preview?0:Number(localStorage.gumnshitaStep)||0,notice=0,manual=0
+let room=null,peers=new Map(),myId=0,seat=-1,lastPose=0
+let social=null,homeSocket=null,campaignRoom=false,ownNight=false,exiting=false
+const inHouse=()=>!!social?.space
+const visiting=()=>inHouse()&&social.space!==myId
+const hosting=()=>inHouse()&&social.space===myId
+const locked=v=>visiting()||v?.owner&&v.owner!==myId
+const syncPool=motorPool(scene,w.cars,garage,damage)
+const lines=[]
+let lobbyTimer
+function pause(){
+ if(estate.active)estate.close()
+ guns.release()
+ keys.clear()
+ if(menu.open)menu.close()
+ document.exitPointerLock?.()
+}
+function clearPeers(){
+ for(const a of peers.values())a.dispose()
+ peers.clear()
+}
+function endTutorialNetwork(){
+ clearTimeout(lobbyTimer)
+ homeSocket?.close()
+ homeSocket=room=null
+ updateProperty(null)
+ syncPool()
+ campaignRoom=false
+ selectVehicle(0)
+ clearPeers()
+}
+function clearDialog(){
+ notice=0
+ lines.length=0
+ $('dialog').replaceChildren()
+}
+function showLine(line=lines.shift()){
+ const speaker=document.createElement('b'),en=document.createElement('small')
+ speaker.textContent=line.speaker
+ en.textContent=line.en
+ en.lang='en'
+ const sq=document.createElement('span')
+ sq.lang='sq'
+ sq.textContent=line.sq
+ $('dialog').replaceChildren(speaker,en,sq)
+ notice=6
+}
+function positionOnFoot(mine){
+ p.set(mine.x,ground(mine.x,mine.z),mine.z)
+ // Restore and exit put the actor at the vehicle centre. Find a walkable edge.
+ if(vehicles.overlaps(p.x,p.z)){
+  for(const r of [1.62,2.65,3.25,4.4]) {
+   for(let i=0;i<12;i++) {
+    const a=mine.yaw+i*PI/6,x=mine.x+r*cos(a),z=mine.z-r*sin(a)
+    if(!blocked(x,z)&&!vehicles.overlaps(x,z)){p.set(x,ground(x,z),z);return}
+   }
+  }
+ }
+}
+let previousStory
+function applyCampaign(frame,mine,changed,reset){
+ if(reset)progress.resetTrip()
+ if(!preview){
+  const current=story.state
+  const baseline=current.mode==='private'?(previousStory?.epoch===current.epoch?previousStory:current):null
+  progress.progress('campaign',current.quest.journal.length,false,baseline?.quest.journal.length)
+  progress.radio(current.radio,baseline?.radio)
+  previousStory=current
+ }
+ const previousSeat=seat
+ const localDriver=mine.seat===0?mine.vehicle:null
+ vehicles.sync(frame,localDriver,changed)
+ if(reset)clearPeers()
+ if(changed){
+  resetDrive()
+  equip(0)
+  keys.clear()
+  vel.setScalar(0)
+  air=vy=manual=steer=speed=0
+  if(mine.vehicle){
+   const active=vehicles.cars[mine.vehicle]
+   car=active.model;wheels=active.wheels
+   board(mine.seat)
+  }else{
+   cockpit=false;riding=driver=false;seat=-1;me.root.visible=true
+   me.root.rotation.y=mine.yaw
+   positionOnFoot(mine)
+  }
+  if(reset)transition.clear(riding)
+  else if(!mine.vehicle&&previousSeat>=0)transition.start(car,previousSeat,p,false)
+  else if(!mine.vehicle)transition.clear(false)
+  if(reset)yaw=riding?mine.yaw:mine.yaw-PI
+  camTarget.copy(p);camTarget.y+=1.42
+ }
+ if(riding&&!driver)speed=mine.speed
+ for(const other of w.cars.slice(1))other.visible=false
+ for(const [id,a] of peers)if(!frame.players.some(v=>v.id===id)){a.dispose();peers.delete(id)}
+ for(const v of frame.players){
+  if(v.id===mine.id)continue
+  if(!peers.has(v.id)){
+   const a=actor(v.look)
+   a.root.position.set(v.x,ground(v.x,v.z),v.z)
+   peers.set(v.id,a)
+  }
+  const peer=peers.get(v.id)
+  if(peer.goal&&peer.goal.revision!==v.revision)peer.wear(v.look)
+  peer.goal=v
+ }
+}
+const story=campaign({
+ away:()=>campaignRoom&&inHouse(),
+ joinHomes:(code,name,id)=>connect(code.replaceAll('-','').slice(0,24),name,id),
+ preview,exitPreview,toggleAuto:()=>playback.toggle(),get auto(){return !!playback?.active},garage(){
+  const {x,z}=car.position
+  if(riding&&hypot(x+13.28,z)<1.85&&abs(speed)<=1.2)return {x,z,yaw:angle(0,car.rotation.y)}
+ },
+ onTrack:()=>{touring?.clear();tracking=-1},
+ map,scene,paused:()=>touring?.active||estate.active||wardrobe.active,pause,clearDialog,endTutorialNetwork,apply:applyCampaign,canStart:()=>step>=jobs.length,
+ look:()=>me.look,subtitle:line=>lines.push(line),
+ notify(text){$('dialog').textContent=text;notice=3},
+ pose(){
+  const {x,z}=riding?car.position:p
+  return {x,z,district:map.name,yaw:angle(0,riding?car.rotation.y:me.root.rotation.y),speed:riding?speed:vel.length(),air}
+ }
+})
+function resetDrive(){
+ if(car.cabin.drive)settle(car,wheels)
+ trails.reset()
+}
+function selectVehicle(id){
+ resetDrive()
+ selected=id;car=w.cars[id];wheels=car.wheels;speed=steer=0
+}
+const fx=feedback(scene,p,camera)
+const progress=career({storage:preview?null:localStorage,step,onReward:event=>{
+ fx.reward(event)
+ if(event.after.level!==event.before.level)applyHome()
+ if(estate.active)estate.refresh()
+}})
+fx.show(progress.rank)
+const propertyRank=()=>visiting()?houseRank(social.house):progress.rank
+const applyHome=()=>applyProperty(propertyRank(),visiting()?social.house.color:progress.state.color)
+applyHome()
+const local=()=>hosting()||!room&&!story.active&&!preview
+const inside=()=>map.name==='Gumnshita'&&p.x>-9&&p.x<1&&p.z>-14&&p.z< -6
+const atHome=()=>map.name==='Gumnshita'&&p.x>=-19.5&&p.x<=5.5&&p.z>=-15.8&&p.z<=(p.x<-11.5?14:9)
+const estate=estatePanel({preview,room:()=>social,visiting,socialAction,campaign:()=>!!story.state,
+ career:progress,renderer,scene,actor:me.root,pause,home,customize,local,inside,atHome,
+ inVillage:()=>map.name==="Gumnshita",renderDistrict:()=>renderView(scene,camera),
+ riding:()=>riding,keys:()=>step>0,rest:()=>controls('KeyN'),manage,apply:applyHome})
+$('manage').onclick=()=>estate.open('Home')
+function openEstate(){
+ if(!playback.active&&!story.frozen&&!story.open&&!wardrobe.active){
+  estate.open(social?.roster.some(q=>q.incoming)?'Friends':!menu.open&&map.name==='Gumnshita'&&dist(-13.28,0)<3.3?'Garage':'Home')
+ }
+}
+$('levelHud').onclick=openEstate
+addEventListener('pagehide',()=>{if(driver&&!preview)progress.save()})
+function manage(action,id){
+ if(!local()||riding||!step||!atHome())return 'Manage cars on foot at your own home.'
+ if(hosting()){
+  homeSocket.sync()
+  send({action:'home',op:action,model:id})
+  return 'Updating garage…'
+ }
+ const {bays:slots}=progress.state
+ if(action==='service'){
+  if(progress.rank.tier<3)return
+  w.cars.forEach((v,i)=>{if(slots.includes(models[i].id))repairCar(v)})
+  return 'Stored cars repaired'
+ }
+ const spec=models[id],v=w.cars[id],current=slots.indexOf(spec.id)
+ if(current<0&&action!=='park')return
+ const slot=current>=0?current:slots.slice(0,progress.rank.tier).indexOf(null)
+ if(slot<0)return 'Release a bay first.'
+ const pose=action==='remove'?spec:action==='deliver'?driveway:bays[slot]
+ if(!clearSpot(pose,id,w.cars,p,blocked))return 'Space occupied. Move clear and try again.'
+ placeCar(v,pose);roll(v,0)
+ Object.assign(v.cabin,{open:false,speed:0,steer:0,braking:false})
+ slots[slot]=action==='remove'?null:spec.id
+ progress.save()
+ return spec.name+(action==='remove'?' returned to the village':action==='deliver'?' on the front drive':' parked in bay 0'+(slot+1))
+}
+function repairCar(v){
+ damage.restore(v)
+ if(room)send({action:'repair',vehicle:w.cars.indexOf(v)})
+}
+function recover(){
+ if(car.owner)return message('Step out and enter your home to return this car.')
+ const spot=local()?parkingSpot(progress.state,models[selected]):models[selected]
+ if(!clearSpot(spot,selected,w.cars,riding?null:p,blocked))return message('Parking spot occupied. Move clear and try again.')
+ progress.resetTrip()
+ message(models[selected].name+' returned to its parking spot.')
+ repairCar(car)
+ resetDrive()
+ placeCar(car,spot)
+ speed=steer=0
+ roll(car,0)
+}
+function resetFleet(personal=local()){
+ w.cars.forEach((v,i)=>{
+  damage.restore(v);v.cabin.indicate(0);v.cabin.revision=0
+  placeCar(v,personal?parkingSpot(progress.state,models[i]):models[i])
+ })
+ selectVehicle(0)
+}
+function home(defaultSpawn=false){
+ progress.resetTrip()
+ equip(0)
+ if(riding)exit()
+ transition.clear(false)
+ p.set(-1.21,0,5.45);vel.setScalar(0);air=vy=0
+ yaw=.209
+ const spawn=defaultSpawn||!local()?0:progress.state.spawn
+ if(spawn===1){p.set(-4,0,-7.42);yaw=0}
+ if(spawn===2){p.set(-12.6,0,-1.94);yaw=-PI/2}
+ if(touchesCar(w.cars,p.x,p.z,.31)){
+  for(const [x,z] of [[-1.21,5.45],[-4,-7.42]]){
+   if(!touchesCar(w.cars,x,z,.31)){p.set(x,0,z);break}
+  }
+ }
+ me.root.rotation.y=PI+yaw;pitch=.092;camTarget.copy(p);camTarget.y+=1.42
+}
+if(!preview&&!url.hash)resetFleet()
+home(!!url.hash)
+const dist=(x,z)=>hypot(p.x-x,p.z-z)
+function message(html,duration=4){$('dialog').innerHTML=html;notice=duration}
+function advance(n){
+ if(n<=step)return
+ const [,,, ,speaker,sq,en]=jobs[n-1]
+ if(!preview)progress.progress('village',n,false,room?step:0)
+ step=n;if(!room&&!preview)localStorage.gumnshitaStep=step
+ if(!playback?.active&&step===jobs.length)lobbyTimer=setTimeout(()=>{
+  if(!playback?.active&&step===jobs.length&&!story.active&&!story.open&&!menu.open&&!wardrobe.active&&!estate.active&&!touring.active)story.lobby()
+ },6200)
+ showLine({speaker,sq,en})
+}
+function near(){
+ if(inHouse()&&step)return false
+ const j=jobs[step]
+ return j&&dist(j[2],j[3])<(step===4?1.85:step===3?4.5:step===0?1.08:2.55)&&(step>=3?riding:!riding)
+}
+function interact(){
+ const store=atCounter()
+ if(store&&!(story.active?story.action().near:near()))return visit(store)
+ if(story.active)return story.interact()
+ if(inHouse()){
+  if(near())return socialAction('keys')
+  if(!riding&&inside())return estate.open('Home')
+  if(!riding&&dist(-13.28,0)<3.3)return estate.open('Garage')
+  return vehicle()
+ }
+ if(!playback.active&&!riding&&inside()&&step)return estate.open('Home')
+ if(!playback.active&&!riding&&dist(-13.28,0)<3.3)return estate.open('Garage')
+ if(step>=jobs.length){clearTimeout(lobbyTimer);return story.lobby()}
+ if(near()){
+  if(step===4&&abs(speed)>1.2)return message('Stop the car in the garage first.')
+  if(room)send({action:'step',step:step+1})
+  else advance(step+1)
+ }else vehicle()
+}
+function exit(){
+ if(!riding)return
+ if(driver&&!preview)progress.save()
+ resetDrive()
+ const oldSeat=seat;cockpit=false;pitch=.14
+ const a=car.rotation.y
+ let found=false
+ for(const r of [1.57,2.44,3.22,4.08]){
+  for(let i=0;i<12;i++){
+   const theta=a+PI+i*PI/6,x=car.position.x+r*cos(theta),z=car.position.z-r*sin(theta)
+   if(!blocked(x,z)&&!touchesCar(w.cars,x,z,.31)&&!commuters.hit(x,z,.31)){
+    p.set(x,ground(x,z),z);found=true;break
+   }
+  }
+  if(found)break
+ }
+ riding=driver=false;seat=-1;vel.setScalar(0);speed=0;me.root.visible=true
+ transition.start(car,oldSeat,p,false)
+ exiting=!!room
+ send({action:'exit'})
+}
+function vehicle(){
+ if(story.active)return story.seat()
+ if(riding){if(abs(speed)>2.5)return message('Slow down to get out.');return exit()}
+ const id=nearest(w.cars,p)
+ if(id<0)return
+ if(!step&&!visiting()&&!w.cars[id].owner&&!social?.keys)return message('The keys are on the low table in the tower house (kulla).')
+ if(room)return send({action:'enter',vehicle:id})
+ selectVehicle(id)
+ board(0)
+}
+function board(i){
+ equip(0)
+ if(!riding)transition.start(car,i,p,true)
+ p.copy(car.position)
+ cockpit=false
+ eyeView=false;seat=i;riding=true;driver=i===0;air=vy=0;manual=0;vel.setScalar(0);me.root.visible=false
+}
+function syncControls(v){
+ const c=v.cabin
+ send({action:'controls',vehicle:w.cars.indexOf(v),lights:c.lights,open:c.open,signal:c.signal})
+}
+function controls(code){
+ if(code==='KeyN'){if(!visiting())setNight(!night);return}
+ if(code==='KeyV'){
+  if(!riding){
+   if(guns.active||transition.active||playback.active)return
+   inspect=false
+   eyeView=!eyeView
+   pitch=eyeView?.065:.176
+   camTarget.copy(p);camTarget.y+=1.41
+   return
+  }
+  cockpit=!cockpit;yaw=car.rotation.y;pitch=cockpit?.217:.18;manual=0
+  return
+ }
+ const v=riding?car:garage.filter(v=>v.visible&&v.position.distanceTo(p)<3.8).sort((a,b)=>a.position.distanceTo(p)-b.position.distanceTo(p))[0]
+ if(!v||riding&&!driver)return
+ if(locked(v))return message('Only the owner can change this car.')
+ const c=v.cabin
+ if(code==='KeyG'){
+  if(abs(c.speed)>.6)return message('Stop before repairing.',2)
+  repairCar(v);message('Bodywork, glass and engine repaired.',2);return
+ }
+ const signal={KeyZ:-1,KeyX:1,KeyJ:2}[code]
+ if(signal)c.indicate(c.signal===signal?0:signal)
+ else if(code==='KeyO'){
+  if(abs(c.speed)>1.5)return message('Stop to open the doors.',2)
+  c.toggleDoor()
+ }else c.lights=!c.lights
+ syncControls(v)
+}
+function updateCars(dt){
+ damage.tick(dt)
+ let lit=null
+ for(const v of garage){
+  if(!v.visible)continue
+  const c=v.cabin
+  if(riding&&v===car&&driver){
+   c.steer=steer;c.speed=speed
+   if(Math.abs(c.signal)===1&&abs(speed)>1){
+    if(-steer*c.signal>.61)c.turned=true
+    if(c.turned&&abs(steer)<.15){c.indicate(0);syncControls(v)}
+   }
+   c.braking=!!c.drive?.braking||keys.has('Space')||speed*(key('KeyW')-key('KeyS'))<0
+  }else if(!room&&!story.active){c.steer=c.speed=0;c.braking=false}
+  const prev=c.blink
+  c.update(dt,riding&&v===car&&cockpit)
+  if(v===car&&riding&&c.signal&&prev!==c.blink)effect('tick',c.blink?1:.62)
+  if(c.lights&&(!lit||v.position.distanceTo(p)<lit.position.distanceTo(p)))lit=v
+ }
+ const driving=riding&&driver&&(cockpit||!transition.active||!me.root.visible)
+ seated(driving&&!cockpit?car:null)
+ hands(driving?car:null)
+ lighting(lit)
+}
+function toggle(){guns.release();if(menu.open)menu.close();else {document.exitPointerLock?.();menu.showModal();keys.clear()}}
+$('play').onclick=toggle;$('weather').onclick=()=>{wet=!wet;toggle()}
+$('home').onclick=()=>{if(room)socialAction('enter');else home();toggle()}
+$('restart').onclick=()=>{if(room){location.href=location.pathname;return}step=0;if(!preview)localStorage.gumnshitaStep=0;resetFleet();home(true);toggle()}
+addEventListener("pointerdown",unlock)
+onkeydown=e=>{
+ if(touring?.key(e))return
+ if(e.isTrusted&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(!inHouse()&&e.code==='KeyP'&&!estate.active&&!wardrobe.active&&(!story.open||playback.active||story.canAuto&&(e.target.tagName!=='INPUT'||e.target.type==='range'))){
+   e.preventDefault()
+   if(!e.repeat)playback.toggle()
+   return
+  }
+  if(playback.active){
+   if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyF','ArrowLeft','ArrowRight','Escape'].includes(e.code)&&!e.repeat&&!story.open&&e.target.tagName!=='SELECT'){
+    playback.manual()
+   }else{
+    if(e.code==='Space'&&!e.repeat&&e.target===document.body){e.preventDefault();$('pauseRun').click()}
+    return
+   }
+  }
+ }
+ if(e.isTrusted)unlock()
+ if(estate.active){
+  if(!e.repeat&&['Escape','KeyH'].includes(e.code)){e.preventDefault();estate.close()}
+  return
+ }
+ if(story.open||wardrobe.active||e.repeat||e.ctrlKey||e.metaKey)return
+ if(e.code==='KeyQ'&&story.book)return story.book.quick()
+ if(!inHouse()&&(!preview||story.book)&&e.code==='KeyM'&&!story.busy)return story.routes()
+ if(e.code==='KeyH')return openEstate()
+ if(e.code==='KeyC')return customize()
+ if(e.code==='Escape'){e.preventDefault();toggle();return}
+ if(menu.open||story.busy)return
+ if(story.frozen&&e.code!=='KeyE'&&e.code!=='KeyF')return
+ if(e.code==='KeyU'&&!preview&&!playback.active){
+  touring.clear()
+  tracking=tracking===1?-1:tracking+1
+  const target=shops[map.name][tracking]
+  return message(target?target.title+' · '+target.label+' · Follow the outlined radar icon':'Shop finder off',3)
+ }
+ if(e.code==='KeyB'&&atCounter())return visit(atCounter())
+ keys.add(e.code)
+ if(ready()){
+  if(['Digit1','Digit2','Digit0'].includes(e.code))return equip(Number(e.code.slice(-1)))
+  if(guns.active){
+   if(e.code==='KeyR')return guns.reload()
+   if(e.code==='KeyK')return guns.trigger()
+   if(e.code==='KeyB'&&atShop()){guns.refill();message('Ammunition replenished.',2);return}
+  }
+ }
+ if(['KeyO','KeyL','KeyV','KeyN','KeyZ','KeyX','KeyJ','KeyG'].includes(e.code))return controls(e.code)
+ if(e.code==='KeyE')interact()
+ if(e.code==='KeyF')vehicle()
+ if(e.code==='KeyT')wet=!wet
+ if(e.code==='KeyR'&&!story.active&&(!room||driver))recover()
+ if(e.code==='Space'&&!riding&&!air){vy=jumpSpeed;air=.002}
+}
+onkeyup=e=>keys.delete(e.code);onblur=()=>{keys.clear();inspect=false;guns.release()}
+canvas.oncontextmenu=e=>e.preventDefault()
+// Keep the original focus angle on each press. A wheel or trackpad lets
+// the player inspect details at the stall while holding the same button.
+let inspectionFov=24,focusAngle=24
+canvas.addEventListener('wheel',e=>{
+ if(!eyeView||!inspect||!ready())return
+ e.preventDefault()
+ const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
+ inspectionFov=clamp(inspectionFov+delta*.032,10,38)
+},{passive:false})
+canvas.onmousedown=e=>{
+ if(eyeView&&ready()&&e.button===2){inspectionFov=24;inspect=true}
+ if(!guns.active||!ready())return
+ if(e.button===0)guns.trigger()
+ if(e.button===2)guns.aim(true)
+}
+addEventListener('mouseup',e=>{if(e.button===2){inspect=false;guns.aim(false)}})
+menu.oncancel=e=>{e.preventDefault();menu.close()}
+canvas.onclick=()=>!playback.active&&canvas.requestPointerLock?.()?.catch(()=>{})
+document.addEventListener('pointerlockchange',()=>{if(!touring.active&&!playback.active&&!document.pointerLockElement&&!estate.active&&!menu.open&&!wardrobe.active&&!story.open&&!story.frozen)toggle()})
+onmousemove=e=>{
+ if(touring.active||playback.active&&e.isTrusted)return
+ if(estate.active||story.open||wardrobe.active||menu.open||(!document.pointerLockElement&&!(e.buttons&3)))return
+ yaw-=clamp(e.movementX,-150,150)*.003*(playback.active?1:prefs.sensitivity/100)*(1-.51*guns.zoom)
+ pitch=clamp(pitch+e.movementY*.0023*(prefs.flip?-1:1)*prefs.sensitivity/100*(1-.51*guns.zoom),guns.active?-1.38:-.39,guns.active?1.38:.94);manual=2.25
+}
+const key=c=>Number(keys.has(c))
+// Shared sessions keep vehicle authority with their existing server. Auto
+// play plans static swept arcs and must not route around transient traffic.
+function solidTraffic(){return !playback?.active&&!room&&story.state?.mode!=='private'}
+function clear(x,z,pad=0){
+ const r=.31+pad
+ if(blocked(x,z,r,air+.07)||solidTraffic()&&commuters.hit(x,z,r))return false
+ return story.active?!vehicles.overlaps(x,z,r):!touchesCar(w.cars,x,z,r)
+}
+function walk(dt,forward,side){
+ const mag=hypot(forward,side),target=mag?(key('ShiftLeft')||key('ShiftRight')?6.9:2.92)/mag:0
+ const x=side*cos(yaw)-forward*sin(yaw),z=-forward*cos(yaw)-side*sin(yaw)
+ const intentYaw=mag?angle(me.root.rotation.y,Math.atan2(x,z)):0
+ // Shorten the first step into a reversal, then push off the new support leg.
+ const push=air?target:target*(.62+.38*cos(intentYaw))
+ const k=air?3:mag?10:14
+ vel.x=damp(vel.x,x*push,k,dt)
+ vel.z=damp(vel.z,z*push,k,dt)
+ const prevX=p.x,prevZ=p.z
+ if(clear(p.x+vel.x*dt,p.z))p.x+=vel.x*dt
+ if(clear(p.x,p.z+vel.z*dt))p.z+=vel.z*dt
+ const motion=hypot(p.x-prevX,p.z-prevZ)/dt
+ let turn=0
+ if(mag||motion>.16){
+  const heading=motion>.16?angle(me.root.rotation.y,Math.atan2(p.x-prevX,p.z-prevZ)):intentYaw
+  const steerTo=mag&&abs(intentYaw)>1.7?intentYaw:heading
+  turn=clamp(steerTo*15,-10,10)
+  me.root.rotation.y+=turn*dt
+ }
+ if(air){vy-=gravity*dt;air=max(0,air+vy*dt);if(!air)vy=0}
+ p.y=ground(p.x,p.z)+air
+ me.shadow.position.y=.033-air
+ me.shadow.material.opacity=.82/(1+air*4)
+ const contactNow=me.motion(dt,simTime,{speed:motion,turnRate:turn,headingError:intentYaw,intentYaw:clamp(intentYaw,-1.3,1.3),floor:ground,vertical:vy,airborne:air>0,clearance:air})
+ if(contactNow)footstep(abs(p.x-road(p.z))>4.3&&(p.z>9||p.z< -16||p.x>15))
+}
+function driveBlocked(x,z,a,pad=0){
+ const spec=(car.spec??models[0]),van=car===vehicles.cars.van.model
+ const halfWidth=van?.97:spec.width/2,radius=halfWidth+pad,overhang=(van?2.31:spec.length/2)-halfWidth
+ return [-overhang,0,overhang].some(d=>{
+  const cx=x+sin(a)*d,cz=z+cos(a)*d
+  return blocked(cx,cz,radius)||solidTraffic()&&commuters.hit(cx,cz,radius)||(story.active?vehicles.overlaps(cx,cz,radius,car):touchesCar(w.cars,cx,cz,radius,selected))
+ })
+}
+function crash(x,z,a,speed,spec){
+ const van=car===vehicles.cars.van.model
+ const impact=contactPatch(x,z,a,speed,van?1.94:spec.width,van?4.62:spec.length,(u,v,r)=>{
+  if(blocked(u,v,r)||commuters.hit(u,v,r))return true
+  for(const other of garage){
+   if(!other.visible||other===car)continue
+   const model=other.spec
+   const dx=u-other.position.x,dz=v-other.position.z,b=other.rotation.y
+   if(abs(dx*cos(b)-dz*sin(b))<(model?.width??1.94)/2+r&&abs(dx*sin(b)+dz*cos(b))<(model?.length??4.62)/2+r)return other
+  }
+ })
+ const strike=(v,u,d,force,main)=>{
+  if(room)send({action:'impact',vehicle:w.cars.indexOf(v),x:u,z:d,force})
+  else damage.hit(v,u,d,force,main)
+ }
+ strike(car,impact.x,impact.z,abs(speed),true)
+ if(impact.other){
+  const v=impact.other,pos=v.worldToLocal(car.localToWorld(new V(impact.x,0,impact.z)))
+  strike(v,clamp(pos.x,-1,1),clamp(pos.z,-2.6,2.6),abs(speed)*.83,false)
+ }
+}
+let bumps=0
+function drivetrain(){
+ const spec=car===vehicles.cars.van.model?vanSpec:(car.spec??models[0])
+ const axles=wheels.map(w=>w.position.z)
+ return car.cabin.drive=dynamics(spec,max(...axles)-min(...axles))
+}
+function drive(dt,forward,side){
+ const q=car.position,d=car.cabin.drive||drivetrain()
+ if(driver){
+  const spec=d.spec,b=car.rotation.y
+  if(playback.active){
+   // Preserve the turning radius and stopping distances of the route solver.
+   const old=speed
+   steer=damp(steer,-side,8.5,dt)
+   const tune=(car.spec??models[0])
+   if(car.cabin.health===0)speed=damp(speed,0,4,dt)
+   else speed+=dt*forward*(forward*speed<0?14:tune.accel*(1-.006*car.cabin.damage))
+   speed=damp(speed,0,key('Space')?6:forward?.21:1.07,dt)
+   speed=clamp(speed,-8,tune.limit*(1-.006*car.cabin.damage))
+   d.speed=speed;d.steer=steer;d.delta=steer*.36;d.lat=d.lock=d.spin=d.slip=d.slide=0
+   d.braking=!!key('Space');d.yawRate=steer*speed/(2.83+abs(speed)*.26)
+   d.ax=clamp((speed-old)/dt,-10,10);d.ay=speed*d.yawRate
+   transmission(d,dt,abs(forward))
+  }else{
+   const grade=(ground(q.x-sin(b),q.z-cos(b))-ground(q.x+sin(b),q.z+cos(b)))*.5
+   const input={pedal:forward,turn:-side,brake:key('Space'),hand:key('ShiftLeft')||key('ShiftRight'),
+    rough:offroad(map.name,q.x,q.z),grade,damage:car.cabin.damage,wet}
+   integrate(d,dt/2,input);integrate(d,dt/2,input)
+   speed=d.speed;steer=d.steer
+  }
+  const a=b+d.yawRate*dt
+  const x=q.x-(sin(a)*speed+cos(a)*d.lat)*dt,z=q.z-(cos(a)*speed-sin(a)*d.lat)*dt
+  if(driveBlocked(x,z,a)){
+   bumps++
+   const impact=hypot(speed,d.lat)
+   if(impact>=2.8)crash(x,z,a,speed<0?-impact:impact,spec)
+   d.ax=-Math.sign(speed)*min(15,impact*2)
+   d.speed=speed=-.14*speed;d.lat=d.yawRate=0
+  }else{
+   if(!preview){
+    progress.drive(spec.id,hypot(x-q.x,z-q.z))
+    if(map.name==='Gumnshita'&&hypot(x+13.28,z)<1.85&&abs(speed)<1.2)progress.park()
+   }
+   q.x=x;q.z=z
+   if(cockpit)yaw+=a-b
+   car.rotation.y=a
+  }
+  suspension(d,dt,car,wheels,ground)
+  trails.trace(d,dt,wet)
+ }else{
+  d.speed=speed
+  transmission(d,dt,abs(speed)>.5?.45:0)
+ }
+ p.copy(q)
+ if(manual<=0){
+  // Keep the open side in view until the character settles into the seat.
+  const offset=transition.active&&!cockpit&&!playback.active&&abs(speed)<.35?transition.side*.96:0
+  yaw+=angle(yaw,car.rotation.y+offset)*(1-Math.exp(-4.2*dt))
+ }
+}
+const eyes=new V(),view=new V(),forwardV=new V()
+let boom=3.93,sprintLens=0
+function cameraStep(dt){
+ const inside=riding&&cockpit
+ sprintLens=damp(sprintLens,riding||guns.active?0:clamp(vel.length()-3,0,3.9),5,dt)
+ focusLens=damp(focusLens,eyeView&&inspect?1:0,10,dt)
+ focusAngle=damp(focusAngle,inspect?inspectionFov:24,10,dt)
+ const fov=inside?73:guns.active?65-25*guns.zoom:eyeView?52-Math.round((52-focusAngle)*10*focusLens)*.1:52+Math.round(10*sprintLens)*.1
+ if(camera.fov!==fov){camera.fov=fov;camera.near=inside?.022:.055;camera.updateProjectionMatrix()}
+ if(guns.active||eyeView){
+  camera.position.copy(p);camera.position.y+=1.64
+  camera.rotation.set(-pitch,yaw,0,'YXZ')
+  camera.updateMatrixWorld();w.sky.position.copy(camera.position)
+  return
+ }
+ if(inside){
+  const c=car.cabin
+  eyes.copy(c.eye)
+  if(seat%2)eyes.x*=-1
+  car.localToWorld(camera.position.copy(eyes))
+  const turn=clamp(angle(car.rotation.y,yaw),-1.52,1.52)
+  yaw=car.rotation.y+turn
+  if(manual<=0)pitch=damp(pitch,.217,4,dt)
+  camera.quaternion.copy(car.quaternion)
+  camera.rotateY(turn);camera.rotateX(-pitch+c.shake*.044*sin(simTime*57))
+  camera.updateMatrixWorld();w.sky.position.copy(camera.position)
+  return
+ }
+ const side=riding?0:.53,distance=riding?6.45+abs(speed)*.044-1.33*sin(PI*transition.phase):3.93
+ eyes.set(p.x+side*cos(yaw),p.y+(riding?1.52:1.41),p.z-side*sin(yaw))
+ camTarget.lerp(eyes,1-Math.exp(-dt*17))
+ view.set(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
+ let reach=distance
+ for(let r=.25;r<distance;r+=.12){
+  const x=camTarget.x+view.x*r,z=camTarget.z+view.z*r,y=camTarget.y+view.y*r
+  if(blocked(x,z,.13,y-ground(x,z))||ground(x,z)>y-.2){reach=max(.22,r-.14);break}
+ }
+ // Retract immediately for walls and ease back out after clearing them.
+ boom=min(reach,damp(boom,reach,5.8,dt))
+ camera.position.copy(camTarget).addScaledVector(view,boom)
+ camera.lookAt(camTarget);if(riding)camera.rotateZ(car.cabin.shake*.025*sin(simTime*51));camera.updateMatrixWorld()
+ w.sky.position.copy(camera.position)
+}
+const ctx=$('map').getContext('2d'),mark=$('marker')
+function hud(){
+ const session=story.frame
+ const route=session&&story.book?.HUD(session.job,story.gate)
+ let job=route?route.job:session?session.job:inHouse()&&step?null:jobs[step]
+ if(!session&&!riding&&job&&step>=3){
+  const closest=playback.active?w.cars[selected]:w.cars.reduce((a,b)=>a.position.distanceToSquared(p)<b.position.distanceToSquared(p)?a:b)
+  const {x,z}=closest.position
+  job=[job[0],'Press F to enter a car, then '+(step===3?'drive to the ridge':'return to the garage'),x,z]
+ }
+ const action=session?story.action():null
+ const detour=touring.hud(job,shops[map.name][tracking])
+ if(detour)job=detour.job
+ const title=detour?detour.title:session?(route?.title||story.state.quest.active?.title):['Homecoming','At Fadil’s','In the pasture','The long road','The long road'][step]
+ $('title').textContent=title||'Welcome home'
+ $('titleSq').lang=detour||route&&job?'en':'sq'
+ $('titleSq').textContent=job?job[0]:'Mirë se erdhe'
+ $('objective').textContent=job?job[1]:session?(story.book?'M  ·  Choose a route or return to the story':'Family tape complete  •  Free roam'):'Garage return complete  •  Start the campaign'
+ $('signals').textContent=riding?({[-1]:'◀',1:'▶',2:'◀   ▶'}[car.cabin.blink]||''):''
+ $('speed').textContent=riding?Math.round(abs(speed)*3.6)+' km/h':''
+ $('location').textContent=map.name!=='Gumnshita'?map.name:p.z< -72?'Ridge · Kodra':abs(p.x-road(p.z))<4?'Road · Rruga':p.x>15?(p.z<0?'Fadil’s · Te Fadili':'Pasture · Kullota'):'Yard · Oborri'
+ $('tips').innerHTML=riding?'<kbd>Shift</kbd> Drift &nbsp; <kbd>V</kbd> View &nbsp; <kbd>O</kbd> Doors &nbsp; <kbd>L</kbd> Lights &nbsp; <kbd>Z</kbd> <kbd>X</kbd> Signal &nbsp; <kbd>J</kbd> Hazards &nbsp; <kbd>F</kbd> Exit':eyeView?'<kbd>RMB</kbd> Focus &nbsp; <kbd>Wheel</kbd> Zoom &nbsp; <kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>E</kbd> Interact':'<kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>1</kbd> <kbd>2</kbd> Weapons &nbsp; <kbd>E</kbd> Interact &nbsp; <kbd>C</kbd> Wardrobe &nbsp; <kbd>Esc</kbd> Menu'
+ const nearby=nearest(w.cars,p)
+ $('prompt').innerHTML=near()?'<kbd>E</kbd> &nbsp; '+['Take keys','Talk to Fadil','Call the dog','Check in','Park'][step]:riding?'':nearby>=0?'<kbd>F</kbd> &nbsp; Enter '+w.cars[nearby].spec.name+' &nbsp; <kbd>O</kbd> Doors &nbsp; <kbd>L</kbd> Lights':''
+ if(session){
+  const cargo=session.vehicles.find(v=>v.cargo)
+  const role=riding?(driver?'Driver':'Seat '+(seat+1))+' · '+story.self.vehicle:''
+  $('location').textContent=role||session.district
+  $('cargo').textContent=cargo?'Speaker aboard · '+cargo.id:''
+  $('prompt').innerHTML=action.text?(action.run?'<kbd>'+(action.key||'E')+'</kbd> &nbsp; ':'')+action.text:''
+ }else if(step===jobs.length&&(nearby<0||riding))$('prompt').innerHTML='<kbd>E</kbd> &nbsp; Start campaign'
+ if(!session&&!riding&&!near()){
+  if(inside()&&step)$('prompt').innerHTML='<kbd>E</kbd> &nbsp; Manage home'
+  if(dist(-13.28,0)<3.3)$('prompt').innerHTML='<kbd>E</kbd> &nbsp; Manage garage'
+ }
+ if(inHouse()){
+  $('title').textContent=visiting()?'Visiting '+label(social.house):'Your home'
+  if(step)$('objective').textContent=visiting()?'H · View garage or end visit':'H · Manage garage or invite friends'
+  $('tips').innerHTML='<kbd>H</kbd> Home & friends &nbsp; <kbd>F</kbd> '+(riding?'Exit vehicle':visiting()?'Ride along':'Enter vehicle')
+ }
+ if(!riding&&nearby>=0&&locked(w.cars[nearby])&&!near())$('prompt').textContent='F · Ride along in '+w.cars[nearby].spec.name
+ if(guns.active){
+  $('tips').innerHTML='<kbd>RMB</kbd> Aim &nbsp; <kbd>LMB</kbd> Fire &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>0</kbd> Holster'
+  if(atShop())$('prompt').innerHTML='<kbd>B</kbd> Refill ammunition'
+ }
+ if(!preview&&!playback.active){
+  const store=atCounter(),target=shops[map.name][tracking]
+  if(!guns.active)$('tips').innerHTML+=' &nbsp; <kbd>U</kbd> Shops'
+  if(target)$('location').textContent=target.title+' · '+Math.round(dist(target.x,target.z))+' m'
+  if(store){
+   const busy=session?action.near:near()
+   $('prompt').innerHTML=(busy?$('prompt').innerHTML+' &nbsp; <kbd>B</kbd>':'<kbd>E</kbd>')+' &nbsp; '+store.title+' · '+store.label
+  }
+ }
+ $('damage').textContent=riding&&car.cabin.damage?'DAMAGE  '+car.cabin.damage+'%  ·  G  Repair':''
+ if(riding&&car.cabin.health===0)$('prompt').textContent='Engine stalled · repairing'
+ mark.hidden=!!guns.active||!job||(!detour&&(session?action.near===true:near()))
+ if(!mark.hidden){
+  const a=new V(job[2],ground(job[2],job[3])+2.16,job[3]).project(camera)
+  const behind=a.z>1
+  mark.style.left=clamp(behind?(-Math.sign(a.x)||1)*50+50:a.x*50+50,4,96)+'%'
+  mark.style.top=clamp(behind?50:50-a.y*50,18,84)+'%'
+  mark.lastElementChild.textContent=Math.round(dist(job[2],job[3]))+' m'
+ }
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#1e302c';ctx.fillRect(0,0,360,360)
+ ctx.save();ctx.translate(180,180);ctx.rotate(yaw);ctx.scale(4,4);ctx.translate(-p.x,-p.z)
+ map.radar(ctx)
+ story.book?.radar(ctx)
+ touring.radar(ctx)
+ if(map.name==='Gumnshita'){
+  ctx.fillStyle='#8bead0'
+  ctx.beginPath()
+  for(const [x,z] of [[-7,-9],[-7,-12],[-4,-14.5],[-1,-12],[-1,-9],[-3,-9],[-3,-11],[-5,-11],[-5,-9]])ctx.lineTo(x,z)
+  ctx.fill()
+  ctx.fillRect(-17,-2.6,6,5.2);ctx.fillStyle='#264744'
+  for(let i=0;i<3;i++)ctx.fillRect(-16,-1.8+i*1.4,4,.75)
+  for(const {x,z} of bays.slice(0,propertyRank().tier))ctx.fillRect(x-1.2,z-2.8,2.4,5.6)
+ }
+ if(!session)for(const model of w.cars){
+  if(!model)continue
+  ctx.save();ctx.translate(model.position.x,model.position.z);ctx.rotate(-model.rotation.y)
+  ctx.fillStyle=model.owner===myId?'#ffce77':model.owner?'#74cfdf':'#efeee3';ctx.fillRect(-1,-2,2,4);ctx.restore()
+ }
+ else for(const {model,cargo} of Object.values(vehicles.cars)){
+  if(!model.visible)continue
+  ctx.fillStyle=cargo.visible?'#ffb545':'#efeee3'
+  ctx.fillRect(model.position.x-1,model.position.z-2,2,4)
+ }
+ if(!preview)drawShops(ctx,map.name,p,yaw,tracking)
+ if(job){
+  const dx=job[2]-p.x,dz=job[3]-p.z,m=min(1,39/hypot(dx,dz))
+  ctx.fillStyle='#ffc760';ctx.beginPath();ctx.arc(p.x+dx*m,p.z+dz*m,2.6,0,PI*2);ctx.fill()
+ }
+ for(let a of peers.values()){ctx.fillStyle='#74cfdf';ctx.beginPath();ctx.arc(a.root.position.x,a.root.position.z,1.9,0,2*PI);ctx.fill()}
+ ctx.restore();ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(180,162);ctx.lineTo(193,195);ctx.lineTo(180,190);ctx.lineTo(167,195);ctx.fill()
+ ctx.font='bold 23px system-ui';ctx.textAlign='center';ctx.fillText('N',180+sin(yaw)*155,188-cos(yaw)*155)
+}
+const requested=new Set()
+playback=autoplay({
+ preview,story,p,clear,exitPreview,driveBlocked,
+ get shared(){return !!room||story.state?.mode==='private'},
+ get driver(){return driver},
+ get vehicle(){return car},
+ get tutorialCar(){return w.cars[selected]},
+ get near(){return near()},
+ prepare(){
+  pause()
+  if(guns.active)equip(0)
+  clearTimeout(lobbyTimer)
+  requested.clear()
+ },
+ notify(text){$('dialog').textContent=text;notice=5},
+ get riding(){return riding},get step(){return step},get talking(){return notice>0||lines.length>0},
+ controls:()=>({p,yaw,carYaw:car.rotation.y,speed,steer,air,bumps}),
+ input:{
+  hold(code){requested.add(code)},
+  tap(code){
+   dispatchEvent(new KeyboardEvent('keydown',{code}))
+   dispatchEvent(new KeyboardEvent('keyup',{code}))
+  },
+  flush(){
+   for(const code of keys)if(!requested.has(code))dispatchEvent(new KeyboardEvent('keyup',{code}))
+   for(const code of requested)if(!keys.has(code))dispatchEvent(new KeyboardEvent('keydown',{code}))
+   requested.clear()
+  },
+  look(turn){dispatchEvent(new MouseEvent('mousemove',{buttons:1,movementX:Math.round(-turn/.003)}))}
+ }
+})
+let last=performance.now(),frames=0,accumulator=0
+function simulate(dt){
+  playback?.tick(dt)
+  if(touring.active||estate.active||menu.open||wardrobe.active||story.open||playback.active&&story.frozen)return
+  simTime+=dt;manual-=dt;notice-=dt
+  if(notice<=0){if(lines.length)showLine();else $('dialog').textContent=''}
+  if(key('ArrowLeft')||key('ArrowRight')){yaw+=dt*2.14*(key('ArrowLeft')-key('ArrowRight'));manual=2}
+  let f=key('KeyW')-key('KeyS'),s=key('KeyD')-key('KeyA')
+  if(story.active)vehicles.tick(dt)
+  commuters.tick(dt,simTime,p,riding,wet)
+  if(!story.frozen){
+   if(riding)drive(dt,f,s);else walk(dt,f,s)
+   touring.tick(dt)
+  }
+  if(transition.active){
+   if(!riding&&manual<=0&&!playback.active&&transition.phase<.72){
+    yaw+=angle(yaw,car.rotation.y+transition.side*1.04)*(1-Math.exp(-6*dt))
+   }
+   if(!riding&&vel.length()>.3)transition.clear(false)
+   else transition.update(dt,simTime,riding,cockpit)
+  }
+  cameraStep(dt)
+}
+function frame(now){
+ const elapsed=clamp((now-last)/1000,.0001,.15);last=now
+ const rate=playback?.rate??1
+ sound(riding?car.cabin.drive:null,wet,!rate||touring.active||estate.active||menu.open||story.open||wardrobe.active||document.hidden,cockpit,commuters.nearby)
+ if(wardrobe.active)wardrobe.frame(elapsed,now/1000)
+ if(!touring.active&&!menu.open&&!wardrobe.active&&!story.open||room||story.active||playback.active){
+  // Playback spends more fixed physics ticks per render, never longer strides.
+  const before=simTime
+  if(playback.active){
+   accumulator+=elapsed*rate
+   while(accumulator>=1/60&&playback.active&&playback.rate){simulate(1/60);accumulator-=1/60}
+  }else{
+   accumulator=0
+   const dt=min(elapsed,.07),steps=Math.ceil(dt*60)
+   for(let i=0;i<steps;i++)simulate(dt/steps)
+  }
+  const dt=simTime-before
+  story.tick(now/1000)
+  w.detail.keys.visible=!step&&!story.active;w.update(simTime,dt,p,wet,ground,night);map.update(dt,p,wet,night,story.state?.quest.active?.objective.id);network(dt);updateCars(dt)
+  commuters.draw(p,night,yaw)
+  smoke=trails.draw(dt,map.name,night,canvas.height)
+  fx.tick(dt)
+  guns.tick(dt,simTime,vel.length(),ready())
+  if(frames++%3===0)hud()
+  if(estate.active)estate.draw(now)
+  else if(!wardrobe.active){
+   rearView(riding&&cockpit?car:null,simTime)
+   if(map.name==='Gumnshita')w.puddles(camera)
+   const hideSelf=eyeView&&me.root.visible
+   if(hideSelf)me.root.visible=false
+   touring.beforeRender()
+   renderView(scene,camera)
+   touring.afterRender(canvas)
+   if(hideSelf)me.root.visible=true
+   story.book?.afterRender(canvas);guns.draw(renderer)
+  }
+  $('loading').hidden=true
+ }
+ requestAnimationFrame(frame)
+}
+touring=createTouring({
+ map,scene,p,story,career:progress,clear,pause,resize,
+ disabled:()=>preview||playback.active||inHouse(),
+ needsKeys:()=>!story.active&&!step&&!social?.keys,
+ busy:()=>story.busy||story.open||menu.open||estate.active||wardrobe.active,
+ scope:()=>story.active?'campaign'+story.state.epoch:'village',
+ pose:()=>({x:p.x,z:p.z,camera:yaw,yaw:car.rotation.y,speed,bumps,car:riding&&driver?car:null,riding,now:simTime}),
+ cars:()=>story.frame?story.frame.vehicles.map(v=>({...v.pose,name:v.id})):
+  w.cars.filter(v=>v.visible).map(v=>({x:v.position.x,z:v.position.z,name:v.spec.name})),
+ untrackShop(){tracking=-1},
+ say(text){$('dialog').textContent=text;notice=4},
+ line(line){lines.push(line)}
+})
+window.ship={me,p,get traffic(){return commuters.flow},cars:w.cars,get car(){return car},scene,camera,renderer,get stats(){return {
+ smoke,rpm:car.cabin.drive?.rpm,gear:car.cabin.drive?.gear,slide:car.cabin.drive?.slide,
+ social,auto:playback.active,rate:playback.rate, xp:progress.state.xp,level:progress.rank.level,tier:progress.rank.tier,
+ tour:touring.stats,radio:story.book?.progress,bumps,completed:(story.state?.quest.completed.length??0)+(story.state?.radio?.chapter??0),finished:playback?.finished,campaign:story.active,district:map.name,objective:story.state?.quest.active?.objective.id,
+ epoch:story.state?.epoch,vehicle:story.self?.vehicle??(riding?car.spec.id:null),frames,step,riding,driver,speed,seat,cockpit,eyeView,night,transition:transition.phase,damage:car.cabin.damage,signal:car.cabin.signal,weapon:guns.stats,joints:me.joints,peers:peers.size,simTime,air,yaw,wet}}}
+frame(last+16)
+
+function send(obj){room?.send(obj)}
+function notifyHome(text){
+ if(estate.active)estate.notice(text)
+ else{$('dialog').textContent=text;notice=5}
+}
+function socialAction(op,to){
+ if(op==='share')return $('share').onclick()
+ if(op==='quit'){location.href=location.pathname+location.search;return}
+ if(op==='session'){estate.close();return $('campaignMenu').click()}
+ if((op==='enter'||op==='accept')&&(story.frozen||map.name!=='Gumnshita'||riding))return notifyHome('Return to Gumnshita on foot.')
+ homeSocket?.send({action:'home',op,to})
+}
+function clearVisit(){
+ touring?.clear()
+ if(driver)progress.save()
+ progress.resetTrip()
+ clearTimeout(lobbyTimer)
+ clearPeers()
+ clearDialog()
+ keys.clear()
+ transition.clear(false)
+ riding=driver=cockpit=exiting=false
+ seat=-1;air=vy=manual=0;vel.setScalar(0)
+ equip(0)
+ syncPool()
+ selectVehicle(0)
+ for(const v of w.cars){
+  damage.restore(v)
+  Object.assign(v.cabin,{lights:false,open:false,revision:0,braking:false,speed:0,steer:0})
+  v.cabin.indicate(0)
+  v.visible=true
+ }
+ vehicles.cars.van.model.visible=vehicles.cars.hatchback.cargo.visible=false
+ $('cargo').textContent=''
+}
+function setNight(value){
+ night=value
+ $('time').textContent=night?'22:16':'18:42'
+}
+function updateProperty(next){
+ const before=social
+ const changed=(before?.visit??0)!==(next?.visit??0)
+ const guest=visiting()
+ social=next
+ if(visiting()){
+  if(!guest)ownNight=night
+  setNight(next.house.night)
+ }else if(guest)setNight(ownNight)
+ if(next&&next.own.bays.some((id,i)=>progress.state.bays[i]!==id)){
+  progress.state.bays=next.own.bays.slice()
+  progress.save()
+ }
+ const count=next?.roster.filter(q=>q.incoming).length
+ if(count)$('levelHud').dataset.invites=count
+ else delete $('levelHud').dataset.invites
+ document.body.classList.toggle('inHouse',inHouse())
+ if(changed){
+  clearVisit()
+  if(estate.active&&!(hosting()&&estate.tab==='Friends'))estate.close()
+  if(menu.open)menu.close()
+ }
+ applyHome()
+ if(estate.active)estate.refresh(changed?'':$('estate').querySelector('output')?.textContent)
+ return changed
+}
+function connect(code,name,cousin){
+ campaignRoom=name!==undefined
+ let stamp='',initial=true
+ const player={
+  look:()=>me.look,
+  registration:()=>({cousin,name:name??profiles.profiles[profiles.active].name,bays:progress.state.bays,
+   keys:!!(Number(localStorage.gumnshitaStep)||progress.state.credits.village.includes(0))}),
+  profile:()=>({xp:progress.state.xp,spawn:progress.state.spawn,color:progress.state.color,night:visiting()?ownNight:night})
+ }
+ homeSocket=session(code,campaignRoom,player,(state,id)=>{
+  myId=id
+  if(state.notice)return notifyHome(state.notice)
+  if(state.keys){
+   progress.progress('village',1)
+   if(!Number(localStorage.gumnshitaStep))localStorage.gumnshitaStep=1
+   return
+  }
+  const key=JSON.stringify(state.social)
+  const moved=stamp!==key&&updateProperty(state.social)
+  stamp=key
+  if(campaignRoom&&!inHouse()){
+   if(moved){
+    room=null
+    step=Number(localStorage.gumnshitaStep)||0
+    previousStory=story.state
+    story.resumeHome()
+    story.wear(me.look)
+   }
+   return
+  }
+  room=homeSocket
+  $('crew').textContent=state.players.length+' / 4'
+  if(inHouse())step=social.keys||visiting()?1:0
+  else if(moved||initial)step=state.step
+  else if(step!==state.step)advance(state.step)
+  initial=false
+  const mine=state.players.find(v=>v.id===id)
+  if(!mine)return
+  if(moved){
+   p.set(mine.x,ground(mine.x,mine.z),mine.z)
+   yaw=mine.yaw-PI;pitch=.16
+   me.root.rotation.y=mine.yaw
+   camTarget.copy(p);camTarget.y+=1.42
+   lastPose=-1
+  }
+  syncPool(state.cars)
+  if(!w.cars[selected]||!riding&&w.cars[selected]!==car)selectVehicle(0)
+  state.cars.forEach((pose,i)=>{
+   if(!pose)return
+   const v=w.cars[i]
+   if(pose.revision!==undefined&&pose.revision!==v.cabin.revision){
+    const previous=v.cabin.revision||0
+    const hits=pose.impacts||[]
+    if(!hits.length||previous!==pose.revision-1||hits.length===1)damage.restore(v)
+    for(const h of (previous===pose.revision-1?hits.slice(-1):hits)){
+     damage.hit(v,h.x,h.z,h.force,!!previous||riding&&v===car)
+    }
+    v.cabin.revision=pose.revision
+   }
+   if(pose.lights!==undefined){
+    v.cabin.lights=pose.lights;v.cabin.open=pose.open;v.cabin.indicate(pose.signal||0)
+   }
+   if(driver&&selected===i)return
+   Object.assign(v.cabin,{speed:pose.speed,steer:pose.steer||0,braking:!!pose.braking})
+   const travel=hypot(v.position.x-pose.x,v.position.z-pose.z)
+   placeCar(v,pose)
+   roll(v,Math.sign(pose.speed)*travel)
+   if(riding&&selected===i)speed=pose.speed
+  })
+  if(mine.seat<0)exiting=false
+  if(!exiting&&mine.seat!==seat&&mine.seat>=0){
+   selectVehicle(mine.vehicle)
+   board(mine.seat)
+   if(moved){
+    yaw=car.rotation.y
+    transition.clear(true)
+    camTarget.copy(p);camTarget.y+=1.42
+   }
+  }
+  for(let [id,a] of peers)if(!state.players.some(v=>v.id===id)){a.dispose();peers.delete(id)}
+  for(let v of state.players){
+   if(v.id===myId)continue
+   if(!peers.has(v.id))peers.set(v.id,actor(v.look))
+   const peer=peers.get(v.id)
+   if(peer.goal && peer.goal.revision!==v.revision)peer.wear(v.look)
+   peer.goal=v
+  }
+ },text=>{
+  const away=inHouse()
+  homeSocket=room=null
+  updateProperty(null)
+  if(campaignRoom){
+   if(away)story.resumeHome()
+  }else{
+   if(!away)clearVisit()
+   $('crew').textContent='SOLO'
+   $('restart').textContent='Replay story'
+   step=Number(localStorage.gumnshitaStep)||0
+   resetFleet();home()
+  }
+  notifyHome(text)
+ })
+ if(!campaignRoom){room=homeSocket;$('restart').textContent='Leave room'}
+}
+function network(dt){
+ homeSocket?.sync()
+ if(!dt||!room&&!story.active)return
+ if(room&&simTime-lastPose>.047){
+  send({action:'move',weapon:guns.active,steer,braking:car.cabin.braking,x:p.x,z:p.z,yaw:riding?car.rotation.y:guns.active?yaw+PI:me.root.rotation.y,speed:riding?speed:vel.length(),air})
+  lastPose=simTime
+ }
+ for(const a of peers.values()){
+  const g=a.goal
+  a.root.visible=g.seat<0&&!(campaignRoom&&!inHouse()&&social?.roster.some(q=>q.cousin===g.id&&q.space))
+  if(g.fire!==a.fire){a.fire=g.fire;a.flash=.11}
+  a.flash=(a.flash||0)-dt
+  guns.peer(a,g.weapon,a.flash>0)
+  a.root.position.lerp(new V(g.x,ground(g.x,g.z)+g.air,g.z),1-Math.exp(-dt*16))
+  const headingError=angle(a.root.rotation.y,g.yaw)
+  const turnRate=headingError*(1-Math.exp(-dt*14))/dt
+  a.root.rotation.y+=turnRate*dt
+  a.motion(dt,simTime,{speed:g.speed,turnRate,headingError,airborne:g.air>0,clearance:Math.max(0,a.root.position.y-ground(a.root.position.x,a.root.position.z)),floor:ground})
+ }
+}
+$('share').onclick=async()=>{
+ if(!room){
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('')
+  url.hash=code;history.replaceState(null,'',url);resetFleet(false);home(true);connect(code)
+ }
+ $('invite').textContent='Share this room link on the same server. '+url.href
+ try{await navigator.clipboard.writeText(url.href);$('share').textContent='Link copied';notifyHome('Room link copied')}catch{notifyHome('Select and copy your room link.')}
+}
+if(preview){
+ $('share').hidden=true
+ $('invite').textContent='Temporary preview · Use P to switch controls. Progress lasts until you exit.'
+}else{
+ if(url.searchParams.has('wardrobe'))customize()
+ if(/^#[a-f0-9]{24}$/.test(url.hash))connect(url.hash.slice(1))
+ else story.init()
+}

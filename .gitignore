@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.blend1
+*.blend2
+.env
+.env.*
+!.env.example
+*.log
+releases/
+assets/openape/
+blender/source/
+
+# Intermediate GLBs from blender/collection.py
+blender/build/

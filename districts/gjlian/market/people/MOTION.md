@@ -1,0 +1,47 @@
+# ShipAuto motion capture
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The [Carnegie Mellon Graphics Lab](https://mocap.cs.cmu.edu/) recorded the performances. The build uses [CodePawl’s skeleton-only GLB conversions](https://huggingface.co/datasets/codepawl/cmu-mocap-glb/tree/main/skeleton). No meshes or textures from the conversion project are included. See [CMU’s usage terms](https://mocap.cs.cmu.edu/) before redistributing. Do not sell the motion data itself.
+
+## Takes
+
+Frame numbers refer to the 60 Hz conversions, starting at zero. Both endpoints are included.
+
+| In-game use | CMU trial | Frames | Opposite contact |
+| --- | --- | --- | --- |
+| Standing | 113_21 | 12–570 | |
+| Looking around | 82_08 | 10–498 | |
+| Waiting | 40_10 | 5–295 | |
+| Walk | 16_15 | 65–134 | 99 |
+| Brisk walk | 07_12 | 10–64 | 37 |
+| Jog | 35_17 | 16–63 | 39 |
+| Run | 09_01 | 0–43 | 21 |
+| Start walking | 82_08 | 500–577 | |
+| Walk to stop | 16_33 | 68–141 | |
+| Sudden stop | 16_57 | 35–129 | |
+
+## Jumps and turns
+
+Each jump includes the landing and recovery from the same performance. The three markers below are toe-off, apex and first contact.
+
+| In-game use | CMU trial | Frames | Markers |
+| --- | --- | --- | --- |
+| Standing jump | 13_39 | 62–154 | 78, 96, 114 |
+| Forward jump | 75_03 | 76–146 | 86, 103, 122 |
+| Sprint leap | 127_21 | 28–99 | 36, 49, 66 |
+| Midair turn | 83_51 | 145–208 | 155, 167, 182 |
+| Turn in place | 69_16 | 0–72 | |
+| Walking corner | 16_27 | 39–105 | |
+| Running cut | 16_42 | 19–78 | |
+| Change of direction | 39_11 | 217–302 | |
+
+These cuts retain the 60 Hz sample rate. The baker removes the heading of the path and separates the pelvis and ankle movements from the vertical travel of each jump. The runtime mirrors steps for either direction. It samples the recorded launch and flight against jump velocity, switches to recovery at the physics contact and blends back to the supporting leg. Remote characters use elapsed flight time and height updates. The visual preload leaves the controller’s travel and collision checks unchanged.
+
+## Rebuilding
+
+The game loads the baked tracks in `takes.js` locally. To regenerate them, collect the 17 files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
+
+The baker evaluates the skeleton hierarchy, converts bone directions and angles to a common forward frame, filters marker jitter, removes drift and matches the ends of looping cuts. The output stores metres and radians in units of 0.0001. Left and right contacts align at 0 and 0.5 of each stride. The controller owns travel and turning. Each rig solves its own ankle positions from the sampled foot paths and the ground surface.
+
+The player, peers, Razz and fitted humans use the same distance-driven motion controller. Sage, Fadil and Hava use the upper-body channels while staying at their posts. The authored greeting clips and nearby-player reactions retain control of attention. Their changes of focus also use the upper body of the pivot. Foot placement, contact correction, gaze and clip timing adapt to gameplay.

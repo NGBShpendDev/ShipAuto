@@ -1,0 +1,22 @@
+export const paths={
+  scissors:'M10 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 17a4 4 0 1 1-8 0 4 4 0 1 1 8 0M9 10l13 10M9 15 22 4',
+  character:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z',
+  wardrobe:'M10 5a2 2 0 1 1 4 0q0 1-2 3v2M12 10 2 17v2h20v-2Z',
+  outfits:'M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5Z',
+  top:'M8 3 2 6l2 6 3-1v10h10V11l3 1 2-6-6-3a4 4 0 0 1-8 0',
+  bottom:'M6 3h12l2 18h-6l-2-11-2 11H4ZM6 6h12M6 10l3-2m9 2-3-2',
+  shoes:'M3 6h4l3 3 3-1 3 5 5 2 1 3v2H2v-8ZM2 17h19M12 13l3-2',
+  hat:'M3 14v-2a9 8 0 0 1 18 0v3L10 13Zm7-1q0-7 4-8M3 14l-1 2q0 2 7 2l12-3',
+  neck:'M3 4q0 10 9 13 9-3 9-13M7 4q1 5 5 7 4-2 5-7M12 17l-2 2 2 3 2-3Z',
+  ears:'M7 14a4 4 0 1 1 0-8 4 4 0 1 1 0 8zm10 4a4 4 0 1 1 0-8 4 4 0 1 1 0 8zM7 3v5m10-1v5',
+  wrist:'M8 6l1-4h6l1 4M8 18l1 4h6l1-4M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M12 8v4l3 1',
+  glasses:'M2 11h8v3a4 4 0 0 1-8 0Zm12 0h8v3a4 4 0 0 1-8 0ZM10 12h4M2 11l3-6h2m15 6-3-6h-2',
+  pack:'M4 20V10a8 6 0 0 1 16 0v10a1 1 0 0 1-1 1H5Zm4 0v-7h8v7M9 4V2h6v2M8 9h8',
+  left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  check:'m4 12 5 5L20 6',close:'m6 6 12 12M18 6 6 18',down:'m6 9 6 6 6-6',
+  reset:'M4 11a8 8 0 1 1 2 7M4 5v6h6',
+  random:'M3 6h3q3 0 6 6t6 6h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',
+  turn:'M8 17q-6-1-6-5 0-5 10-5t10 5q0 4-8 5m3-4-4 4 4 3',
+  trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+}
+export const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="${paths[name]}"/></svg>`

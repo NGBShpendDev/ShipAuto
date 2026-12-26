@@ -1,0 +1,259 @@
+import * as T from 'three'
+import encoded from '../../assets/people/geometry.js'
+
+// The fitted meshes use the same control points as the game skeleton. Work in
+// MakeHuman's decimetres until the body and all of its attachments agree.
+function decode(s){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s)
+  const raw=atob(s),out=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)
+  return out
+}
+const bytes=decode(encoded)
+const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+const {base,joints,weights,targets,parts,eye}=await new Response(stream).json()
+const V=T.Vector3
+
+// Smooth the angular bends in longer locks while keeping the tips and UV
+// boundaries in place. Each pair of faces shares an edge inside the ribbon.
+function smoothLocks(points,indices){
+  const sum=new Float32Array(points.length),degree=new Uint16Array(points.length/3)
+  for(let i=0;i<indices.length;i+=3){
+    for(let k=0;k<3;k++){
+      const a=indices[i+k],b=indices[i+(k+1)%3]
+      degree[a]++
+      for(let j=0;j<3;j++)sum[3*a+j]+=points[3*b+j]
+    }
+  }
+  for(let i=0;i<degree.length;i++){
+    if(degree[i]<4)continue
+    for(let k=3*i;k<3*i+3;k++)points[k]+=.34*(sum[k]/degree[i]-points[k])
+  }
+}
+
+function sculpt(a,sex){
+  const p=new Float32Array(base.xyz)
+  function add(key,f){
+    if(!f)return
+    const arr=targets[key]
+    for(let i=0;i<arr.length;i+=4){
+      const j=arr[i]*3
+      for(let k=0;k<3;k++)p[j+k]+=arr[i+1+k]*f
+    }
+  }
+  function shape(key,value,strength=1){
+    const amount=(value-50)*.02*strength
+    add(key+(amount<0?-1:1),Math.abs(amount))
+  }
+  const blend=a.origin??0
+  const ratios=[[.82,.09,.09],[.15,.78,.07],[.12,.08,.8],[.34,.33,.33]][blend]
+  ;['caucasian','african','asian'].forEach((name,i)=>add(sex+name,ratios[i]))
+  add(sex+(a.build<50?'min':'max'),Math.abs(a.build-50)*.016)
+  shape('shoulders',a.shoulders,.52)
+  shape('hips',a.hips,.52)
+  shape('waist',a.waist,.49)
+  shape('jaw',a.jaw,.78)
+  shape('mandible',a.jaw,.43)
+  shape('nose',a.nose,.65)
+  shape('bridge',a.bridge,.67)
+  shape('lipTop',a.lips,.66)
+  shape('lipBase',a.lips,.66)
+  shape('mouth',a.lips,.3)
+  for(const key of ['chin','chinHeight','browHeight','browAngle','noseTip','nostrils','lipCurve']){
+    shape(key,a[key]??50,key==='lipCurve'?.46:.61)
+  }
+  shape('age',a.age??50,.8)
+  for(const side of ['l','r']){
+    shape('cheeks'+side,a.cheeks,.9)
+    shape('eyeSize'+side,a.eyeSize,.47)
+    shape('eyeTilt'+side,a.eyeTilt??50,.56)
+    shape('spacing'+side,a.spacing,.43)
+  }
+  return p
+}
+
+export function body(a){
+  const sex=a.frame?'female':'male',p=sculpt(a,sex)
+  const center=ids=>{
+    const sum=new V()
+    for(const i of ids)sum.add(new V().fromArray(p,i*3))
+    return sum.multiplyScalar(1/ids.length)
+  }
+  const eyePosition=center(eye)
+  const bones={},rest={},model=new T.Group()
+  for(const [key,,ids] of joints){
+    const b=bones[key]=new T.Bone()
+    b.name=key
+    rest[key]=center(ids)
+  }
+  const shoe=['shoes5','shoes3','shoes2','ankle','flats','shoes1'][a.shoes]
+  function fit(name){
+    const part=parts[name]
+    const scale=part.scale.map(([i,j,d],axis)=>{
+      const k=[0,2,1][axis]
+      return i===j?1:Math.abs(p[3*i+k]-p[3*j+k])/d
+    })
+    const pos=new Float32Array(part.links.length*3)
+    part.links.forEach((row,i)=>{
+      for(let k=0;k<3;k++){
+        let f=row[k+6]*scale[k]
+        for(let t=0;t<3;t++)f+=p[3*row[t]+k]*row[3+t]
+        pos[3*i+k]=f
+      }
+    })
+    return pos
+  }
+  const shoes=fit(shoe)
+  let ground=Infinity
+  for(let i=1;i<shoes.length;i+=3)ground=Math.min(ground,shoes[i])
+  const height=(a.frame?1.71:1.81)+(a.height-50)*.003
+  const scale=height/(p[881*3+1]-ground)
+  function normalize(v){v.y-=ground;v.multiplyScalar(scale);return v}
+  normalize(eyePosition)
+  for(const v of Object.values(rest))normalize(v)
+  for(const [name,parent] of joints){
+    const b=bones[name]
+    b.position.copy(rest[name])
+    if(parent)b.position.sub(rest[parent])
+    ;(bones[parent]||model).add(b)
+  }
+  model.updateMatrixWorld(true)
+  const skeleton=new T.Skeleton(Object.values(bones))
+  const lids=[]
+  function blink(amount){
+    for(const m of lids)m.morphTargetInfluences[0]=amount
+  }
+  // Build a relative blink pose around each fitted eyeball. The upper lid
+  // travels farther, while both lids and their lashes follow the same arc.
+  function eyelids(g,pos){
+    const delta=new Float32Array(pos.length)
+    const unit=height/(a.frame?1.71:1.81)
+    for(let i=0;i<pos.length;i+=3){
+      const x=(Math.abs(pos[i])-eyePosition.x)/unit
+      const y=(pos[i+1]-eyePosition.y)/unit
+      const z=(pos[i+2]-eyePosition.z)/unit
+      if(z<.002||Math.abs(x)>.019||Math.abs(y)>.016)continue
+      const center=a.frame?-.001:-.0025
+      const upper=y>center
+      const weight=(1-T.MathUtils.smoothstep(Math.abs(x),.004,.017))*
+        (1-T.MathUtils.smoothstep(Math.abs(y-center),.005,.013))*T.MathUtils.smoothstep(z,.002,.011)
+      const travel=(a.frame?.0108:.0089)*(.85+.003*a.eyeSize)
+      delta[i+1]=unit*weight*travel*(upper?-.77:.28)
+      delta[i+2]=unit*weight*(upper?.0025:.0011)
+    }
+    g.morphTargetsRelative=true
+    g.morphAttributes.position=[new T.BufferAttribute(delta,3)]
+  }
+  function mesh(name,pos,mat,tri){
+    const skin=name==='skin',part=skin?base:parts[name]
+    const count=pos.length/3,indices=new Uint16Array(count*4),values=new Float32Array(count*4)
+    for(let i=0;i<count;i++){
+      pos[3*i]*=scale;pos[3*i+1]=(pos[3*i+1]-ground)*scale;pos[3*i+2]*=scale
+      const w=skin?weights[base.refs[i]]:part.skin[i]
+      for(let j=0;j<w.length;j+=2){
+        indices[i*4+j/2]=w[j]
+        values[i*4+j/2]=w[j+1]/10000
+      }
+    }
+    const g=new T.BufferGeometry()
+    g.setIndex(tri||part.tri)
+    g.setAttribute('position',new T.BufferAttribute(pos,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(part.uv,2))
+    const uv=g.attributes.uv
+    for(let i=0;i<uv.array.length;i++)uv.array[i]/=65535
+    g.setAttribute('skinIndex',new T.BufferAttribute(indices,4))
+    g.setAttribute('skinWeight',new T.BufferAttribute(values,4))
+    g.computeVertexNormals()
+    if(name==='hair2'){
+      // Light the curls as one volume instead of shading each card edge.
+      const normal=g.attributes.normal
+      for(let i=0;i<count;i++){
+        normal.setXYZ(i,pos[3*i],pos[3*i+1]-eyePosition.y,pos[3*i+2]-rest.head.z)
+      }
+      g.normalizeNormals()
+    }
+    if(skin){
+      // Weld normals across UV seams without welding the texture coordinates.
+      const n=g.attributes.normal.array,sums=new Float32Array(p.length)
+      for(let i=0;i<count;i++)for(let k=0;k<3;k++)sums[base.refs[i]*3+k]+=n[3*i+k]
+      for(let i=0;i<count;i++)for(let k=0;k<3;k++)n[3*i+k]=sums[base.refs[i]*3+k]
+      g.normalizeNormals()
+    }
+    // The actor disposes each unique fitted material on rebuild.
+    mat.addEventListener('dispose',()=>g.dispose())
+    if(skin||name==='fineLashes')eyelids(g,pos)
+    const obj=new T.SkinnedMesh(g,mat)
+    if(obj.morphTargetInfluences)lids.push(obj)
+    obj.name=name
+    obj.bind(skeleton,new T.Matrix4())
+    obj.normalizeSkinWeights()
+    obj.castShadow=obj.receiveShadow=true
+    obj.frustumCulled=false
+    model.add(obj)
+    return obj
+  }
+  const top=['tee','knit','jacket','blazer','shirt','tank','jersey','polo','hoodie','stripe','cable','dressShirt','tunic','lace','nordic','offShoulder'][a.top]
+  const bottom=['jeans','cargo','slacks','shorts','straight','chains','worn','wool','slim'][a.bottom]
+  function dress(material){
+    // Only retain skin that is visible outside the chosen garments. A suit's
+    // deletion mask covers both halves, so split it at the waistband.
+    const hide=new Uint8Array(p.length/3)
+    function cover(name,where){
+      const mask=parts[name].hidden
+      for(let i=0;i<mask.length;i+=2)for(let j=mask[i];j<=mask[i+1];j++)if(where(base.xyz[j*3+1],Math.abs(base.xyz[j*3])))hide[j]=1
+    }
+    cover(top==='knit'?'shirt':top,y=>y>.5)
+    if(top==='tunic')cover('shirt',(y,x)=>y>.5&&(x>.68||y<3.7))
+    cover(bottom==='cargo'?'jeans':bottom,y=>y<=.5)
+    cover(shoe,()=>true)
+    const skin=new Float32Array(base.refs.length*3),tri=[]
+    base.refs.forEach((id,i)=>{
+      const y=base.xyz[id*3+1]
+      if(y<1.9&&y>(bottom==='shorts'?-.25:-6.6)&&Math.abs(base.xyz[3*id])<3)hide[id]=1
+      skin.set(p.subarray(3*id,3*id+3),i*3)
+    })
+    for(let i=0;i<base.tri.length;i+=3){
+      const x=base.tri[i],y=base.tri[i+1],z=base.tri[i+2]
+      if(!(hide[base.refs[x]]&&hide[base.refs[y]]&&hide[base.refs[z]]))tri.push(x,y,z)
+    }
+    mesh('skin',skin,material('skin',sex),tri)
+    for(const [part,area] of [[top,'top'],[bottom,'bottom'],[shoe,'shoes'],['eye','eyes'],['brow'+a.brows,'brows'],['fineLashes','lashes']]){
+      const points=area==='shoes'?shoes:fit(part)
+      if(part==='stripe'){
+        // Extend the cropped hem to overlap all waistbands without
+        // stretching the sleeves on the sides.
+        for(let i=0;i<points.length;i+=3){
+          const waist=(rest.pelvis.y+.212)/scale+ground
+          const f=(1-T.MathUtils.smoothstep(Math.abs(points[i])*scale,.16,.218))*
+            (1-T.MathUtils.smoothstep(points[i+1],waist,waist+.14/scale))
+          points[i]*=1+.23*f
+          points[i+1]-=.185*f/scale
+          points[i+2]*=1+.29*f
+        }
+      }
+      mesh(part,points,material(area,parts[part].name,parts[part].normal))
+    }
+    const beards={6:['boxed'],7:['longBeard','walrus'],8:['walrus'],11:['pointed','walrus']}
+    for(const name of beards[a.beard]||[])mesh(name,fit(name),material('beard',name,parts[name].normal))
+    const cut=[17,15,16,14][a.cut-20]??a.cut
+    if(cut!==7&&cut!==18){
+      const hair='hair'+(a.hat&&[0,1,2,8,9,10,16,17,19].includes(cut)?1:cut===17?0:cut===19?9:cut)
+      const positions=fit(hair)
+      if([10,11,16].includes(cut))smoothLocks(positions,parts[hair].tri)
+      if(a.hat)for(let i=1;i<positions.length;i+=3)positions[i]=Math.min(positions[i],p[881*3+1]-.03)
+      const strands=mesh(hair,positions,material('hair',hair))
+      if([3,5,6,10,11,12,15,16].includes(cut)){
+        // Let the lengths fall over the garment instead of following the
+        // bare back. Ease the offset in below the nape to keep the roots fixed.
+        const hairline=rest.neck_01.y+.062,clearance=['jacket','knit','blazer','cable','hoodie','nordic'].includes(top)?.037:.017
+        for(let i=0;i<positions.length;i+=3){
+          const fall=T.MathUtils.smoothstep(hairline-positions[i+1],0,.143)
+          const back=1-T.MathUtils.smoothstep(positions[i+2],-.046,.009)
+          positions[i+2]-=fall*back*clearance
+        }
+        strands.geometry.computeVertexNormals()
+      }
+    }
+  }
+  return {model,skeleton,bones,rest,eye:eyePosition,height,dress,blink}
+}

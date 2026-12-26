@@ -1,0 +1,158 @@
+import {occupant} from './occupant.js'
+import * as T from 'three'
+import {crossingPaint} from './verge.js'
+import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js'
+import {populate,moveTraffic,overlaps} from './lanes.js'
+import {fleet} from './fleet.js'
+import {vanSpec} from './dynamics.js'
+import {clamp,hypot,cos,sin} from './layout.js'
+
+const dark=new T.MeshStandardMaterial({color:0x232b30,roughness:.42,metalness:.47})
+const stripe=new T.MeshStandardMaterial({color:0xe7e4cc,roughness:.92,polygonOffset:true,polygonOffsetFactor:-2})
+const faded=crossingPaint(stripe)
+const box=(w,h,d,x,y,z)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
+const colors=[0xff2613,0xffa609,0x12ff89]
+const lamp=new T.CircleGeometry(.129,24)
+function reflector(halo){
+ const c=document.createElement('canvas')
+ c.width=c.height=128
+ const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64)
+ g.addColorStop(0,'#fff')
+ g.addColorStop(.38,halo?'#fff5':'#f5f5f5')
+ g.addColorStop(1,halo?'#fff0':'#888')
+ ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
+ if(!halo){
+  ctx.fillStyle='white'
+  for(let j=0;j<17;j++)for(let i=0;i<17;i++){
+   ctx.beginPath();ctx.arc(8*i+4*(j%2),j*8,3,0,Math.PI*2);ctx.fill()
+  }
+ }
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
+ return t
+}
+const glass=reflector(false),bloom=reflector(true)
+const lens=colors.map(color=>new T.MeshBasicMaterial({color,map:glass,toneMapped:false}))
+const halo=colors.map(color=>new T.MeshBasicMaterial({color,map:bloom,toneMapped:false,depthWrite:false,
+ transparent:true,opacity:.47,blending:T.AdditiveBlending}))
+const unlit=new T.MeshStandardMaterial({color:0x361e1c,roughness:.27})
+
+function junction(flow,floor){
+ const group=new T.Group(),faces=[],poles=[]
+ group.name='Traffic signals · '+flow.city
+ for(const l of flow.lanes){
+  const {x,z,yaw}=l.light,root=new T.Group()
+  root.position.set(x,floor(x,z)+.016,z);root.rotation.y=yaw;group.add(root)
+  const edge=l.width*.5+.32
+  const metal=[new T.CylinderGeometry(.061,.082,3.9,12).translate(edge,1.95,0),
+   new T.CylinderGeometry(.143,.16,.37,12).translate(edge,.19,0),
+   box(.54,1.36,.12,edge,3.29,.07),box(.38,1.24,.22,edge,3.29,.19)]
+  const bulbs=[]
+  for(let j=0;j<3;j++){
+   const y=3.705-j*.415
+   metal.push(new T.CylinderGeometry(.159,.173,.21,24,1,true,-1.78,3.56).rotateX(-Math.PI/2).translate(edge,y,.391),
+    new T.TorusGeometry(.138,.012,6,24).translate(edge,y,.31))
+   const light=new T.Mesh(lamp,unlit)
+   const flare=new T.Mesh(new T.PlaneGeometry(.83,.83),halo[j])
+   flare.position.z=.024;light.add(flare)
+   light.position.set(edge,y,.308);root.add(light);bulbs.push(light)
+  }
+  const housing=new T.Mesh(mergeGeometries(metal),dark)
+  housing.castShadow=true;root.add(housing)
+  poles.push({x:x+cos(yaw)*edge,z:z-sin(yaw)*edge})
+  const paint=[box(l.width*.92,.01,.32,0,.003,0)]
+  if(flow.city!=='Gjlian'){
+   const n=Math.floor(l.width/.76)
+   for(let i=0;i<n;i++)paint.push(box(.43,.01,2.66,-l.width*.5+.45+i*l.width/n,.003,l.stop-l.cross))
+  }
+  const markings=new T.Mesh(mergeGeometries(paint),flow.city==='Gumnshita'?faded:stripe)
+  markings.receiveShadow=true;root.add(markings)
+  faces.push({l,bulbs})
+ }
+ return {group,poles,update(){
+  for(const {l,bulbs} of faces)bulbs.forEach((b,i)=>{
+   const on=l.phase===['red','amber','green'][i]
+   b.material=on?lens[i]:unlit;b.children[0].visible=on
+  })
+ }}
+}
+
+// Share the original undamaged meshes and atlases. Each commuter has its own
+// lamp materials, occupant, steering pivots and wheel transforms.
+function commuter(source,index,eye,driver){
+ const root=source.clone(),wheels=[],front=[],tail=[]
+ root.name='Commuter · '+fleet[index].name
+ root.traverse(o=>{
+  if(o.name.startsWith('Wheel_'))wheels.push(o)
+  if(o.name==='Indicator')o.visible=false
+  if(o.material?.name==='Optics'){o.material=o.material.clone();o.material.emissiveIntensity=.08}
+  if(o.userData.lamp==='Headlamp')front.push(o.material=o.material.clone())
+  if(o.userData.lamp==='StopLamp')tail.push(o.material=o.material.clone())
+  if(o.material?.isMeshBasicMaterial&&o.material.map&&!o.material.transparent)o.visible=false
+ })
+ const figure=driver.clone()
+ figure.position.copy(eye);figure.position.y-=.038
+ root.add(figure)
+ return {root,wheels,front,tail,figure}
+
+}
+
+export function traffic(scene,garage,map,residents){
+ const drivers=['Dren','Luan'].map((name,i)=>occupant(residents.getObjectByName(name),i+1))
+ const group=new T.Group(),pool=[],cache=new Map()
+ group.name='Road traffic';scene.add(group)
+ const templates=garage.slice(0,-1).map(car=>({model:car.clone(),eye:car.cabin.eye}))
+ let flow,signals,nearby
+ function switchCity(){
+  if(signals)signals.group.visible=false
+  if(!cache.has(map.name)){
+   flow=populate(map.name)
+   const next=junction(flow,map.ground)
+   cache.set(map.name,{...next,flow});scene.add(next.group)
+  }
+  signals=cache.get(map.name);flow=signals.flow;signals.group.visible=true
+ }
+ function tick(dt,time,p,riding,wet){
+  if(flow?.city!==map.name)switchCity()
+  const targets=[]
+  if(!riding)targets.push({x:p.x,z:p.z,spec:{length:.68,width:.68},yaw:0})
+  garage.forEach((v,i)=>{
+   if(v.visible&&(map.name==='Gumnshita'||i===0||i===fleet.length))
+    targets.push({x:v.position.x,z:v.position.z,yaw:v.rotation.y,spec:v.spec||fleet[i]||vanSpec})
+  })
+  moveTraffic(flow,dt,time,targets,wet)
+ }
+ function draw(p,night,yaw){
+  if(!flow)return
+  signals.update()
+  for(const obj of pool)obj.root.visible=false
+  nearby=null
+  for(const v of flow.cars){
+   const dx=v.x-p.x,dz=v.z-p.z,dist=hypot(dx,dz)
+   if(dist>92)continue
+   if(dist<26&&(!nearby||dist<nearby.dist))nearby={dist,id:v.spec.id,speed:v.speed,pan:clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1)}
+   let obj=pool.find(q=>!q.root.visible&&q.id===v.id)
+   if(!obj){
+    const t=templates[v.id]
+    obj=commuter(t.model,v.id,t.eye,drivers[v.id%drivers.length]);obj.id=v.id;group.add(obj.root);pool.push(obj)
+   }
+   const {root,wheels,front,tail}=obj
+   obj.figure.visible=dist<32
+   obj.figure.rotation.y=.45*v.steer
+   root.visible=true
+   const S=sin(v.yaw),C=cos(v.yaw)
+   const rise=(map.ground(v.x-S,v.z-C)-map.ground(v.x+S,v.z+C))*.5
+   root.position.set(v.x,map.ground(v.x,v.z)+.022,v.z)
+   root.rotation.set(rise-(v.braking&&v.speed>1?.022:0),v.yaw,-v.steer*.07,'YXZ')
+   for(const wheel of wheels){
+    wheel.rotation.x=-v.travel/wheel.userData.radius
+    if(wheel.position.z<0)wheel.rotation.y=v.steer
+   }
+   for(const m of front){m.visible=night;m.color.setHex(0xfff6cd)}
+   for(const m of tail)m.color.setHex(v.braking?0xff230b:night?0xed1105:0x590906)
+  }
+ }
+ function hit(x,z,r){
+  return flow?.cars.some(v=>overlaps(v,x,z,r))||signals?.poles.some(p=>hypot(x-p.x,z-p.z)<r+.11)
+ }
+ return {tick,draw,hit,get flow(){return flow},get nearby(){return nearby}}
+}

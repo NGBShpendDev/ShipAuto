@@ -1,0 +1,160 @@
+#levelHud,#xpToast{position:absolute;top:3.6vh;left:50%;transform:translateX(-50%);color:#fff;display:flex;align-items:center;font:700 12px system-ui;gap:8px}
+#levelHud{background:linear-gradient(105deg,#0b171dee,#11232be6);padding:6px 13px 6px 7px;border:1px solid #fff3;border-radius:7px;box-shadow:0 3px 16px #0003;text-shadow:none}
+#levelHud b{display:grid;place-items:center;width:33px;height:35px;background:#ffcf7a;clip-path:polygon(50% 0,100% 21%,100% 76%,50% 100%,0 76%,0 21%);font-size:17px;color:#112127}
+#levelHud .meter{width:114px;position:relative;padding-bottom:10px;font-variant-numeric:tabular-nums;font-size:11px;letter-spacing:.06em}
+#levelHud em,#levelHud .meter:after{position:absolute;bottom:0;left:0;width:100%;height:4px;background:#ffffff30;content:"";border-radius:4px}
+#levelHud em{background:#79ebca;transform-origin:left}
+#levelHud kbd{margin-left:7px;border-color:#fff5}
+#xpToast{top:calc(3.6vh + 53px);opacity:0;flex-direction:column;gap:1px;text-align:center;background:linear-gradient(90deg,transparent,#081922d9 25% 75%,transparent);padding:7px 44px 12px;min-width:230px}
+#xpToast b{font-size:22px;letter-spacing:-.04em;color:#94ffdf}
+#xpToast.rankUp b{font-size:28px;color:#ffcf7a}
+#xpToast.rankUp:before{content:'LEVEL UP';font-size:10px;letter-spacing:.28em}
+.watching #levelHud,body:has(#estate[open]) :is(#hud,#watchRun){display:none}
+dialog#estate{--gold:#ffcf80;--mint:#93e9cd;--muted:#bdc9ca;--rule:1px solid #d6f0fa26;--pad:clamp(24px,5vw,92px);padding:0;max-height:none;max-width:none;width:100%;height:100dvh;border:0;border-radius:0;color:#faf9f4;background:radial-gradient(ellipse at 75% 45%,#1b363e,#0a171c 75%);font:500 15px system-ui}
+#estate[open]{display:grid;grid-template-rows:auto 1fr auto}
+#estate::backdrop{background:transparent;backdrop-filter:none}
+#estate[data-tab=Home]{background:linear-gradient(90deg,#071519fc 0%,#0a171df5 22%,#0b1b21c9 36%,transparent 68%),linear-gradient(#061419eb,transparent 30%,transparent 60%,#061419ed)}
+#estate :is(.estateTop,footer,nav,button,.summary,.levelMeter,.actions,.choices,.tour){display:flex;align-items:center}
+#estate .estateTop,#estate footer{padding:0 var(--pad);gap:24px;justify-content:space-between;background:#07131975}
+#estate .estateTop{border-bottom:var(--rule)}
+#estate button{font:650 14px system-ui;padding:13px 18px;border:1px solid #fff2;border-radius:6px;margin:0;gap:9px;justify-content:center;transition:.18s}
+#estate button.chosen{background:var(--gold);color:#142225}
+#estate button:hover:not(:disabled){background:#ffdfac;color:#0c1c22}
+#estate button:disabled{cursor:default;opacity:.5}
+#estate button:focus-visible{outline:2px solid var(--mint);outline-offset:-3px}
+#estate svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#estate nav{gap:24px;margin-right:auto}
+#estate nav button{height:clamp(64px,10vh,100px);border:none;border-radius:0;padding:0 6px;background:none;color:var(--muted);font-size:16px}
+#estate nav button.chosen{background:none;color:var(--gold);box-shadow:inset 0 -3px var(--gold)}
+#estate .levelMeter{gap:14px;font-size:12px;letter-spacing:.1em;font-variant-numeric:tabular-nums}
+#estate .levelMeter b{color:var(--gold);font-size:19px;letter-spacing:-.03em}
+#estate .levelMeter>div{width:clamp(100px,14vw,230px)}
+.xpTrack{height:5px;background:#d6f0fa29;overflow:hidden;border-radius:6px;margin-top:8px}
+.xpTrack>div{height:100%;background:var(--mint)}
+#estate main{overflow-y:auto;display:grid;grid-template-columns:minmax(310px, .9fr) minmax(360px,1.18fr);gap:8vw;align-items:safe center;padding:4vh var(--pad)}
+#estate main section{max-width:720px;width:100%;justify-self:center;animation:reveal .26s ease-out}
+#estate main .property{justify-self:start;max-width:440px}
+#estate .eyebrow,#estate h3,#estate small{color:var(--gold);text-transform:uppercase;font-weight:750;letter-spacing:.15em;font-size:11px}
+#estate h2{font:800 clamp(34px,3.8vw,73px)/1.05 system-ui;letter-spacing:-.06em;margin:10px 0 20px}
+#estate h3{margin:25px 0 11px;color:var(--muted)}
+#estate h4{font-size:17px;letter-spacing:-.03em;margin:0}
+#estate p{color:var(--muted);font-size:14px;margin:6px 0 0;line-height:1.45}
+#estate .summary{gap:9px;font-size:14px;margin-bottom:4vh}
+#estate .summary span{height:14px;width:1px;background:#fff5;margin:0 8px}
+#estate .summary svg{color:var(--gold)}
+#estate .actions,#estate .choices{gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#estate .choices button{padding:10px 14px;font-size:13px}
+#estate .choices button:has(span){padding:4px;background:none;border:0}
+#estate .choices button span:first-child{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#0d1e21}
+#estate .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#estate .upNext{margin-top:4vh;padding-top:3vh;border-top:var(--rule)}
+#estate .upNext h4{margin-top:7px;font-size:23px}
+#estate .upNext .xpTrack{margin-top:14px}
+#estate .tour{align-self:end;justify-self:end;gap:15px;font-size:21px;font-weight:700;text-align:center;text-shadow:0 1px 5px #000}
+#estate .tour small{display:block;margin-bottom:5px}
+#estate .tour button{background:#06151c91;font-size:27px;line-height:1;padding:7px 14px}
+#estate footer{height:clamp(52px,8vh,86px);border-top:var(--rule);font-size:12px;color:var(--muted)}
+#estate output{font-size:14px;color:var(--gold);font-weight:650}
+#estate .roster button{justify-content:flex-start;width:100%;margin:4px 0;padding:4px 14px 4px 4px;gap:15px;background:#fff1}
+#estate .roster small{color:inherit;margin-left:auto;font-size:10px}
+#estate .roster .chosen{color:var(--gold);background:#ffc47418;border-color:var(--gold)}
+#estate .roster img{width:clamp(50px,8vh,110px);border-radius:4px}
+#estate .vehicle img{width:100%;max-height:42vh;object-fit:contain;margin-bottom:3vh;mask-image:radial-gradient(ellipse 72% 70%,black 52%,transparent 85%);mix-blend-mode:lighten}
+#estate .vehicle p{margin:12px 0}
+#estate .task{padding:1.7vh 0;border-top:var(--rule)}
+#estate .task small{float:right}
+#estate .timeline>div:not(.eyebrow){display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:1.45vh 0;border-bottom:var(--rule)}
+#estate .timeline>.eyebrow{margin-bottom:12px}
+#estate .timeline b{width:42px;height:42px;display:grid;place-items:center;border:var(--rule);border-radius:50%;color:var(--muted)}
+#estate .timeline .done b{color:var(--mint);border-color:currentColor}
+#estate .timeline .upcoming b{background:var(--gold);color:#1c2427}
+#estate .timeline p{font-size:13px;margin-top:3px}
+#estate .timeline small{font-size:10px;letter-spacing:.08em}
+#estate .timeline svg{color:var(--mint)}
+@keyframes reveal{from{opacity:0;translate:0 8px}}
+@media(max-width:1040px){
+ #levelHud{top:calc(4vh + 125px);left:auto;right:3vw;transform:none}
+ #xpToast{top:calc(4vh + 177px);left:auto;right:0;transform:none}
+ #estate main{gap:4vw}
+ #estate .actions button{padding:11px;font-size:13px}
+}
+@media(max-width:760px){
+ #levelHud{top:calc(4vh + 138px);font-size:10px;padding:4px;gap:4px}
+ #levelHud .meter{width:83px;font-size:10px}
+ #levelHud b{width:23px;height:26px;font-size:13px}
+ #xpToast{top:calc(4vh + 180px)}
+ #estate main{display:flex;flex-direction:column;align-items:stretch;padding-top:24px}
+ #estate nav{gap:8px}
+ #estate nav button{font-size:13px}
+ #estate nav svg,#estate footer span:last-child,#estate .levelMeter>div{display:none}
+ #estate .levelMeter b{font-size:14px;white-space:nowrap}
+ #estate .estateTop,#estate footer{padding:0 12px;gap:6px}
+ #estate .estateTop>button{padding:7px}
+ #estate[data-tab=Home]{background:linear-gradient(90deg,#09171cf5,#09171c95)}
+ #estate .tour{margin:auto 0 6px;align-self:center}
+ #estate .roster{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #estate .roster :is(h2,.eyebrow){grid-column:1/-1;margin:0}
+ #estate .roster button{padding:8px;font-size:12px;margin:0;gap:4px;flex-direction:column}
+ #estate .roster img{display:none}
+ #estate .roster small{margin:auto}
+ #estate .timeline>div:not(.eyebrow){gap:7px}
+}
+@media(prefers-reduced-motion:reduce){#estate main section{animation:none}}
+#estate nav button.chosen:hover:not(:disabled){background:#fff1;color:var(--gold)}
+#estate nav button:focus-visible{outline-offset:-6px}
+@media(min-width:761px){
+ #estate[data-tab=Garage] main{padding-block:2vh}
+ #estate .roster{max-height:100%;overflow:auto}
+}
+#estate .allocate{float:right;display:flex;align-items:center;gap:10px;font-weight:750;font-variant-numeric:tabular-nums}
+#estate .allocate button{font-size:21px;padding:4px;width:38px}
+#estate .allocate+p,#estate .task p{clear:both}
+#estate .task h4+small{float:none;font-size:10px;color:var(--mint)}
+#estate .vehicle img{mask-image:radial-gradient(ellipse 65% 58%,black 60%,transparent 85%)}
+@media(max-width:480px){
+ #estate .actions button{padding:9px 8px;font-size:12px}
+ #estate .actions svg{display:none}
+ #estate .choices button{padding:9px;font-size:12px}
+ #estate .vehicle img{max-height:18vh;margin:0 auto 12px;display:block}
+ #estate .vehicle h2{font-size:28px;margin-bottom:12px}
+ #estate .vehicle .eyebrow{letter-spacing:.08em}
+ #estate .vehicle p{font-size:12px}
+ #estate .roster button{padding:5px}
+ #estate .tour{font-size:18px}
+ #estate .tour button{font-size:22px}
+ #estate .summary{font-size:12px}
+ #estate .task h4+small{letter-spacing:.06em}
+}
+@media(min-width:761px){
+ #estate[data-tab=Career] main{padding-block:2vh;gap:5vw}
+ #estate .task:has(.xpTrack){padding:.88vh 0}
+ #estate .task:has(.xpTrack) p{font-size:13px;margin-top:4px}
+ #estate .task .xpTrack{margin-top:5px}
+ #estate .task:has(.xpTrack) h4{font-size:16px}
+ #estate[data-tab=Career] h2{margin-bottom:1.4vh}
+}
+#levelHud{pointer-events:auto;margin:0;text-align:left}
+#levelHud:hover{border-color:var(--gold,#ffce77)}
+@media(max-width:1040px){
+ #hud:has(#cargo:not(:empty)) #levelHud{top:calc(4vh + 155px)}
+ #hud:has(#cargo:not(:empty)) #xpToast{top:calc(4vh + 207px)}
+}
+.inHouse :is(#watchRun,#watchMenu,#campaignMenu,.routeChip){display:none!important}
+#estate .friend{border-top:var(--rule);display:flex;gap:16px;align-items:center;padding:20px 0;flex-wrap:wrap}
+#estate .friend b{display:grid;place-items:center;width:38px;height:42px;color:#0c2023;background:var(--mint);clip-path:polygon(50% 0,100% 21%,100% 76%,50% 100%,0 76%,0 21%)}
+#estate .friend .actions{margin:0 0 0 auto}
+#estate .friend p{margin:3px 0 0}
+#estate[data-tab=Friends] input{width:100%;box-sizing:border-box;background:#05121588;color:var(--mint);padding:13px;border:var(--rule);border-radius:6px}
+#estate :is(h2,h4,.eyebrow){overflow-wrap:anywhere}
+#levelHud[data-invites]::after{content:attr(data-invites);background:#ffcf80;color:#132127;border-radius:20px;padding:4px 7px}
+@media(max-width:950px){
+ #estate nav{gap:8px}
+ #estate nav button{font-size:13px;padding:0 4px}
+ #estate nav svg{display:none}
+}
+@media(max-width:430px){
+ #estate nav{gap:2px}
+ #estate nav button{font-size:12px}
+ #estate .levelMeter{display:none}
+ #estate .estateTop{padding:0 6px}
+}

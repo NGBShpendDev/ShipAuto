@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 594 100" aria-label="ShipAuto" role="img">
+ <g transform="translate(21 1) skewX(-12)" fill="#fff9e9" fill-rule="evenodd">
+  <path d="M14 0H77V20H25V38H62L75 51V84L61 98H0V78H50V58H13L0 45V14Z"/>
+  <path d="M83 0H109V37H132V0H158V98H132V59H109V98H83Z"/>
+  <path d="M166 0H192V98H166Z"/>
+  <path d="M200 0H262L275 13V53L261 67H226V98H200ZM226 20V47H250V20Z"/>
+  <g fill="#ffbf32">
+   <path d="M299 0H338L354 98H327L325 80H299L294 98H268ZM304 60H323L319 20H316Z"/>
+   <path d="M355 0H381V77H400V0H426V84L412 98H368L355 85Z"/>
+   <path d="M432 0H498V21H478V98H452V21H432Z"/>
+   <path d="M515 0H559L572 13V84L558 98H512L499 85V15ZM525 21V77H546V21Z" transform="translate(-1 0)"/>
+  </g>
+ </g>
+</svg>

@@ -1,0 +1,93 @@
+#campaign{width:min(460px,94vw);max-height:86dvh;overflow:auto}
+#campaign .area{font-size:11px}
+#campaign h2{line-height:1.06;letter-spacing:-.04em;margin:12px 0 16px}
+#campaign h3{font-size:13px;color:#ffce77;margin:20px 0 8px}
+#campaign p{margin:9px 0 14px}
+#campaign [role=alert]{color:#ffae98}
+#campaign [role=alert]:empty{display:none}
+#campaign input{font:inherit;width:100%;padding:12px;color:white;background:#0b171b;border-radius:5px;border:1px solid #ffffff49;margin:6px 0 13px}
+#campaign button{margin:4px 5px 4px 0}
+#campaign button.primary,#campaignMenu{background:#ffce77;color:#152428}
+#campaign button:hover,#campaignMenu:hover{background:#ffe1a7;color:#122025}
+#campaign[aria-busy] button{opacity:.56;cursor:wait}
+#campaign .household{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff21;font-size:14px;min-height:39px}
+#campaign .household button{padding:7px 11px}
+#campaign small{display:block;color:#ffe3ad;line-height:1.4;margin-bottom:10px}
+#menu.onCampaign p:nth-of-type(2),#menu:not(.onCampaign) .campaignHelp{display:none}
+#campaignStatus{position:absolute;top:calc(4vh + 74px);right:3vw;font-size:14px;color:#ffd18b}
+#hud:has(#dialog:not(:empty)) #prompt{bottom:clamp(170px,25vh,290px)}
+#hud:has(#dialog:not(:empty)) #tips{opacity:.35}
+@media(max-width:760px){#hud:has(#dialog:not(:empty)) #prompt{bottom:52%}#campaign{padding:22px}#campaignStatus{top:17vh}}
+#cargo{position:absolute;right:3vw;top:calc(4vh + 102px);color:#ffce77;font-size:14px}
+#watchRun,#playback{position:fixed;right:3vw;top:calc(4vh + 25px);margin:0;box-shadow:0 3px 16px #0003}
+#watchRun,#takeOver{background:#ffce77;color:#122025}
+#watchRun:hover,#takeOver:hover{background:#ffe1a7}
+#playback{background:#101c23ef;border-radius:7px;padding:3px}
+#playback output{font:bold 12px system-ui;margin:0 10px;color:#ffe3ad}
+#playback select{border:none;border-radius:4px;font:bold 13px system-ui;background:#294044;color:white;padding:9px 6px;cursor:pointer}
+#playback button{padding:9px 11px;min-width:48px}
+.watching #tips,.watching #prompt{display:none}
+.watching #campaignStatus{top:calc(4vh + 82px)}
+#titleSq,#menu h2 small{display:block;font:600 14px/1.3 system-ui;color:#ffdc9d;letter-spacing:0;margin-bottom:6px}
+#menu h2 small{margin-top:4px}
+#dialog [lang=en]{display:block;font:600 16px/1.38 system-ui;color:#fff;margin:3px 0}
+#dialog [lang=sq]{display:block;font:500 14px/1.4 system-ui;color:#ffe3ad}
+#dialog b{font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+#campaign button.handoff{border:1px solid #ffce7788;color:#ffdb9b}
+#campaign button.handoff:hover{color:#122025}
+.watching header{width:min(360px,calc(94vw - 414px))}
+#playback select:disabled{opacity:.7}
+@media(max-width:780px){
+ .watching header{width:46vw}
+ #playback{display:grid;grid-template-columns:auto auto;gap:2px}
+ #playback[hidden]{display:none}
+ #playback output{grid-column:1/-1;display:block;margin:4px 6px}
+ #playback button,#playback select{margin:0;font-size:12px;padding:7px 6px}
+ .watching #cargo{top:calc(4vh + 146px)}
+ .watching #campaignStatus{top:calc(4vh + 124px)}
+}
+@media(max-width:480px){
+ #title{font-size:18px}
+ #titleSq{font-size:12px}
+ #dialog{bottom:18%;width:92vw}
+ #dialog [lang=en]{font-size:14px}
+ .watching header{width:calc(94vw - 169px)}
+}
+
+/* Radio Ura and the shared route book */
+.routeChip{position:fixed;top:calc(4vh + 77px);right:3vw;max-width:230px;font:650 12px system-ui;background:#0b2123ee;color:#92f4d0;border:1px solid #9beda65c;padding:9px 13px;border-radius:7px;margin:0}
+.routeChip:hover{background:#8deed3;color:#102328}
+body:has(dialog[open]) .routeChip,.watching .routeChip,body:has(#campaignStatus:not(:empty)) .routeChip{display:none}
+body:has(.routeChip) #cargo{top:calc(4vh + 120px)}
+dialog.routeBook{--mint:#91efd1;--gold:#ffce77;--rule:#c3e9e024;border:1px solid #a8cac644;padding:clamp(18px,3vw,34px);background:linear-gradient(126deg,#142e32,#0b1b22 80%);border-radius:15px;width:min(570px,94vw);max-width:94vw;max-height:89dvh;overflow:auto;color:#f4f5ed;box-shadow:0 18px 100px #020d1199;font:550 14px system-ui}
+.routeBook[data-page=board]{width:min(870px,94vw)}
+.routeBook::backdrop{background:#0713177a;backdrop-filter:blur(7px)}
+.routeHead,.routeMeta,.routeScore,.routeBook footer,.routeBook nav,.routeFilter{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.routeHead,.routeMeta{justify-content:space-between}
+.routeBook h2{font-size:clamp(25px,4vw,36px);letter-spacing:-.045em;margin:4px 0 7px}
+.routeBook h3{font-size:21px;letter-spacing:-.03em;margin:10px 0 4px}
+.routeBook p{font-size:14px;color:#c2cfcd;margin:8px 0 15px}
+.routeBook small{display:block;color:var(--mint);font-weight:700;letter-spacing:.06em}
+.routeBook button{padding:10px 14px;margin:3px 4px 3px 0;border-radius:6px;font-size:13px}
+.routeBook button:focus-visible{outline:2px solid white;outline-offset:2px}
+.routeBook button.gold{color:#162124;background:var(--gold)}
+.routeBook button.selected,.routeBook button:hover{color:#112327;background:var(--mint)}
+.routeBook button:disabled{opacity:.5;cursor:default}
+.routeBook nav{gap:2px;border-bottom:1px solid var(--rule);padding:12px 0}
+.routeBook nav button{background:transparent}
+.routeScore{padding:17px 0;gap:20px;color:#ffe0a2;font-size:13px;font-variant-numeric:tabular-nums}
+.routeFeature{padding:22px;border-radius:10px;border:1px solid #ffcf7a45;background:linear-gradient(110deg,#54422e66,#be8b4d0f);margin:0 0 19px}
+.routeFeature h3{font-size:25px}
+.routeFeature small{color:var(--gold)}
+.routeFeature div{margin-bottom:14px}
+.routeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.routeItem{border-top:1px solid var(--rule);background:#ffffff08;border-radius:8px;padding:16px;display:flex;flex-direction:column;align-items:flex-start;margin-bottom:5px}
+.routeMeta{width:100%;font-size:12px;color:#ffda98}
+.routeItem>div:not(.routeMeta){margin-top:auto;font-size:12px}
+.routeBook footer{margin-top:11px;gap:5px}
+.routeBook [type=range],.routeBook progress{display:block;width:100%;margin:20px auto;accent-color:var(--mint)}
+.routeBook output{font-size:25px;font-variant-numeric:tabular-nums}
+.routeBook figure{margin:0}.routeBook img{display:block;width:100%;max-height:48vh;object-fit:contain;border-radius:7px;margin:12px 0}
+.routeBook .routeError{color:#ffbf9c}
+.routeContents{max-height:55dvh;overflow:auto;overscroll-behavior:contain;padding-right:5px;scrollbar-color:#658984 transparent}
+@media(max-width:700px){.routeGrid{grid-template-columns:1fr}.routeBook nav button,.routeBook button{font-size:12px;padding:8px}.routeScore{gap:9px}.routeChip{font-size:11px;max-width:39vw}}

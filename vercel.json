@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "buildCommand": "node tools/web/build.mjs",
+  "installCommand": "",
+  "outputDirectory": "dist/web",
+  "headers": [
+    {"source": "/(.*)", "headers": [
+      {"key":"Content-Security-Policy","value":"frame-ancestors 'self' https://www.theswampdock.com https://theswampdock.com https://apescape-mirewatch.vercel.app"},
+      {"key":"Referrer-Policy","value":"no-referrer"}
+    ]}
+  ]
+}

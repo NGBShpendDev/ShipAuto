@@ -1,0 +1,23 @@
+{
+  "name": "@shipauto/campaign",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=24.12" },
+  "exports": {
+    ".": "./src/client.ts",
+    "./campaign": "./src/campaign.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "check:prototype": "node test/prototype.ts",
+    "start": "node src/main.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}
