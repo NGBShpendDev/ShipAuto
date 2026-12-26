@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {combatRig,residentBones,scanReaction} from './combatPose.js'
+import {rigHava} from './hava.js'
+import {combatRig,residentBones} from './combatPose.js'
 import {Rig} from '../../assets/openape/art/hero/rig.js'
 import {apeMotion,locomotion} from './locomotion.js'
 import {actor} from './actor.js'
@@ -11,54 +12,13 @@ import {touchesCar} from '../fleet.js'
 const {sin,cos,hypot,atan2,PI}=Math
 const {smoothstep}=T.MathUtils
 
-// Hava is a single posed scan. Skin the upper body in its original metre
-// coordinates, with zero weight below the hips to keep both boots in place.
-export function rigHava(root){
-  const mesh=root.getObjectByName('Hava2'),g=mesh.geometry
-  const bones=[]
-  function bone(name,parent,y,x=0){
-    const b=new T.Bone()
-    b.name=name
-    b.position.set(x,y,0)
-    parent.add(b)
-    bones.push(b)
-    return b
-  }
-  const base=bone('Base',root,0),spine=bone('Spine',base,.88)
-  const chest=bone('Spine2',spine,.31),neck=bone('Neck',chest,.2)
-  bone('Head',neck,.07)
-  bone('LeftShoulder',chest,.16,.075)
-  bone('RightShoulder',chest,.16,-.075)
-  const p=g.attributes.position,ids=new Uint16Array(p.count*4),weights=new Float32Array(ids.length)
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),r=Math.abs(x)
-    const arm=smoothstep(r,.112,.19)*smoothstep(y,.77,1.18)*(1-smoothstep(y,1.35,1.47))
-    const waist=smoothstep(y,.75,1.09),rib=smoothstep(y,1.04,1.3)
-    const throat=smoothstep(y,1.33,1.45),head=smoothstep(y,1.4,1.51)
-    const mix=[1-waist,waist*(1-rib),rib*(1-throat),throat*(1-head),head]
-    let j=4*i
-    for(let k=0;k<5;k++)if(mix[k]>0){
-      ids[j]=k
-      weights[j++]=mix[k]*(1-arm)
-    }
-    if(arm){ids[j]=x>0?5:6;weights[j]=arm}
-  }
-  g.setAttribute('skinIndex',new T.BufferAttribute(ids,4))
-  g.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
-  const skin=new T.SkinnedMesh(g,mesh.material)
-  skin.name=mesh.name
-  skin.castShadow=skin.receiveShadow=true
-  mesh.removeFromParent()
-  root.add(skin)
-  root.updateMatrixWorld(true)
-  skin.bind(new T.Skeleton(bones))
-}
+export {rigHava}
 
 // Layer attention over the authored clips. Restore the previous mixer output
 // first, including joints with constant or missing animation tracks.
 export function residentMotion({root,animations},seed){
   const bones=residentBones(root)
-  const fight=bones.pelvis?combatRig(root,bones):null
+  const fight=combatRig(root,bones),hand=root.getObjectByName('Pocket hand')
   const saved=Object.values(bones).filter(Boolean).map(b=>({b,q:new T.Quaternion(),p:new T.Vector3()}))
   let restore=false
   const mixer=new T.AnimationMixer(root),sample=locomotion(seed)
@@ -79,6 +39,10 @@ export function residentMotion({root,animations},seed){
   }
   let near=false,cooldown=0,age=10,count=0,gesture,attention=0
   return (dt,t,{distance,look,combat})=>{
+    if(hand){
+      hand.visible=!!combat
+      hand.scale.y=smoothstep(combat?.weight||0,.02,.58)
+    }
     if(restore){
       for(const {b,q,p} of saved){b.position.copy(p);b.quaternion.copy(q)}
       restore=false
@@ -126,11 +90,11 @@ export function residentMotion({root,animations},seed){
     head.add((nod+.68*(f.nod+.04))*weight,.68*f.gaze*weight,.62*f.tilt*weight)
     left.add(0,-weight*f.limbs[0].glide,weight*f.limbs[0].shrug)
     right.add(0,weight*f.limbs[1].glide,-weight*f.limbs[1].shrug)
-    if(combat&&fight){
+    if(combat){
       for(const {b,q,p} of saved){p.copy(b.position);q.copy(b.quaternion)}
       restore=true
       fight(combat,t)
-    }else if(combat)scanReaction(combat,waist,chest,head)
+    }
   }
 }
 

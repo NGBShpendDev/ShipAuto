@@ -99,6 +99,19 @@ export function cameraPass(renderer,low){
  }
 }
 
+// The virtual camera is below the road, looking upward, with inverted Y.
+// The upper rows of this texture contain rays that never meet a puddle.
+// Bound the highest row using the farthest possible receiver, then allow
+// for the full ripple distortion in rainFilm, filtering and camera roll.
+export function wetRows(eye,height){
+ const e=eye.matrixWorld.elements,p=eye.projectionMatrix.elements
+ if(e[5]>=-.01||eye.position.y>=0)return height
+ const far=Math.hypot(Math.abs(eye.position.x)+28,Math.abs(eye.position.z)+30,eye.position.y)
+ const slope=-eye.position.y/far
+ const y=(slope+e[9]-Math.abs(e[1]/p[0])*1.1)*p[5]/e[5]
+ return Math.min(height,Math.max(0,Math.ceil((.5*y+.5+.071)*height)+3))
+}
+
 // One shared reflection for the paved, level part of Gumnshita. Reproject the
 // last image between updates, so even rapid camera motion stays registered.
 export function puddleView(renderer,scene,low,wet,surfaces,culling){
@@ -107,6 +120,8 @@ export function puddleView(renderer,scene,low,wet,surfaces,culling){
  const target=new T.WebGLRenderTarget(704,396,{type:T.HalfFloatType})
  uniforms.poolImage.value=target.texture
  const eye=new T.PerspectiveCamera(),direction=new T.Vector3()
+ const clip=new T.Matrix4()
+ target.scissorTest=true
  let frame=0
  function draw(camera){
   const p=camera.position
@@ -122,13 +137,21 @@ export function puddleView(renderer,scene,low,wet,surfaces,culling){
   eye.near=.055;eye.far=camera.far
   eye.updateProjectionMatrix();eye.updateMatrixWorld()
   uniforms.poolVP.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+  const rows=wetRows(eye,target.height)
+  // Keep the original projection and texel grid for all shader calculations.
+  // Only the culling planes and raster scissor use the narrower range.
+  if(!rows){uniforms.poolStrength.value=0;frame=0;return}
+  target.scissor.set(0,0,target.width,rows)
+  clip.copy(eye.projectionMatrix)
+  clip.elements[5]*=target.height/rows
+  clip.elements[9]=1-target.height/rows
   const old=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate
   const visible=surfaces.filter(o=>o.visible)
   try{
    for(const o of visible)o.visible=false
    renderer.shadowMap.autoUpdate=false
    renderer.setRenderTarget(target)
-   culling.prepare(eye,false)
+   culling.prepare(eye,false,null,clip)
    renderer.render(scene,eye)
    return true
   }finally{

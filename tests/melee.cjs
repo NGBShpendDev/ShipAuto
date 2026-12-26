@@ -1,0 +1,42 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-angle=metal']})
+ try{
+  const page=await browser.newPage({viewport:{width:1120,height:720}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.addInitScript(()=>localStorage.gumnshitaStep='1')
+  await page.goto('http://127.0.0.1:'+(process.env.PORT||4178)+'/?low')
+  const wait=fn=>page.waitForFunction(fn,null,{timeout:30000})
+  await wait(()=>window.ship?.stats.frames>4)
+  await page.evaluate(()=>{
+   const razz=ship.scene.getObjectByName('Razz')
+   ship.p.copy(razz.position)
+   ship.p.z+=.93
+   ship.me.root.rotation.y=Math.PI
+  })
+  await page.keyboard.press('3')
+  await wait(()=>ship.stats.melee.pose?.weight===1)
+  await page.keyboard.press('k')
+  await wait(()=>ship.stats.melee.hits===1)
+  await wait(()=>ship.stats.melee.pose?.name==='guard')
+  await page.mouse.down({button:'right'})
+  await wait(()=>ship.stats.melee.blocks===1)
+  await page.mouse.up({button:'right'})
+  await wait(()=>ship.stats.melee.pose?.name==='guard')
+  await page.keyboard.press('j')
+  await wait(()=>ship.scene.getObjectByName('Razz').combat?.name==='down')
+  await wait(()=>ship.scene.getObjectByName('Razz').combat?.name==='guard')
+  const x=await page.evaluate(()=>ship.p.x)
+  await page.keyboard.press('x')
+  await wait(()=>ship.stats.melee.pose?.name==='dodge')
+  await wait(()=>ship.stats.melee.pose?.name==='guard')
+  assert.ok(Math.abs(x-await page.evaluate(()=>ship.p.x))>.45)
+  await page.keyboard.press('0')
+  await wait(()=>!ship.stats.melee.pose)
+  await page.keyboard.press('1')
+  await wait(()=>ship.stats.weapon.active===1)
+  console.log(await page.evaluate(()=>ship.stats.melee))
+  assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})()

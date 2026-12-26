@@ -90,3 +90,78 @@ test('house blocks the car in both views while its shadow and panel materials su
  pass.restore()
  assert(car.visible)
 })
+
+test('the radio lamp stays in both passes even if the booth is behind the camera',()=>{
+ const scene=new T.Scene(),sun=new T.DirectionalLight(),camera=new T.PerspectiveCamera(55,1,.1,90)
+ const root=new T.Group(),booth=new T.Group(),lamp=new T.PointLight()
+ root.name='Prishtina';booth.name='Radio Ura · listening post'
+ booth.add(lamp);booth.position.set(6,0,15);scene.add(root,booth,sun,sun.target)
+ const pass=visibility(scene,sun,[],new T.Group())
+ for(const shadow of [false,true]){
+  pass.prepare(camera,shadow,root)
+  assert(booth.visible)
+  pass.restore()
+ }
+})
+
+test('a city tree outside the view stays in the wind-deformed sun pass only',()=>{
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,90),sun=new T.DirectionalLight()
+ const city=new T.Group(),trees=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),2)
+ city.name='Prishtina';trees.name='Lindens · Linden';trees.castShadow=true
+ trees.customDepthMaterial=new T.MeshDepthMaterial()
+ trees.setMatrixAt(0,new T.Matrix4().makeTranslation(5,1,-3))
+ trees.setMatrixAt(1,new T.Matrix4().makeTranslation(0,1,-3))
+ sun.position.set(12,4,0);city.add(trees);scene.add(city,sun,sun.target)
+ const pass=visibility(scene,sun,[],new T.Group())
+ pass.prepare(camera,true,city)
+ const depth=trees.getObjectByName('Shadow instances')
+ assert.equal(trees.count,1);assert.equal(depth.count,2)
+ assert.equal(depth.customDepthMaterial,trees.customDepthMaterial)
+ assert(!trees.castShadow&&depth.visible&&depth.castShadow)
+ assert(!camera.layers.test(depth.layers)&&sun.shadow.camera.layers.test(depth.layers))
+ pass.restore()
+ assert.equal(trees.count,2);assert(!depth.visible&&trees.castShadow)
+})
+
+test('the mirror keeps all reachable pavement samples including ripple offsets',async()=>{
+ const {wetRows}=await import('../src/optics.js')
+ const eye=new T.PerspectiveCamera(57,16/9,.055,780),v=new T.Vector3()
+ let trimmed=false
+ for(const x of [-32,-4,10,21,35])for(const pitch of [-.5,.176,.75,1.3])for(const yaw of [0,.3,1.3,3,4.7]){
+  eye.position.set(x,-2.45,8)
+  eye.rotation.set(pitch,yaw,Math.PI+.036,'YXZ')
+  eye.updateMatrixWorld()
+  const rows=wetRows(eye,396)
+  if(rows<396)trimmed=true
+  for(let i=-14;i<=27;i+=1.3)for(let j=-29;j<=29;j+=1.7){
+   v.set(i,.004,j).project(eye)
+   if(v.z>1||v.z< -1||Math.abs(v.x)>1.086||Math.abs(v.y)>1.142)continue
+   assert(Math.min(396,(.5*v.y+.571)*396+1)<=rows)
+  }
+ }
+ assert(trimmed)
+})
+
+test('a solid house screens grass until the camera crosses the wall',()=>{
+ const scene=new T.Scene(),sun=new T.DirectionalLight(),camera=new T.PerspectiveCamera(68,1,.1,90)
+ const g=new T.BoxGeometry(.2,.2,.2)
+ g.userData.groundCover=true
+ const grass=new T.InstancedMesh(g,new T.MeshStandardMaterial(),2)
+ grass.setMatrixAt(0,new T.Matrix4().makeTranslation(23,.25,8))
+ grass.setMatrixAt(1,new T.Matrix4().makeTranslation(23,.25,28))
+ scene.add(grass,sun,sun.target)
+ const pass=visibility(scene,sun,[],new T.Group())
+ camera.position.set(23,1.5,32)
+ for(let i=0;i<2;i++){
+  pass.prepare(camera,true)
+  assert.equal(grass.count,1)
+  assert.equal(grass.instanceMatrix.array[14],28)
+  pass.restore()
+  assert.equal(grass.count,2)
+ }
+ camera.position.set(23,1.5,14)
+ pass.prepare(camera,true)
+ assert.equal(grass.count,1)
+ assert.equal(grass.instanceMatrix.array[14],8)
+ pass.restore()
+})

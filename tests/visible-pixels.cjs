@@ -16,6 +16,14 @@ const assert=require('node:assert/strict')
   await page.waitForFunction(()=>window.ship?.stats.frames>=4,null,{timeout:120000})
   await page.keyboard.press('w')
   await page.waitForFunction(()=>ship.stats.frames>24)
+  if(process.env.NIGHT){
+   await page.keyboard.press('n')
+   await page.waitForFunction(()=>ship.stats.life.night)
+   await page.waitForTimeout(450)
+   if(!await page.evaluate(()=>ship.stats.wet))await page.keyboard.press('t')
+   await page.waitForTimeout(3000)
+   assert(await page.evaluate(()=>ship.stats.night&&ship.stats.wet))
+  }
   const report=await page.evaluate(async()=>{
    const {scene,renderer,camera}=ship
    const {cameraPass}=await import('/src/optics.js')

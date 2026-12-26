@@ -9,6 +9,7 @@ export function residentBones(root){
   const find=name=>root.getObjectByName(name)||root.getObjectByName('mixamorig'+name)
   const b={pelvis:find('Hips'),spine_01:find('Spine'),spine_02:find('Spine1'),spine_03:find('Spine2'),head:find('Head')}
   for(const [key,side] of [['l','Left'],['r','Right']]){
+    b['middle_01_'+key]=find(side+'Knuckle')
     ;[...joints,'hand','ball'].forEach((name,i)=>b[name+'_'+key]=find(side+mixamo[i]))
   }
   return b
@@ -57,12 +58,13 @@ export function combatRig(model,b){
     bind(b['thigh'+side],k+3,down,b['calf'+side],true)
     bind(b['calf'+side],k+4,down,b['foot'+side],true)
     const foot=b['foot'+side],toe=b['ball'+side]
-    bind(foot,k+5,null,null,true)
-    soles.push([foot,point(foot).y],[b['calf'+side],.07],[b['hand'+side],.065],[b['upperarm'+side],.105])
+    const raised=toe&&point(foot).y>.16
+    bind(foot,k+5,raised?new Vector3(.07,-.38,.92).normalize():null,raised?toe:null,true)
+    soles.push([foot,raised?.1:point(foot).y],[b['calf'+side],.07],[b['hand'+side],.065],[b['upperarm'+side],.105])
     if(toe)soles.push([toe,point(toe).y])
   }
   const pose=frame(),action=frame(),tmp=quat(),parent=quat(),world=quat(),v=vec(),before=vec()
-  return ({name,u,weight,mirror},t,speed=0)=>{
+  return ({name,u,weight,mirror,range=Infinity},t,speed=0)=>{
     const down=name==='down'
     pose.read('guard',.5+.5*Math.sin(3.1*t))
     let blend=0
@@ -94,24 +96,18 @@ export function combatRig(model,b){
       floor=Math.min(floor,model.worldToLocal(bone.getWorldPosition(v)).y-radius)
     }
     const x=pose.p.x,z=pose.p.z
+    // The kick was captured with a step in. Shorten that step on the
+    // supporting leg before extension to keep the sole on the near side.
+    const kick=name==='kick',punch=name==='jab'||name==='cross'
+    const limit=kick?size*1.18+.195:punch?size*.81+.145:0
+    const retreat=MathUtils.clamp(limit-range,0,kick?.69:.31)*blend
+    const pelvisHeight=model.worldToLocal(pelvis.getWorldPosition(v)).y-floor
     const recoil=down?smoothstep(u,.03,.18)*(1-smoothstep(u,.52,.95)):0
     const shift=name==='dodge'?0:name==='kick'?1:.38
-    v.set(hip.x+size*x*shift,model.worldToLocal(pelvis.getWorldPosition(v)).y-floor,
-      hip.z+size*(down?-.55*recoil:name==='hit'?-.13*blend:z*shift))
+    v.set(hip.x+size*x*shift,pelvisHeight,
+      hip.z+size*(down?-.55*recoil:name==='hit'?-.13*blend:z*shift)-retreat)
     pelvis.parent.worldToLocal(model.localToWorld(v))
     pelvis.position.lerpVectors(before,v,legs)
     for(const {bone,leg,original} of links)bone.quaternion.slerp(original,1-(leg?legs:weight))
   }
-}
-
-// Hava's scan has no joints below the waist or beyond the shoulders.
-const reaction=frame()
-export function scanReaction({name,u,weight,mirror},waist,chest,head){
-  if(name!=='hit')return
-  const q=reaction.read('hit',u,mirror).q[1]
-  const amount=weight*smoothstep(u,0,.3)*(1-smoothstep(u,.68,1))
-  const pitch=2*q.x*amount
-  waist.add(.4*pitch,0,0)
-  chest.add(.6*pitch,q.y*amount,q.z*amount)
-  head.add(-.3*pitch,0,0)
 }

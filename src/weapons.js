@@ -28,7 +28,7 @@ function range(parent){
  })
 }
 
-export function armory({scene,cast,camera,map,garage,send,onPlate}){
+export function armory({scene,cast,camera,map,garage,send,onPlate,onReaction}){
  const slots=[
   {label:'SIDEARM',sound:'sidearm',size:12,ammo:12,reserve:60,delay:.19,duration:1.21,range:95,damage:34},
   {label:'WALNUT',sound:'shotgun',size:2,ammo:2,reserve:24,delay:.56,duration:1.75,range:42,damage:19}
@@ -123,6 +123,7 @@ export function armory({scene,cast,camera,map,garage,send,onPlate}){
      r.health=Math.max(0,r.health-w.damage)
      r.down=r.health===0;r.time=r.down?4:.42
      reactions.set(object,r)
+     onReaction?.(object,r.down)
     }
     lastHit=r.down?'DOWN':object.name.toUpperCase()+'  '+r.health+'%'
     return
@@ -171,7 +172,8 @@ export function armory({scene,cast,camera,map,garage,send,onPlate}){
   }
   for(const [root,r] of reactions){
    r.time-=dt
-   root.rotation.z=damp(root.rotation.z,r.time>0?(r.down?1.54:.23):0,10,dt)
+   const lean=onReaction?(r.time>(r.down?3.79:.21)?.085:0):r.time>0?(r.down?1.54:.23):0
+   root.rotation.z=damp(root.rotation.z,lean,10,dt)
    if(r.time<-.6){root.rotation.z=0;reactions.delete(root)}
   }
   for(const v of garage)if(v.cabin.repair>0&&(v.cabin.repair-=dt)<=0)v.cabin.health=100

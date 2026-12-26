@@ -1,6 +1,7 @@
 import {setupAccount,storage,accountActive,openAccount} from './home/account.js'
 import {advance as integrate,dynamics,offroad,settle,suspension,transmission,vanSpec} from './dynamics.js'
 import {traffic} from './traffic.js'
+import {overlaps as nearTraffic} from './lanes.js'
 import {tires} from './tires.js'
 import {contactPatch,impacts} from './collision.js'
 import {houseRank,label} from './home/social.js'
@@ -81,8 +82,8 @@ let profiles=loadProfiles()
 const me=actor(current(profiles))
 const damage=impacts(scene)
 const hands=drivingHands(),transition=passage(me)
-const guns=armory({scene,cast:w.cast,camera,map,garage,send,onPlate:bull=>{if(!preview)progress.plate(bull)}})
-const bout=melee(me.root,scene,w.people.group,(x,z)=>!blocked(x,z,.055,1,true)&&!touchesCar(garage,x,z,.055),effect)
+const guns=armory({scene,cast:w.cast,camera,map,garage,send,onReaction:(root,down)=>bout.react(root,down),onPlate:bull=>{if(!preview)progress.plate(bull)}})
+const bout=melee(me.root,scene,w.people.group,(x,z)=>!blocked(x,z,.055,1,true)&&!(story.active?vehicles.overlaps(x,z,.055):touchesCar(w.cars,x,z,.055)),effect,()=>map.root.patrons||[])
 function equip(id,animate=false){
  bout.cancel()
  eyeView=inspect=false
@@ -749,7 +750,7 @@ function drive(dt,forward,side){
  }
 }
 const eyes=new V(),view=new V(),forwardV=new V()
-let boom=3.93,sprintLens=0
+let boom=3.93,sprintLens=0,roofLift=0
 function cameraStep(dt){
  street.steps.head.step(dt,air>0)
  const inside=riding&&cockpit
@@ -759,6 +760,7 @@ function cameraStep(dt){
  const fov=inside?73:guns.active?65-25*guns.zoom:eyeView?52-Math.round((52-focusAngle)*10*focusLens)*.1:52+Math.round(10*sprintLens)*.1
  if(camera.fov!==fov){camera.fov=fov;camera.near=inside?.022:.055;camera.updateProjectionMatrix()}
  if(guns.active||eyeView){
+  roofLift=0
   camera.position.copy(p);camera.position.y+=1.64
   camera.rotation.set(-pitch,yaw,0,'YXZ')
   if(prefs.headMotion&&eyeView&&!guns.active)street.steps.head.apply(camera,yaw,1-focusLens)
@@ -799,7 +801,21 @@ function cameraStep(dt){
  }
  // Retract immediately for walls and ease back out after clearing them.
  boom=min(reach,damp(boom,reach,5.8,dt))
- camera.position.copy(camTarget).addScaledVector(view,boom)
+ const lens=camera.position.copy(camTarget).addScaledVector(view,boom)
+ // Anticipate a car crossing the shoulder camera. Keep the near plane
+ // above its roof even when a frame lands midway through the crossing.
+ let lift=0,minimum=0
+ if(!riding&&boom>1.2&&commuters.flow){
+  for(const v of commuters.flow.cars){
+   if(abs(v.x-lens.x)>5||abs(v.z-lens.z)>5||!nearTraffic(v,lens.x,lens.z,1.35))continue
+   const roof=v.spec.id==='velour'||v.spec.id==='moor'?2.36:2.08
+   const clearance=ground(v.x,v.z)+roof-lens.y
+   lift=max(lift,clearance)
+   if(nearTraffic(v,lens.x,lens.z,.24))minimum=max(minimum,clearance)
+  }
+ }
+ roofLift=riding?0:max(minimum,damp(roofLift,lift,lift>roofLift?14:5,dt))
+ lens.y+=roofLift
  camera.lookAt(camTarget);if(riding)camera.rotateZ(car.cabin.shake*.025*sin(simTime*51));camera.updateMatrixWorld()
  w.sky.position.copy(camera.position)
 }

@@ -13,6 +13,7 @@ fs.mkdirSync(out,{recursive:true})
  const key=k=>p.keyboard.press(k),click=name=>p.getByRole('button',{name,exact:true}).first().click()
  const at=async(x,z)=>{await p.evaluate(([x,z])=>ship.p.set(x,0,z),[x,z]);await p.waitForTimeout(900)}
  try{
+ if(process.env.CAR)await p.addInitScript(()=>localStorage.gumnshitaStep='1')
  await p.goto('http://127.0.0.1:'+(process.env.PORT||4269)+'/')
  await p.waitForFunction(()=>window.ship?.stats.frames>=4)
  await key('w');await p.waitForFunction(()=>ship.stats.frames>60)
@@ -44,6 +45,9 @@ fs.mkdirSync(out,{recursive:true})
     wet&&=ship.stats.wet&&ship.stats.night
    }while(last-start<ms)
    const count=ship.stats.frames-frames
+   const main=samples.filter(v=>v.main)
+   if(main.length!==count||main.some(v=>v.width!==2560||v.height!==1440||v.samples!==2))
+    throw Error('Native HDR frame count or resolution changed')
    gaps.sort((a,b)=>a-b)
    const num=n=>+n.toFixed(2)
    function budget(set){
@@ -52,10 +56,14 @@ fs.mkdirSync(out,{recursive:true})
     return {n:set.length,cpu:mean('ms'),draws:mean('draws'),triangles:mean('tris'),buffer:[set[0].width,set[0].height,set[0].samples]}
    }
    return {district:ship.stats.district,wetNight:wet,fps:num(1000*count/(last-start)),count,metres:num(from.distanceTo(ship.p)),
-    p95:num(gaps[Math.floor(gaps.length*.95)]),p99:num(gaps[Math.floor(gaps.length*.99)]),over25:gaps.filter(x=>x>25).length,
-    main:budget(samples.filter(v=>v.main)),other:budget(samples.filter(v=>!v.main))}
-  },walk?2300:Number(process.env.MS||5000))
+    worst:num(gaps.at(-1)),p95:num(gaps[Math.floor(gaps.length*.95)]),p99:num(gaps[Math.floor(gaps.length*.99)]),over25:gaps.filter(x=>x>25).length,
+    main:budget(main),other:budget(samples.filter(v=>!v.main))}
+  },name==='Drive'?3200:walk?2300:Number(process.env.MS||5000))
   if(walk)await p.keyboard.up('w')
+  if(name==='Road')data.lens=await p.evaluate(()=>{
+   const c=ship.camera.position
+   return {position:c.toArray(),player:ship.p.toArray(),cars:ship.traffic.cars.filter(v=>Math.hypot(c.x-v.x,c.z-v.z)<4).map(v=>[v.spec.id,v.x,v.z])}
+  })
   log.push({name,...data});console.log(name,JSON.stringify(data))
   fs.writeFileSync(out+'/timing.json',JSON.stringify({info,log},null,2))
   assert.deepEqual(data.main.buffer,[2560,1440,2])
@@ -70,6 +78,24 @@ fs.mkdirSync(out,{recursive:true})
   if(!await p.evaluate(()=>ship.stats.wet))await key('t')
   await p.waitForFunction(()=>ship.stats.wet&&ship.stats.night)
   await p.waitForTimeout(3000)
+ }
+ if(process.env.CAR){
+  await rain()
+  await p.waitForFunction(()=>!ship.traffic.cars.some(v=>Math.abs(v.z-18)<8&&v.x>10))
+  await p.evaluate(()=>{
+   const car=ship.cars[7]
+   car.position.set(11.55,.025,18)
+   car.rotation.set(0,0,0,'YXZ')
+   ship.p.set(10,0,18)
+  })
+  await key('f')
+  await p.waitForFunction(()=>ship.stats.driver)
+  await p.waitForTimeout(700)
+  await run('Drive',true)
+  assert(await p.evaluate(()=>ship.stats.driver))
+  assert(log.at(-1).metres>4)
+  assert.deepEqual(errors,[])
+  return
  }
  await run('Day')
  await rain()

@@ -1,8 +1,8 @@
 import {MathUtils,Vector3} from 'three'
 import {angle} from './layout.js'
 
-const {atan2,cos,sin,hypot,min,max,abs}=Math
-const {smoothstep,clamp}=MathUtils
+const {atan2,sin,hypot,min,max,abs}=Math
+const {clamp}=MathUtils
 const lengths={jab:.48,cross:.53,kick:.87,block:.64,dodge:.55,hit:.45,down:3.6}
 const strike={jab:.47,cross:.44,kick:.475}
 const limb={jab:['middle_01_l','LeftHand'],cross:['middle_01_r','RightHand'],kick:['foot_r','RightFoot']}
@@ -12,15 +12,15 @@ function fighter(root){
   return {root,name:'guard',u:0,weight:0,mirror:false,damage:0,count:0,wait:0,age:0}
 }
 function play(f,name,mirror=false){
-  Object.assign(f,{name,u:0,mirror,spent:false})
+  Object.assign(f,{name,u:0,mirror,spent:false,range:undefined})
 }
 function state(f){
-  const {name,u,weight,mirror}=f
-  return weight?{name,u,weight,mirror}:null
+  const {name,u,weight,mirror,range}=f
+  return weight?{name,u,weight,mirror,range}:null
 }
 
 // Combat is local to the encounter. Only pose data travels to other players.
-export function melee(me,scene,residents,clear,sound){
+export function melee(me,scene,residents,clear,sound,market=()=>[]){
   const self=fighter(me),p=me.position,npcs=new Map(),point=new Vector3()
   let active=false,blocking=false,buffer=null,combo=0,clock=0,next=0
   const stats={hits:0,blocks:0,evades:0,falls:0,taken:0}
@@ -50,21 +50,31 @@ export function melee(me,scene,residents,clear,sound){
     let best=null
     function consider(root){
       const q=root.position,d=distance(p,q)
-      if(!root.visible||d>=range||abs(p.y-q.y)>.48||npcs.get(root)?.name==='down')return
+      if(!root.visible||root.parent?.visible===false||d>=range||abs(p.y-q.y)>.48||npcs.get(root)?.name==='down')return
       if(abs(angle(facing,bearing(p,q)))>.7)return
       best=root
       range=d
     }
     for(const root of residents.children)consider(root)
     for(const root of scene.children)if(root.pedestrian)consider(root)
+    for(const root of market())consider(root)
     return best
+  }
+  function opponent(root){
+    if(!npcs.has(root)){
+      const f=fighter(root)
+      f.home=root.rotation.y
+      npcs.set(root,f)
+    }
+    return npcs.get(root)
   }
   function impact(f,other,root){
     const a=f.root.position,b=root.position,d=distance(a,b)
     if(abs(angle(f.root.rotation.y,bearing(a,b)))>.72||abs(a.y-b.y)>.48)return
     if(other?.name==='dodge'&&other.u>.09&&other.u<.85){stats.evades++;return}
     const [bone,alt]=limb[f.name]
-    const joint=f.root.getObjectByName(bone)||f.root.getObjectByName(alt)||f.root.getObjectByName('mixamorig'+alt)
+    const joint=f.root.getObjectByName(bone)||f.root.getObjectByName(alt.replace('Hand','Knuckle'))||
+      f.root.getObjectByName(alt)||f.root.getObjectByName('mixamorig'+alt)
     if(!joint)return
     joint.getWorldPosition(point)
     // Swept reach accepts a close target the extended fist has just passed.
@@ -80,15 +90,12 @@ export function melee(me,scene,residents,clear,sound){
       sound('parry')
       return
     }
-    if(!other){
-      other=fighter(root)
-      other.home=root.rotation.y
-      npcs.set(root,other)
-    }
+    if(!other)other=opponent(root)
     other.age=0
     other.damage+=kick?2:1
-    const down=other.damage>=3&&root.name!=='Hava'
+    const down=other.damage>=3
     if(down){other.damage=0;stats.falls++}
+    other.alert=true
     if(other===self){stats.taken++;buffer=null}
     else stats.hits++
     play(other,down?'down':'hit',f.name==='cross')
@@ -104,6 +111,10 @@ export function melee(me,scene,residents,clear,sound){
     f.u=min(1,f.u+dt/(lengths[move]*(local||!strike[move]?1:1.29)))
     if(move==='block'&&local&&blocking&&prev<=.6)f.u=min(f.u,.6)
     if(move==='down'&&prev<.165&&f.u>=.165)sound('strike',1.4)
+    if(strike[move]&&prev<.2&&f.range===undefined){
+      const target=local?nearest(me.rotation.y,1.63):me
+      if(target)f.range=distance(f.root.position,target.position)
+    }
     if(strike[move]&&prev<.22&&f.u>=.22)sound('swing')
     if(strike[move]&&!f.spent&&prev>=strike[move]){
       f.spent=true
@@ -115,7 +126,7 @@ export function melee(me,scene,residents,clear,sound){
       if(local&&buffer?.until>=clock&&(buffer.move!=='block'||blocking))command(buffer.move,buffer.side)
       else if(local&&blocking)command('block')
       if(local)buffer=null
-      if(!local&&move==='down')f.age=8
+      if(!local&&move==='down'){f.alert=false;f.age=0}
     }
   }
   function tick(dt,yaw){
@@ -124,14 +135,19 @@ export function melee(me,scene,residents,clear,sound){
       self.weight=min(1,self.weight+dt*7)
       advance(self,dt)
       const target=nearest(yaw,2.1),face=target?bearing(p,target.position):yaw
+      if(target&&distance(p,target.position)<1.55&&clear((p.x+target.position.x)/2,(p.z+target.position.z)/2)){
+        // Square up on approach, but never counter until actually hit.
+        const f=opponent(target)
+        if(!f.alert)f.age=0
+      }
       if(!locked())me.rotation.y+=clamp(angle(me.rotation.y,face),-dt*13,dt*13)
     }else self.weight=max(0,self.weight-dt*6)
     for(const [root,f] of npcs){
       const q=root.position,d=distance(p,q)
-      if(!root.visible||d>9){root.combat=null;npcs.delete(root);continue}
+      if(!root.visible||d>74||root.parent?.visible===false||root.marketActor&&!market().includes(root)){root.combat=null;npcs.delete(root);continue}
       advance(f,dt)
-      const engaged=active&&d<2&&f.age<6&&root.name!=='Hava'
-      if(f.name==='guard'&&engaged&&(f.wait-=dt)<=0&&d<1.26&&self.name!=='down'){
+      const engaged=active&&d<2&&f.age<6
+      if(f.alert&&f.name==='guard'&&engaged&&(f.wait-=dt)<=0&&d<1.26&&self.name!=='down'){
         const move=['jab','cross','kick','block'][f.count++%4]
         play(f,d>1.06&&move!=='block'?'kick':move)
         f.wait=.49
@@ -147,7 +163,11 @@ export function melee(me,scene,residents,clear,sound){
       if(!root.combat)npcs.delete(root)
     }
   }
-  return {command,tick,cancel,
+  function react(root,down){
+    const f=opponent(root)
+    if(f.name!=='down')play(f,down?'down':'hit')
+  }
+  return {command,tick,cancel,react,
     toggle(){
       active=!active
       blocking=false;buffer=null

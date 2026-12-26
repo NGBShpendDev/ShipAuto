@@ -26,7 +26,19 @@ export function districts(scene, world) {
     if (city === 'Gumnshita') return { group: village }
     const data = city === 'Prishtina' ? await import('../../districts/prishtina/index.js')
                                         : await import('../../districts/gjlian/market/index.js')
-    const group = city==='Gjlian'?data.createDistrict(T,{human,initial,shapes}):data.createDistrict(T)
+    // The district owns paths, dialogue and props. Layer the same fitted
+    // human controller over its performances during a close encounter.
+    const patrons=[]
+    function patron(body,...args){
+      const person=human(body,...args),actor=body.parent
+      actor.marketActor=true
+      patrons.push(actor)
+      const motion=person.motion
+      person.motion=(dt,t,state)=>motion(dt,t,actor.combat?{...state,combat:actor.combat,speed:0}:state)
+      return person
+    }
+    const group = city==='Gjlian'?data.createDistrict(T,{human:patron,initial,shapes}):data.createDistrict(T)
+    group.patrons=patrons
     try { await group.ready }
     catch (error) { group.dispose(); throw error }
     if(city==='Gjlian'){
@@ -121,7 +133,9 @@ export function districts(scene, world) {
     previousObjective=objective
     if(name!=='Gjlian')return
     if(answer)root.respond()
+    for(const actor of root.patrons)if(actor.combat)actor.combatYaw=actor.rotation.y
     root.update(dt,focus)
+    for(const actor of root.patrons)if(actor.combat)actor.rotation.y=actor.combatYaw
     root.marketWeather(wet,night)
   }
   return {show, ground, blocked, radar, update, get root(){return root}, get name(){return name}}

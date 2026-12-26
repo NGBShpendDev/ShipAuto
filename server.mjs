@@ -127,7 +127,7 @@ ws.on('connection',(socket,req)=>{
    p.look=o.look
    p.revision++
   }else if(o.action==='shot'&&!p.space&&p.seat<0&&[1,2].includes(o.weapon)){
-   p.weapon=o.weapon;p.fire=(p.fire||0)+1
+   p.weapon=o.weapon;p.combat=null;p.fire=(p.fire||0)+1
   }else if(o.action==='impact'||o.action==='repair'){
    const v=Number.isInteger(o.vehicle)&&cars[o.vehicle]
    if(!v||Math.hypot(p.x-v.x,p.z-v.z)>6.5)return
@@ -165,7 +165,7 @@ ws.on('connection',(socket,req)=>{
     const c=o.combat
     p.combat=!weapon&&!p.space&&o.air===0&&['guard','jab','cross','block','kick','hit','dodge','down'].includes(c?.name)
      &&[c.u,c.weight].every(v=>Number.isFinite(v)&&v>=0&&v<=1)
-     ?{name:c.name,u:c.u,weight:c.weight,mirror:!!c.mirror}:null
+     ?{name:c.name,u:c.u,weight:c.weight,mirror:!!c.mirror,range:Number.isFinite(c.range)?Math.max(.5,Math.min(c.range,2)):undefined}:null
     const unit=v=>weapon&&Number.isFinite(v)?Math.max(0,Math.min(1,v)):0
     Object.assign(p,{weapon,x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,air:o.air,
      zoom:unit(o.zoom),loading:unit(o.loading),pitch:weapon&&Number.isFinite(o.pitch)?Math.max(-1.38,Math.min(1.38,o.pitch)):0})

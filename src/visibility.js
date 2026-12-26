@@ -48,6 +48,39 @@ function hidden(camera,p,rx,rz){
  return false
 }
 
+// Clip vegetation only when the entire wind-padded sphere is behind one
+// solid wall and inside all four edges as seen from the current eye.
+const screens=walls.map(({axis,at,center,len,y,top})=>{
+ const corner=(s,h)=>axis?new T.Vector3(center+s*len,h,at):new T.Vector3(at,h,center+s*len)
+ const corners=[corner(-1,y+.34),corner(1,y+.34),corner(1,top-.26),corner(-1,top-.26)]
+ const box=new T.Box3().setFromPoints(corners)
+ return {corners,box,mid:box.getCenter(new T.Vector3()),planes:corners.map(()=>new T.Plane()),axis,at}
+})
+const blockers=[]
+function projectWalls(eye,view){
+ blockers.length=0
+ for(const w of screens){
+  if(!view.intersectsBox(w.box))continue
+  const d=(w.axis?eye.z:eye.x)-w.at
+  if(Math.abs(d)<.3)continue
+  w.sign=Math.sign(d)
+  for(let i=0;i<4;i++){
+   const p=w.planes[i].setFromCoplanarPoints(eye,w.corners[i],w.corners[(i+1)%4])
+   if(p.distanceToPoint(w.mid)<0)p.negate()
+  }
+  blockers.push(w)
+ }
+}
+function screened({center:c,radius:r}){
+ next:for(let i=0;i<blockers.length;i++){
+  const w=blockers[i]
+  if(((w.axis?c.z:c.x)-w.at)*w.sign>=-r)continue
+  for(let j=0;j<4;j++)if(w.planes[j].distanceToPoint(c)<=r)continue next
+  return true
+ }
+ return false
+}
+
 // Geometry and tint stay together when partitioning an opaque batch. All
 // instances remain in the buffer for mirrors, photo mode and later passes.
 function swapRows(attribute,i,j){
@@ -84,9 +117,17 @@ function patch(mesh){
   depth.matrixAutoUpdate=false
   mesh.add(depth)
  }
- return {mesh,bounds,depth}
+ const foliage=!!(g.userData.groundCover||g.userData.tileSize)
+ return {mesh,bounds,depth,foliage,cache:g.userData.groundCover?new T.Matrix4():null}
 }
-function trim({mesh,bounds,depth},view,sunView,fall){
+function trim(tile,view,sunView,fall,village){
+ const {mesh,bounds,depth,foliage,cache}=tile
+ // Ground cover never casts shadows or enters the mirror. An identical
+ // view can reuse the partition without walking every grass tuft.
+ if(cache&&tile.kept!==undefined&&cache.equals(matrix)){
+  mesh.count=tile.kept
+  return
+ }
  let n=0,k=0,changed=false
  const shadow=fall&&depth&&sunView.intersectsSphere(mesh.boundingSphere)
  const data=mesh.instanceMatrix.array
@@ -97,7 +138,7 @@ function trim({mesh,bounds,depth},view,sunView,fall){
    for(let j=0;j<16;j++)dst[16*k+j]=data[16*i+j]
    k++
   }
-  if(!view.intersectsSphere(b))continue
+  if(!view.intersectsSphere(b)||village&&foliage&&screened(b))continue
   if(i!==n){
    bounds[i]=bounds[n];bounds[n]=b
    swapRows(mesh.instanceMatrix,i,n)
@@ -117,6 +158,7 @@ function trim({mesh,bounds,depth},view,sunView,fall){
   if(k)depth.instanceMatrix.needsUpdate=true
  }
  mesh.count=n
+ if(cache){cache.copy(matrix);tile.kept=n}
 }
 
 // The terrain and road are row-major grids. Clip only complete strips,
@@ -250,21 +292,31 @@ export function visibility(scene,sun,cars,people){
   return districts.get(root)
  }
  const identity=new T.Matrix4()
- function prepare(camera,shadow,root){
+ function prepare(camera,shadow,root,projection=camera.projectionMatrix){
   const village=!root||root.name==='Gumnshita'
   active=village?tiles:cityBatches(root)
   camera.updateMatrixWorld()
-  view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  view.setFromProjectionMatrix(matrix.multiplyMatrices(projection,camera.matrixWorldInverse))
   direction.subVectors(sun.target.position,sun.position).normalize()
   const fall=shadow?1/Math.max(.025,-direction.y):0
+  if(shadow){
+   sun.updateMatrixWorld()
+   sun.target.updateMatrixWorld()
+   sun.shadow.updateMatrices(sun)
+  }
+  const sunView=sun.shadow.getFrustum()
   function test(o,r,y,drop,car=false){
    if(!o.visible)return
    const p=o.position
    sphere.center.copy(p);sphere.center.y+=y;sphere.radius=r
    const flat=village?Math.abs(p.z)<23&&Math.abs(p.x)<28:Math.abs(p.x)<73&&Math.abs(p.z)<65
    const reach=(flat?drop:drop+10)*fall
-   if(outside(view,sphere,reach)){hide(o);return}
-   if(village&&car&&view.intersectsSphere(sphere)&&!o.cabin?.doors?.some(door=>Math.abs(door.rotation.y)>.02)){
+   if(!view.intersectsSphere(sphere)){
+    if(!shadow||!sunView.intersectsSphere(sphere)||outside(view,sphere,reach))hide(o)
+    else o.traverseVisible(shadowOnly)
+    return
+   }
+   if(village&&car&&!o.cabin?.doors?.some(door=>Math.abs(door.rotation.y)>.02)){
     const c=Math.abs(Math.cos(o.rotation.y)),s=Math.abs(Math.sin(o.rotation.y))
     if(hidden(camera,p,c*1.35+s*3.1,s*1.35+c*3.1)){
      if(!shadow)hide(o)
@@ -275,22 +327,21 @@ export function visibility(scene,sun,cars,people){
   if(village)for(const o of stock)test(o,2,.8,Math.max(2.3,o.position.y+1))
   for(const o of people.children)test(o,2,1,2.7)
   if(active.patrons)for(const o of active.patrons.children)test(o,1.7,1,2.45)
-  for(const o of scene.children)if(o.name.startsWith('Radio Ura · '))test(o,2,1,2.7)
+  // The radio booth and walkers share a name prefix. Hiding the booth
+  // removes a point light, forcing new shader variants as the camera turns.
+  for(const o of scene.children){
+   if(o.name.startsWith('Radio Ura · ')&&!o.children.some(child=>child.isLight))test(o,2,1,2.7)
+  }
   if(village)for(const o of cars)test(o,3.6,1,2.8,true)
   traffic??=scene.getObjectByName('Road traffic')
   if(traffic)for(const o of traffic.children)test(o,3.6,1,2.8,true)
-  if(shadow){
-   sun.updateMatrixWorld()
-   sun.target.updateMatrixWorld()
-   sun.shadow.updateMatrices(sun)
-  }
-  const sunView=sun.shadow.getFrustum()
+  if(village)projectWalls(camera.position,view)
   for(const tile of active){
    const o=tile.mesh
    if(!o.visible)continue
    if(!view.intersectsSphere(o.boundingSphere)&&
      !(shadow&&o.castShadow&&sunView.intersectsSphere(o.boundingSphere))){hide(o);continue}
-   trim(tile,view,sunView,fall)
+   trim(tile,view,sunView,fall,village)
    if(!o.count&&!tile.depth?.visible)hide(o)
   }
  }

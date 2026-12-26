@@ -71,9 +71,31 @@ The first-person rig uses articulated gloves. Press **V** while equipped to see 
 
 Run `node --test tests/weapon-motion.test.mjs` for joint contacts and recoil. The browser gameplay check is `node tests/weapons.cjs`. The village synchronization check is `node tests/room.mjs`.
 
+## Melee
+
+On foot, press **3** to square up, **K** or left click to punch, **J** for a front kick, hold **L** or right click to block, and tap **X** to evade. Hold **A** with **X** to step left. **0** lowers the guard. The stance takes priority over parked vehicle controls. Co-op peers see the stance and timed moves in village rooms. Encounters and damage are local to the player and NPCs.
+
+| Use | CMU trial | Frames at 60 Hz |
+| --- | --- | --- |
+| Guard | 143_23 | 0–18 |
+| Jab | 143_23 | 16–54 |
+| Cross | 143_23 | 54–92 |
+| Front kick | 144_05 | 142–222 |
+| High block | 144_07 | 45–115 |
+| Evade | 76_03 | 312–384 |
+| Recoil from boxing | 13_17 | 225–261 |
+| Backward fall | 90_18 | 28–110 |
+| Rise from the back | 140_08 | 48–326 |
+
+The hit response uses a recoil from the boxing performance timed to the incoming strike. No live impact is established for that recording. The fall and recovery come from two performers. Their supine poses overlap before the sit-up. Movement timing, step length, mirrored actions, contact tests and counters are game logic. Hava uses custom skin weights fitted to her scan. The right hand inside her pocket is reconstructed from the visible left hand when she raises her guard.
+
+The baker packs model-space rotations at 30 Hz into `combat.js`. Each row holds pelvis displacement followed by rotations for pelvis, thorax, head and six joints on each side. Values are scaled by 10,000. The runtime interpolates quaternions, adjusts for each rig's rest axes and limb lengths, and grounds the lowest support point. A close target shortens the step before the kick extends.
+
+Run `node --test tests/melee-motion.test.mjs` for character and encounter checks. Use `node tests/room.mjs` against a fresh local game server to check village pose synchronization.
+
 ## Rebuilding
 
-The game loads the baked tracks in `takes.js` locally. To regenerate them, collect the 24 files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
+The game loads the baked tracks in `takes.js` and `combat.js` locally. To regenerate them, collect the files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
 
 The baker evaluates the skeleton hierarchy, converts bone directions and angles to a common forward frame, filters marker jitter, removes drift and matches the ends of looping cuts. The output stores metres and radians in units of 0.0001. Left and right contacts align at 0 and 0.5 of each stride. The controller owns travel and turning. Each rig solves its own ankle positions from the sampled foot paths and the ground surface.
 
