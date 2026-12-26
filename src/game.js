@@ -17,6 +17,7 @@ import {feedback} from './home/feedback.js'
 import {bays,clearSpot,driveway,parkingSpot} from './home/parking.js'
 import {drivingHands,passage} from './driver.js'
 import {effect} from './foley.js'
+import {melee} from './melee.js'
 import {armory} from './weapons.js'
 import {beams,mirrors} from './cockpit.js'
 import * as T from 'three'
@@ -81,7 +82,9 @@ const me=actor(current(profiles))
 const damage=impacts(scene)
 const hands=drivingHands(),transition=passage(me)
 const guns=armory({scene,cast:w.cast,camera,map,garage,send,onPlate:bull=>{if(!preview)progress.plate(bull)}})
+const bout=melee(me.root,scene,w.people.group,(x,z)=>!blocked(x,z,.055,1,true)&&!touchesCar(garage,x,z,.055),effect)
 function equip(id,animate=false){
+ bout.cancel()
  eyeView=inspect=false
  if(id)transition.clear(riding)
  guns.equip(id,animate)
@@ -541,6 +544,20 @@ onkeydown=e=>{
  if(e.code==='KeyB'&&atCounter())return visit(atCounter())
  keys.add(e.code)
  if(ready()){
+  if(bout.locked)return
+  if(e.code==='Digit3'&&!air&&!transition.active){
+   if(!bout.active)equip(0)
+   return bout.toggle()
+  }
+  if(bout.active){
+   if(e.code==='KeyK')return bout.command('punch')
+   if(e.code==='KeyJ')return bout.command('kick')
+   if(e.code==='KeyL')return bout.command('block')
+   if(e.code==='KeyX')return bout.command('dodge',key('KeyA')?-1:1)
+   if(e.code==='KeyV'||e.code==='Space')return
+   if(e.code==='Digit0')return bout.toggle()
+   if(['KeyF','KeyO','KeyE'].includes(e.code))bout.cancel()
+  }
   if(['Digit1','Digit2','Digit0'].includes(e.code))return equip(Number(e.code.slice(-1)),true)
   if(guns.active){
    if(e.code==='KeyR')return guns.reload()
@@ -555,7 +572,8 @@ onkeydown=e=>{
  if(e.code==='KeyR'&&!story.active&&(!room||driver))recover()
  if(e.code==='Space'&&!riding&&!air){vy=jumpSpeed;air=.002}
 }
-onkeyup=e=>keys.delete(e.code);onblur=()=>{keys.clear();inspect=false;guns.release()}
+onkeyup=e=>{keys.delete(e.code);if(e.code==='KeyL')bout.command('release')}
+onblur=()=>{keys.clear();inspect=false;guns.release();bout.command('release')}
 canvas.oncontextmenu=e=>e.preventDefault()
 // Keep the original focus angle on each press. A wheel or trackpad lets
 // the player inspect details at the stall while holding the same button.
@@ -567,12 +585,17 @@ canvas.addEventListener('wheel',e=>{
  inspectionFov=clamp(inspectionFov+delta*.032,10,38)
 },{passive:false})
 canvas.onmousedown=e=>{
+ if(bout.active&&ready()){
+  if(e.button===0)bout.command('punch')
+  if(e.button===2)bout.command('block')
+  return
+ }
  if(eyeView&&ready()&&e.button===2){inspectionFov=24;inspect=true}
  if(!guns.active||!ready())return
  if(e.button===0)guns.trigger()
  if(e.button===2)guns.aim(true)
 }
-addEventListener('mouseup',e=>{if(e.button===2){inspect=false;guns.aim(false)}})
+addEventListener('mouseup',e=>{if(e.button===2){inspect=false;guns.aim(false);bout.command('release')}})
 menu.oncancel=e=>{e.preventDefault();menu.close()}
 canvas.onclick=()=>!playback.active&&canvas.requestPointerLock?.()?.catch(()=>{})
 document.addEventListener('pointerlockchange',()=>{if(!touring.active&&!playback.active&&!document.pointerLockElement&&!estate.active&&!menu.open&&!wardrobe.active&&!story.open&&!story.frozen)toggle()})
@@ -592,20 +615,24 @@ function clear(x,z,pad=0){
  return story.active?!vehicles.overlaps(x,z,r):!touchesCar(w.cars,x,z,r)
 }
 function walk(dt,forward,side){
- const mag=hypot(forward,side),target=mag?(key('ShiftLeft')||key('ShiftRight')?6.9:2.92)/mag:0
+ const mag=hypot(forward,side),target=mag?(bout.active?bout.speed:key('ShiftLeft')||key('ShiftRight')?6.9:2.92)/mag:0
  const x=side*cos(yaw)-forward*sin(yaw),z=-forward*cos(yaw)-side*sin(yaw)
  const intentYaw=mag?angle(me.root.rotation.y,Math.atan2(x,z)):0
  // Shorten the first step into a reversal, then push off the new support leg.
- const push=air?target:target*(.62+.38*cos(intentYaw))
+ const push=air||bout.active?target:target*(.62+.38*cos(intentYaw))
  const k=air?3:mag?10:14
  vel.x=damp(vel.x,x*push,k,dt)
  vel.z=damp(vel.z,z*push,k,dt)
+ if(bout.active&&!bout.speed){
+  vel.x=bout.slide*cos(yaw)
+  vel.z=-bout.slide*sin(yaw)
+ }
  const prevX=p.x,prevZ=p.z
  if(clear(p.x+vel.x*dt,p.z))p.x+=vel.x*dt
  if(clear(p.x,p.z+vel.z*dt))p.z+=vel.z*dt
  const motion=hypot(p.x-prevX,p.z-prevZ)/dt
  let turn=0
- if(mag||motion>.16){
+ if(!bout.active&&(mag||motion>.16)){
   const heading=motion>.16?angle(me.root.rotation.y,Math.atan2(p.x-prevX,p.z-prevZ)):intentYaw
   const steerTo=mag&&abs(intentYaw)>1.7?intentYaw:heading
   turn=clamp(steerTo*15,-10,10)
@@ -620,7 +647,7 @@ function walk(dt,forward,side){
   me.root.rotation.y=yaw+PI
   turn=0
  }
- const contactNow=guns.move(me,dt,simTime,{speed:motion,turnRate:turn,headingError:guns.active?0:intentYaw,intentYaw:guns.active?0:clamp(intentYaw,-1.3,1.3),floor:ground,vertical:vy,airborne:air>0,clearance:air},pitch)
+ const contactNow=guns.move(me,dt,simTime,{speed:motion,combat:bout.pose,turnRate:turn,headingError:guns.active||bout.active?0:intentYaw,intentYaw:guns.active||bout.active?0:clamp(intentYaw,-1.3,1.3),floor:ground,vertical:vy,airborne:air>0,clearance:air},pitch)
  if(contactNow)street.steps.contact(p,me.root.rotation.y,motion,map,simTime)
  if(contactNow)footstep(abs(p.x-road(p.z))>4.3&&(p.z>9||p.z< -16||p.x>15))
 }
@@ -807,7 +834,7 @@ function hud(){
   dash.style.setProperty('--revs',clamp((d?.rpm||0)/7000,0,1))
  }
  $('location').textContent=map.name!=='Gumnshita'?map.name:p.z< -72?'Ridge · Kodra':abs(p.x-road(p.z))<4?'Road · Rruga':p.x>15?(p.z<0?'Fadil’s · Te Fadili':'Pasture · Kullota'):'Yard · Oborri'
- $('tips').innerHTML=riding?'<kbd>Shift</kbd> Drift &nbsp; <kbd>V</kbd> View &nbsp; <kbd>O</kbd> Doors &nbsp; <kbd>L</kbd> Lights &nbsp; <kbd>Z</kbd> <kbd>X</kbd> Signal &nbsp; <kbd>J</kbd> Hazards &nbsp; <kbd>F</kbd> Exit':eyeView?'<kbd>RMB</kbd> Focus &nbsp; <kbd>Wheel</kbd> Zoom &nbsp; <kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>E</kbd> Interact':'<kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>1</kbd> <kbd>2</kbd> Weapons &nbsp; <kbd>E</kbd> Interact &nbsp; <kbd>C</kbd> Wardrobe &nbsp; <kbd>Esc</kbd> Menu'
+ $('tips').innerHTML=riding?'<kbd>Shift</kbd> Drift &nbsp; <kbd>V</kbd> View &nbsp; <kbd>O</kbd> Doors &nbsp; <kbd>L</kbd> Lights &nbsp; <kbd>Z</kbd> <kbd>X</kbd> Signal &nbsp; <kbd>J</kbd> Hazards &nbsp; <kbd>F</kbd> Exit':eyeView?'<kbd>RMB</kbd> Focus &nbsp; <kbd>Wheel</kbd> Zoom &nbsp; <kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>E</kbd> Interact':'<kbd>V</kbd> View &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>1</kbd> <kbd>2</kbd> Weapons &nbsp; <kbd>3</kbd> Melee &nbsp; <kbd>E</kbd> Interact &nbsp; <kbd>C</kbd> Wardrobe &nbsp; <kbd>Esc</kbd> Menu'
  const nearby=nearest(w.cars,p)
  $('prompt').innerHTML=near()?'<kbd>E</kbd> &nbsp; '+['Take keys','Talk to Fadil','Call the dog','Check in','Park'][step]:riding?'':nearby>=0?'<kbd>F</kbd> &nbsp; Enter '+w.cars[nearby].spec.name+' &nbsp; <kbd>O</kbd> Doors &nbsp; <kbd>L</kbd> Lights':''
  if(session){
@@ -827,6 +854,7 @@ function hud(){
   $('tips').innerHTML='<kbd>H</kbd> Home & friends &nbsp; <kbd>F</kbd> '+(riding?'Exit vehicle':visiting()?'Ride along':'Enter vehicle')
  }
  if(!riding&&nearby>=0&&locked(w.cars[nearby])&&!near())$('prompt').textContent='F · Ride along in '+w.cars[nearby].spec.name
+ if(bout.active)$('tips').innerHTML='<kbd>LMB / K</kbd> Punch &nbsp; <kbd>J</kbd> Kick &nbsp; <kbd>RMB / L</kbd> Block &nbsp; <kbd>A / D + X</kbd> Dodge &nbsp; <kbd>0</kbd> Relax'
  if(guns.active){
   $('tips').innerHTML='<kbd>RMB</kbd> Aim &nbsp; <kbd>LMB</kbd> Fire &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>V</kbd> View &nbsp; <kbd>0</kbd> Holster'
   if(atShop())$('prompt').innerHTML='<kbd>B</kbd> Refill ammunition'
@@ -928,6 +956,8 @@ function simulate(dt){
   if(story.active)vehicles.tick(dt)
   commuters.tick(dt,simTime,p,riding,wet)
   if(!story.frozen){
+   if(bout.active&&!ready())bout.cancel()
+   bout.tick(dt,yaw+PI)
    if(riding)drive(dt,f,s);else walk(dt,f,s)
    touring.tick(dt)
   }
@@ -1015,7 +1045,7 @@ window.ship={me,p,get traffic(){return commuters.flow},cars:w.cars,get car(){ret
  trafficShared:commuters.shared,trafficStop:roadStop,smoke,rpm:car.cabin.drive?.rpm,gear:car.cabin.drive?.gear,slide:car.cabin.drive?.slide,
  social,auto:playback.active,rate:playback.rate, xp:progress.state.xp,level:progress.rank.level,tier:progress.rank.tier,
  life:{...life.day,news:life.news,projects:story.state?.radio?.support?.length||0},tour:touring.stats,radio:story.book?.progress,bumps,completed:(story.state?.quest.completed.length??0)+(story.state?.radio?.chapter??0),finished:playback?.finished,campaign:story.active,district:map.name,objective:story.state?.quest.active?.objective.id,
- epoch:story.state?.epoch,vehicle:story.self?.vehicle??(riding?car.spec.id:null),frames,step,riding,driver,speed,seat,cockpit,eyeView,night,transition:transition.phase,damage:car.cabin.damage,signal:car.cabin.signal,weapon:guns.stats,joints:me.joints,peers:peers.size,simTime,air,yaw,wet}}}
+ epoch:story.state?.epoch,vehicle:story.self?.vehicle??(riding?car.spec.id:null),frames,step,riding,driver,speed,seat,cockpit,eyeView,night,transition:transition.phase,damage:car.cabin.damage,signal:car.cabin.signal,weapon:guns.stats,melee:bout.stats,joints:me.joints,peers:peers.size,simTime,air,yaw,wet}}}
 const interfaceUI=gameInterface({progress,resize,story,touring,toggle,preview,step:()=>step,shared:()=>!!room||story.state?.mode==='private',indoor:inHouse})
 frame(last+16)
 
@@ -1230,7 +1260,7 @@ function network(dt){
   lastRoadPose=simTime
  }
  if(room&&simTime-lastPose>.047){
-  send({action:'move',stop:roadStop,weapon:guns.active,zoom:guns.zoom,loading:guns.loading,pitch,steer,braking:car.cabin.braking,x:p.x,z:p.z,yaw:riding?car.rotation.y:guns.active?yaw+PI:me.root.rotation.y,speed:riding?speed:vel.length(),air})
+  send({action:'move',stop:roadStop,combat:bout.pose,weapon:guns.active,zoom:guns.zoom,loading:guns.loading,pitch,steer,braking:car.cabin.braking,x:p.x,z:p.z,yaw:riding?car.rotation.y:guns.active?yaw+PI:me.root.rotation.y,speed:riding?speed:vel.length(),air})
   lastPose=simTime
  }
  for(const a of peers.values()){
@@ -1250,7 +1280,7 @@ function network(dt){
   const turnRate=headingError*(1-Math.exp(-dt*14))/dt
   a.root.rotation.y+=turnRate*dt
   if(target||a.passage?.active){a.weaponRig?.(null);a.gesture=null;continue}
-  guns.move(a,dt,simTime,{speed:g.speed,turnRate,headingError,airborne:g.air>0,clearance:Math.max(0,a.root.position.y-ground(a.root.position.x,a.root.position.z)),floor:ground},0,g)
+  guns.move(a,dt,simTime,{speed:g.speed,combat:g.combat,turnRate,headingError,airborne:g.air>0,clearance:Math.max(0,a.root.position.y-ground(a.root.position.x,a.root.position.z)),floor:ground},0,g)
  }
 }
 $('share').onclick=async()=>{

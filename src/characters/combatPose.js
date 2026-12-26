@@ -103,3 +103,15 @@ export function combatRig(model,b){
     for(const {bone,leg,original} of links)bone.quaternion.slerp(original,1-(leg?legs:weight))
   }
 }
+
+// Hava's scan has no joints below the waist or beyond the shoulders.
+const reaction=frame()
+export function scanReaction({name,u,weight,mirror},waist,chest,head){
+  if(name!=='hit')return
+  const q=reaction.read('hit',u,mirror).q[1]
+  const amount=weight*smoothstep(u,0,.3)*(1-smoothstep(u,.68,1))
+  const pitch=2*q.x*amount
+  waist.add(.4*pitch,0,0)
+  chest.add(.6*pitch,q.y*amount,q.z*amount)
+  head.add(-.3*pitch,0,0)
+}

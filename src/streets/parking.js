@@ -11,7 +11,8 @@ export function trimParked(g,sites){
   const a=idx.getX(j),b=idx.getX(j+1),c=idx.getX(j+2)
   const x=(p.getX(a)+p.getX(b)+p.getX(c))/3
   const z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3
-  if(p.getY(a)>.21&&p.getY(a)<1.7&&sites.some(v=>Math.abs(v.x-x)<1.18&&Math.abs(v.z-z)<2.32))continue
+  const top=Math.max(p.getY(a),p.getY(b),p.getY(c))
+  if(top>.02&&top<1.7&&sites.some(v=>Math.abs(v.x-x)<1.18&&Math.abs(v.z-z)<2.32))continue
   keep.push(a,b,c)
  }
  if(keep.length<idx.count)g.setIndex(keep)

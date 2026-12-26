@@ -21,9 +21,9 @@ if(out)fs.mkdirSync(out,{recursive:true})
    while(ship.stats.frames<n+12)await new Promise(requestAnimationFrame)
   })
   await place(x,z)
-  const state=await page.evaluate(()=>({view:ship.stats.eyeView,night:ship.stats.night}))
+  const state=await page.evaluate(()=>({view:ship.stats.eyeView}))
   for(let i=0;i<4&&night!==await page.evaluate(()=>ship.stats.night);i++){await key('n');await page.waitForTimeout(350)}
-  if(await page.evaluate(()=>ship.stats.wet)!==wet)await key('t')
+  for(let i=0;i<4&&wet!==await page.evaluate(()=>ship.stats.wet);i++){await key('t');await page.waitForTimeout(150)}
   if(state.view)await key('v')
   for(let i=0;i<4&&!await page.evaluate(()=>ship.stats.eyeView);i++){await key('v');await page.waitForTimeout(200)}
   await page.evaluate(([yaw,pitch])=>{
@@ -35,10 +35,11 @@ if(out)fs.mkdirSync(out,{recursive:true})
   await page.waitForFunction(([n,w])=>ship.stats.night===n&&ship.stats.wet===w&&ship.stats.eyeView,[night,wet],{timeout:8000})
   report[name]=await page.evaluate(async()=>{
    const {renderer:r}=ship,frames=[],calls=[],tris=[]
-   const start=ship.stats.simTime
+   const start=ship.stats.simTime,limit=performance.now()+20000
    let now=performance.now()
    while(frames.length<16){
     const then=await new Promise(requestAnimationFrame)
+    if(performance.now()>limit)throw Error('Simulation paused during capture')
     if(ship.stats.simTime-start>1.2){
      frames.push(then-now);calls.push(r.info.render.calls);tris.push(r.info.render.triangles)
     }
@@ -47,6 +48,7 @@ if(out)fs.mkdirSync(out,{recursive:true})
    const med=a=>a.sort((x,y)=>x-y)[a.length>>1]
    return {panes:ship.scene.getObjectByName(ship.stats.district)?.userData.streetPanes,ms:+med(frames).toFixed(1),calls:med(calls),triangles:med(tris)}
   })
+  if(!['village','courtyard'].includes(name))assert(report[name].panes>1000,'No city window batches')
   if(out)await page.screenshot({path:out+'/'+name+'.jpg',quality:94})
   console.log(name,report[name])
   if(reel&&['village','after-dark','cafe','square','boulevard'].includes(name)){

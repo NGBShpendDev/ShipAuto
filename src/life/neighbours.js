@@ -16,6 +16,7 @@ export function walkers(scene,map,occupied){
   const [preset,options]=people[index],look=initial('human')
   applyPreset(look,preset)
   const person=actor(scene,null,Object.assign(look,options))
+  person.root.pedestrian=true
   person.root.name='Radio Ura · '+preset
   contact(person.root,1.03,.75,.6)
   return {...person,timer:0}
@@ -37,6 +38,10 @@ export function walkers(scene,map,occupied){
     a.city=map.name;a.index=i===2?0:1;a.step=1;a.timer=i*1.6
     const [x,z]=route[a.index]
     q.set(x,map.ground(x,z),z)
+   }
+   if(a.root.combat){
+    a.motion(dt,t,{speed:0,combat:a.root.combat,floor:map.ground})
+    continue
    }
    const shelter=day.wet||day.open||visits.length>i
    if(day.wet&&a.index<last)a.step=1

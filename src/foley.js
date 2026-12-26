@@ -61,7 +61,10 @@ export function effect(kind,level=1){
   g.gain.exponentialRampToValueAtTime(.0001,start+duration)
   s.stop(start+duration+.01);s.onended=()=>g.disconnect()
  }
- if(kind==='xp'){transient(790,1560,.15,.18)}
+ if(kind==='swing'){transient(780,0,.29,.17)}
+ else if(kind==='strike'){transient(154,49,.71,.19);transient(630,0,.72,.15);transient(2400,0,.32,.064)}
+ else if(kind==='parry'){transient(217,103,.42,.09);transient(1480,0,.77,.105)}
+ else if(kind==='xp'){transient(790,1560,.15,.18)}
  else if(kind==='rank'){transient(220,1160,.27,.54);transient(5800,0,.15,.34)}
  else if(kind==='tick'){
   transient(1360,510,.11,.05);transient(2300,0,.13,.043)

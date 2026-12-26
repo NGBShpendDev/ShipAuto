@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {combatRig,residentBones,scanReaction} from './combatPose.js'
 import {Rig} from '../../assets/openape/art/hero/rig.js'
 import {apeMotion,locomotion} from './locomotion.js'
 import {actor} from './actor.js'
@@ -56,6 +57,10 @@ export function rigHava(root){
 // Layer attention over the authored clips. Restore the previous mixer output
 // first, including joints with constant or missing animation tracks.
 export function residentMotion({root,animations},seed){
+  const bones=residentBones(root)
+  const fight=bones.pelvis?combatRig(root,bones):null
+  const saved=Object.values(bones).filter(Boolean).map(b=>({b,q:new T.Quaternion(),p:new T.Vector3()}))
+  let restore=false
   const mixer=new T.AnimationMixer(root),sample=locomotion(seed)
   const idle=animations[0]&&mixer.clipAction(animations[0]).play()
   if(idle){idle.time=seed%animations[0].duration;mixer.update(0)}
@@ -73,7 +78,11 @@ export function residentMotion({root,animations},seed){
     }})
   }
   let near=false,cooldown=0,age=10,count=0,gesture,attention=0
-  return (dt,t,{distance,look})=>{
+  return (dt,t,{distance,look,combat})=>{
+    if(restore){
+      for(const {b,q,p} of saved){b.position.copy(p);b.quaternion.copy(q)}
+      restore=false
+    }
     for(const {b,base} of layers)b.quaternion.copy(base)
     cooldown-=dt
     age+=dt
@@ -117,6 +126,11 @@ export function residentMotion({root,animations},seed){
     head.add((nod+.68*(f.nod+.04))*weight,.68*f.gaze*weight,.62*f.tilt*weight)
     left.add(0,-weight*f.limbs[0].glide,weight*f.limbs[0].shrug)
     right.add(0,weight*f.limbs[1].glide,-weight*f.limbs[1].shrug)
+    if(combat&&fight){
+      for(const {b,q,p} of saved){p.copy(b.position);q.copy(b.quaternion)}
+      restore=true
+      fight(combat,t)
+    }else if(combat)scanReaction(combat,waist,chest,head)
   }
 }
 
@@ -207,6 +221,10 @@ export function residents(scene,models,cars){
       const dx=focus.x-p.x,dz=focus.z-p.z,distance=hypot(dx,dz)
       root.visible=distance<74
       if(!root.visible)continue
+      if(root.combat){
+        motion(dt,t,{speed:0,distance,floor,combat:root.combat})
+        continue
+      }
       let speed=0,turnRate=0,headingError=0
       if(end){
         if(!npc.walking&&distance>3.6&&(npc.wait-=dt)<=0)npc.walking=true

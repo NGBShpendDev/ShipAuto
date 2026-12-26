@@ -151,7 +151,7 @@ ws.on('connection',(socket,req)=>{
    const id=o.vehicle??0, car=Number.isInteger(id)&&cars[id]
    if(!car||Math.hypot(p.x-car.x,p.z-car.z)>=4.2)return
    p.seat=(locked(car)?[1,2,3]:[0,1,2,3]).find(i=>![...r.players.values()].some(v=>v.space===p.space&&v.vehicle===id&&v.seat===i))??-1
-   if(p.seat>=0){p.vehicle=id;p.weapon=0;p.x=car.x;p.z=car.z}
+   if(p.seat>=0){p.vehicle=id;p.weapon=0;p.combat=null;p.x=car.x;p.z=car.z}
   }else if(o.action==='exit')r.homes.leaveSeat(p)
   else if(o.action==='step'&&!p.space&&!campaign&&o.step===r.step+1&&r.step<jobs.length){
    const j=jobs[r.step]
@@ -162,6 +162,10 @@ ws.on('connection',(socket,req)=>{
    if(![o.x,o.z,o.yaw,o.speed,o.air].every(v=>Number.isFinite(v)&&Math.abs(v)<10000))return
    if(p.seat<0){
     const weapon=!p.space&&[1,2].includes(o.weapon)?o.weapon:0
+    const c=o.combat
+    p.combat=!weapon&&!p.space&&o.air===0&&['guard','jab','cross','block','kick','hit','dodge','down'].includes(c?.name)
+     &&[c.u,c.weight].every(v=>Number.isFinite(v)&&v>=0&&v<=1)
+     ?{name:c.name,u:c.u,weight:c.weight,mirror:!!c.mirror}:null
     const unit=v=>weapon&&Number.isFinite(v)?Math.max(0,Math.min(1,v)):0
     Object.assign(p,{weapon,x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,air:o.air,
      zoom:unit(o.zoom),loading:unit(o.loading),pitch:weapon&&Number.isFinite(o.pitch)?Math.max(-1.38,Math.min(1.38,o.pitch)):0})
