@@ -45,7 +45,7 @@ edit('index.html', [/<div id="invite">.*?<\/div>/,'<div id="invite">Solo edition
   ['<button id="share"','<button id="share" style="display:none"'],['Campaign &amp; co-op','Solo campaign'])
 for (const module of ['world','village','campaign','radio-world','radio','protocol']) {
   const source = readFileSync('services/campaign/src/'+module+'.ts','utf8')
-  write('radio/adapter/'+module+'.js',stripTypeScriptTypes(source,{mode:'transform'}).replaceAll(".ts'",".js'"))
+  write('radio/adapter/'+module+'.js',stripTypeScriptTypes(source).replaceAll(".ts'",".js'"))
 }
 write('radio/adapter/client.js',readFileSync('tools/web/solo.js'))
 if (existsSync(dest('assets/openape'))) throw Error('Private assets found')
