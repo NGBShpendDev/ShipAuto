@@ -212,7 +212,7 @@ export interface Host extends Point {
   offers:[string,string]
   replies:[[string,string],[string,string]]
 }
-const notes=['memory0','memory1','memory2','memory3']
+const notes=['memory0','memory1','memory2','memory3','folio']
 const wheels=['freight0','freight1','parking0','parking1','pace0','show']
 function host(name:string,district:District,x:number,z:number,location:string,work:string[],invitation:Host['invitation'],offers:Host['offers'],replies:Host['replies']):Host{
   const prefix=district===J?'J':district[0]!

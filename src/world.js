@@ -337,6 +337,7 @@ export async function world(scene,renderer,low,onLoad){
  const stock=herd(animals.scene,scene,rnd)
  const meadow=wildlife(scene,fauna.scene,postTops)
  const weather=sky.material.uniforms
+ weather.groundLevel={value:0}
  const culling=visibility(scene,sun,cars,cast.people.group)
  const receivers=surfaces.filter(o=>o.material===mats.road||o.material===mats.court)
  const pool=puddleView(renderer,scene,low,weather.rain,surfaces,culling,receivers)
@@ -353,6 +354,7 @@ export async function world(scene,renderer,low,onLoad){
   weather.drift.value=t*.00027
   const x=Math.round(focus.x*8)/8,z=Math.round(focus.z*8)/8
   sun.target.position.set(x,floor(x,z),z);sun.position.copy(sun.target.position).add(sunOffset)
+  weather.groundLevel.value=sun.target.position.y
   cast.people.update(t,dt,focus,floor);detail.update(t,weather.rain.value);breeze.value=t;stock(t,dt,focus)
   meadow(t,dt,focus,wet>.5,night>.5)
   const a=sky.material.uniforms.rain

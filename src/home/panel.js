@@ -208,7 +208,7 @@ export function estatePanel(game){
    dialog.close()
    return action==='return'?game.home():game.customize()
   }
-  if(tabs.includes(action)){tab=action;started=performance.now()}
+  if(tabs.includes(action)){tab=action;started=performance.now();if(tab==='Work')page='jobs'}
   if(action==='car')car=i
   if(action==='customPaint'){
    editing=true;render()

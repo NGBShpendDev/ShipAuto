@@ -1,4 +1,5 @@
 import {restoreTour,finish,badges} from '../touring/passport.js'
+import {fieldSites,countShots} from '../field/atlas.js'
 import {stories} from '../life/stories.js'
 import {fleet} from '../fleet.js'
 
@@ -63,12 +64,17 @@ function restore(data,wallet){
   credits[track]=Array.isArray(ids)?[...new Set(ids.filter(i=>Number.isInteger(i)&&i>=0&&i<max))]:
     Array.from({length:count(data?.[track],max)},(_,i)=>i)
  }
+ const surveys={}
+ for(const {id} of fieldSites){
+  const best=data?.surveys?.[id]
+  if(Number.isInteger(best)&&best>0&&best<=100)surveys[id]=best
+ }
  const recordings={}
  for(const {id} of stories){
   const best=data?.recordings?.[id]
   if(Number.isInteger(best)&&best>0&&best<=100)recordings[id]=best
  }
- return {xp,bays,distance,finishes,recordings,training,tour:restoreTour(data?.tour),spawn:count(data?.spawn,Math.min(2,tier-1)),color:tier>=4?count(data?.color,3):0,
+ return {xp,bays,distance,finishes,surveys,recordings,training,tour:restoreTour(data?.tour),spawn:count(data?.spawn,Math.min(2,tier-1)),color:tier>=4?count(data?.color,3):0,
   nightShows:Object.fromEntries(['Gumnshita','Prishtina','Gjlian'].map(c=>[c,count(data?.nightShows?.[c],100)])),
   series:Array.isArray(data?.series)?data.series.filter(id=>typeof id==='string'):[],
   credits,village:credits.village.length,campaign:credits.campaign.length,
@@ -187,6 +193,16 @@ export function career({storage,step=0,onReward=()=>{}}){
   award(b.name,100)
   return true
  }
+ function survey(id,score){
+  const site=fieldSites.find(s=>s.id===id)
+  if(!site||!Number.isInteger(score)||score>100||score<1||score<=(state.surveys[id]||0))return false
+  const first=!state.surveys[id]
+  state.surveys[id]=score
+  if(!first){save();return false}
+  const complete=countShots(state.surveys,site.city)===3
+  award(complete?site.city+' portfolio':site.title,complete?180:80)
+  return complete?'folio':'photo'
+ }
  function recordStreet(id,score){
   const story=stories.find(s=>s.id===id)
   if(!story||!Number.isInteger(score)||score<1||score>100||score<=(state.recordings[id]||0))return false
@@ -204,6 +220,6 @@ export function career({storage,step=0,onReward=()=>{}}){
   else save()
   return first
  }
- return {state,radio,winSeries,recordStreet,recordShow,save,claimTour,completeTour,get saved(){return saved},get rank(){return rank(state.xp,storage?.wallet?.property)},get trip(){return Math.floor(trip)},
+ return {state,radio,winSeries,survey,recordStreet,recordShow,save,claimTour,completeTour,get saved(){return saved},get rank(){return rank(state.xp,storage?.wallet?.property)},get trip(){return Math.floor(trip)},
   train,points,restRate,mileageXP,plateXP,drive,park,plate,rest,progress,resetTrip(){trip=0}}
 }

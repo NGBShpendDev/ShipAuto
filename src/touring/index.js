@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {attempt,distance,events,medal,types} from './events.js'
+import {survey} from '../field/camera.js'
+import {fieldSites} from '../field/atlas.js'
 import {stories,assignment,streetRun} from '../life/stories.js'
 import {signs as activitySign} from '../phase4/markers.js'
 import {front} from '../life/calendar.js'
@@ -25,7 +27,7 @@ function groundMark(game){
   if(!q)return
   bay.visible=e?.type==='parking';ring.visible=!bay.visible
   group.rotation.y=e?.yaw||0
-  ring.scale.setScalar(!e||e.type==='memory'||e.type==='street'&&!q.motor?1.45:4.8)
+  ring.scale.setScalar(!e||e.type==='field'||e.type==='memory'||e.type==='street'&&!q.motor?1.45:4.8)
   group.position.set(q.x,game.map.ground(q.x,q.z)+.13,q.z)
   const slope=(z)=>game.map.ground(q.x+Math.sin(group.rotation.y)*z,q.z+Math.cos(group.rotation.y)*z)
   bay.rotation.x=-Math.atan((slope(3)-slope(-3))/6)
@@ -36,6 +38,7 @@ function groundMark(game){
 
 export function touring(game){
  const {map,career,p,story}=game
+ const lens=survey(game)
  const hint=document.getElementById('tourHint'),chip=document.getElementById('tourChip')
  const mapButton=document.getElementById('openMap')
  const meter=document.createElement('div')
@@ -75,6 +78,7 @@ export function touring(game){
  applyPrefs()
  const target=()=>run?.target||pin
  function clear(){
+  lens.close()
   destination=run=pin=null;status='';mark.focus(null);level(null)
  }
  function track(item){
@@ -86,6 +90,9 @@ export function touring(game){
    // Keep the desired stop separate from the current district's exit.
    destination=item
    pin={...story.gate,title:item.city+' · '+item.title,label:'Stop at the gate and press E for '+item.city}
+  }else if(item.event?.type==='field'){
+   const event=item.event
+   run={event,index:0,target:event.stops[0],advance:(p,dt,press)=>lens.advance(event,p,press)}
   }else if(item.event?.type==='street')run=streetRun(assignment(item.event,story.state?.radio,game.life.day))
   else if(item.event)run=attempt(item.event)
   else pin=item
@@ -93,7 +100,8 @@ export function touring(game){
  }
  function nearby(){
   return events.find(e=>e.city===map.name&&e.type==='memory'&&!career.state.tour.best[e.id]&&distance(e.stops[0],p)<2.9)||
-    stories.find(e=>e.city===map.name&&!career.state.recordings[e.id]&&distance(e.stops[0],p)<(e.stops[0].motor?5:2.7))
+    stories.find(e=>e.city===map.name&&!career.state.recordings[e.id]&&distance(e.stops[0],p)<(e.stops[0].motor?5:2.7))||
+    fieldSites.find(e=>e.city===map.name&&!career.state.surveys[e.id]&&distance(e,p)<2.35)
  }
  function tick(dt,press=false){
   if(game.disabled()||target()&&scope!==game.scope()){
@@ -158,17 +166,20 @@ export function touring(game){
   else world()
  }
  function beforeRender(){
-  if(!snapshot)return
+  lens.update(game.pose().now,run?.event.type==='field'?run.event:null)
+  if(!snapshot&&!lens.active)return
   mark.group.visible=false
   mic.sprite.visible=false
   signs=game.scene.getObjectByName('Radio Ura · activities')
   if(signs){wasVisible=signs.visible;signs.visible=false}
  }
  function afterRender(canvas){
-  if(!snapshot)return
-  snapshot=false
+  if(!snapshot&&!lens.active)return
   if(signs)signs.visible=wasVisible
   mark.group.visible=!!target()
+  if(lens.shoot(canvas))clear()
+  if(!snapshot)return
+  snapshot=false
   if(!game.busy()&&!game.disabled())panel.open(canvas,requestedPage)
  }
  function hud(job,shop){
@@ -181,7 +192,7 @@ export function touring(game){
   const pad=document.body.classList.contains('usingPad')
   const caption=context?(pad?context.text.replace(/^Enter/,'↓'):context.text):close?(pad?'↓':'Y')+'  ·  '+close.title:pad?'Create · Map':'Tab · World map'
   if(chip.textContent!==caption)chip.textContent=caption
-  const need=q&&e&&e.type!=='memory'&&(e.type!=='street'||q.motor)&&game.needsKeys()&&!game.pose().car
+  const need=q&&e&&e.type!=='field'&&e.type!=='memory'&&(e.type!=='street'||q.motor)&&game.needsKeys()&&!game.pose().car
   const dest=need?{x:-4,z:-8.06}:q||shop||(job&&{x:job[2],z:job[3]})
   const pose=game.pose()
   if(!panel.dialog.open)nav.update(p,prefs.guidance&&dest,map.name,pose.riding,pose.now)
@@ -190,14 +201,15 @@ export function touring(game){
   if(destination)return {title:q.title,job:['District travel',pin.label,q.x,q.z]}
   if(need)return {title:e.title,job:['Collect the keys','E  ·  Take the keys from the kulla table',dest.x,dest.z]}
   if(!q)return
-  const subtitle=e?(e.type==='street'?e.host:types[e.type])+'  ·  '+(run.index+1)+' / '+e.stops.length:'Custom waypoint'
+  const subtitle=e?(e.type==='street'?e.host:e.type==='field'?'Field journal':types[e.type])+'  ·  '+(run.index+1)+' / '+e.stops.length:'Custom waypoint'
   return {title:e?.title||q.title,job:[subtitle,status||q.label||'I  ·  End detour',q.x,q.z]}
  }
- return {request,world,hud,clear,tick,beforeRender,afterRender,
+ return {lens,request,world,hud,clear,tick,beforeRender,afterRender,
   radar(ctx){if(!game.disabled())nav.draw(ctx,p,colors[prefs.tint],4)},
   get active(){return panel.dialog.open},
-  get stats(){return {id:run?.event.id,step:run?.index,title:pin?.title,recordings:{...career.state.recordings},meter:run?.meter?.value,completed:Object.keys(career.state.tour.best).length}},
+  get stats(){return {lens:lens.status,surveys:career.state.surveys,id:run?.event.id,step:run?.index,title:pin?.title,recordings:{...career.state.recordings},meter:run?.meter?.value,completed:Object.keys(career.state.tour.best).length}},
   key(e){
+   if(lens.key(e.code)){e.preventDefault?.();return true}
    if(panel.dialog.open){
     if(e.target.type==='search')return true
     if(e.code==='KeyI'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)panel.dialog.close()

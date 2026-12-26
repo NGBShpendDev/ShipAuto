@@ -1,3 +1,4 @@
+import {optical,shafts,opticalUniforms} from './field/optical.js'
 import {mirrorTiming} from './streets/mirrorTiming.js'
 import * as T from 'three'
 
@@ -29,13 +30,14 @@ export function prepareSurfaces(root){
 
 // Keep bright spill spatially stable as the camera moves. Every 4x4 block
 // contributes to a soft highlight threshold before the wider tent filter.
-function scatter(source){
+function scatter(source,sun){
  const targets=[4,8].map(()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}))
  const layers=targets.map((target,i)=>new T.ShaderMaterial({
   toneMapped:false,depthTest:false,depthWrite:false,
-  uniforms:{blurStep:{value:new T.Vector2()},image:{value:i?targets[0].texture:source.texture}},
+  uniforms:{sunScreen:{value:sun},skyDepth:{value:source.depthTexture},blurStep:{value:new T.Vector2()},image:{value:i?targets[0].texture:source.texture}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`varying vec2 v;uniform vec2 blurStep;uniform sampler2D image;
+   ${i?shafts:''}
    vec3 tap(vec2 offset){
     vec3 rgb=texture2D(image,v+offset*blurStep).rgb;
     ${i?'return rgb;':`float hi=max(rgb.r,max(rgb.g,rgb.b));
@@ -45,7 +47,7 @@ function scatter(source){
     vec3 a=tap(vec2(-1.,-1.))+tap(vec2(1.,-1.))+tap(vec2(-1.,1.))+tap(vec2(1.,1.));
     ${i?`a+=tap(vec2(0.,0.))*4.;
     a+=(tap(vec2(-1.,0.))+tap(vec2(1.,0.))+tap(vec2(0.,-1.))+tap(vec2(0.,1.)))*2.;
-    gl_FragColor=vec4(a*.0625,1.);`:'gl_FragColor=vec4(a*.25,1.);'}
+    gl_FragColor=vec4(a*.0625,scatterSky());`:'gl_FragColor=vec4(a*.25,1.);'}
    }`
  }))
  return {texture:targets[1].texture,draw(renderer,scene,camera,quad){
@@ -70,10 +72,10 @@ export function cameraPass(renderer,low){
  const target=new T.WebGLRenderTarget(1,1,{
   type:T.HalfFloatType,samples:2,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
  })
- const bloom=scatter(target)
+ const optics=opticalUniforms(),bloom=scatter(target,optics.sun)
  const scene2=new T.Scene(),cam2=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={
-  softLight:{value:bloom.texture},radiance:{value:target.texture},depthImage:{value:target.depthTexture},
+  ...optics.uniforms,softLight:{value:bloom.texture},radiance:{value:target.texture},depthImage:{value:target.depthTexture},
   invSize:{value:new T.Vector2()},planes:{value:new T.Vector2()}
  }
  const mat=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
@@ -86,6 +88,7 @@ export function cameraPass(renderer,low){
    float d=texture2D(depthImage,uv).x;
    return planes.x/(1.-d*(1.-planes.x/planes.y));
  }
+ ${optical}
  float occ(vec2 axis,float z,float radius){
    float a=z-distanceAt(vUv+axis), b=z-distanceAt(vUv-axis);
    // The sum of these two slope angles lies in (-pi,pi). Multiply
@@ -99,7 +102,8 @@ export function cameraPass(renderer,low){
    float sum=0.;
    vec2 axis=vec2(1.,0.);
    float light=dot(color,vec3(.22,.7,.08));
-   if(z<36.){
+   if(focalPlane>0.)color=defocus(color,z);
+   else if(z<36.){
     for(int i=0;i<7;i++){
       axis=mat2(.362,.932,-.932,.362)*axis;
       float r=(.033+.028*float(i));
@@ -110,7 +114,9 @@ export function cameraPass(renderer,low){
    float ambient=exp(-sum*.13*(1.-smoothstep(12.,36.,z)));
    color*=mix(ambient,1.,smoothstep(.34,1.6,light));
    vec2 a=invSize*vec2(7.,6.);
-   vec3 glow=texture2D(softLight,vUv).rgb*.48;
+   vec4 veil=texture2D(softLight,vUv);
+   color=atmosphere(color,z,light,veil.a);
+   vec3 glow=veil.rgb*.48;
    glow+=.13*(texture2D(softLight,vUv+a).rgb+texture2D(softLight,vUv-a).rgb+
               texture2D(softLight,vUv+vec2(-a.x,a.y)).rgb+texture2D(softLight,vUv+vec2(a.x,-a.y)).rgb);
    color+=glow*vec3(.138,.129,.116);
@@ -126,7 +132,8 @@ export function cameraPass(renderer,low){
  }`})
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat);quad.frustumCulled=false;scene2.add(quad)
  renderer.info.autoReset=false
- const draw=(scene,camera)=>{
+ const draw=(scene,camera,weather)=>{
+  optics.update(camera,weather)
   renderer.info.reset()
   renderer.getDrawingBufferSize(size)
   if(target.width!==size.x||target.height!==size.y)target.setSize(size.x,size.y)

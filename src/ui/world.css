@@ -56,13 +56,18 @@
 #touring .worldStops button span:last-child{margin-left:auto;color:var(--sun);font-size:13px;white-space:pre}
 #touring .worldStops button small{font-size:12px;color:var(--mist);letter-spacing:.015em;margin-top:3px;font-weight:500}
 #touring .worldStops button:is(:hover,:focus-visible){background:#ffffff0b}
-@media(min-width:571px){
- #touring .tourTop nav{gap:1.1vw}
- #touring .tourTop nav button{font-size:clamp(13px,1.22vw,22px)}
+/* Size the nine tabs against the space left by the district name and Close. */
+@media(min-width:881px){
+ #touring .tourTop nav{flex:1;container-type:inline-size;justify-content:space-between;gap:0}
+ #touring .tourTop nav button{font-size:clamp(13px,1.65cqw,22px);padding-inline:2px}
 }
-@media(min-width:571px) and (max-width:810px){
- #touring .tourTop nav{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:0;flex:1}
+@media(max-width:1110px){
  #touring .tourTop>div{display:none}
+}
+@media(min-width:571px) and (max-width:880px){
+ #touring .tourTop nav{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:1fr 1fr;gap:0;flex:1}
+ #touring .tourTop nav button{grid-column:span 2;font-size:clamp(12px,2.05vw,16px);padding:0 1px}
+ #touring .tourTop nav button:nth-child(6){grid-column:2/span 2}
  #touring[open]{--bar:68px}
 }
 @media(max-width:1040px){
@@ -102,9 +107,9 @@
  #touring .worldActions button{padding:8px;font-size:12px}
 }
 @media(max-width:570px){
- #touring .tourTop nav{grid-template-columns:repeat(4,auto)}
- #touring .tourTop nav button{font-size:clamp(11px,3.25vw,15px)}
- #touring .tourTop>div{display:none}
+ #touring[open]{--bar:96px}
+ #touring .tourTop nav{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+ #touring .tourTop nav button{font-size:clamp(11px,3.35vw,15px)}
 }
 @media(max-height:620px) and (max-width:740px){
  #touring[data-page=World] main{overflow:auto;grid-template-rows:245px minmax(335px,1fr);grid-template-columns:100%}

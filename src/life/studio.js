@@ -1,9 +1,10 @@
+import {folioId,countShots} from '../field/atlas.js'
 import {booths,front} from './calendar.js'
 import {events,distance} from '../touring/events.js'
 
 export const showId=city=>(city==='Gjlian'?'J':city[0])+'show'
 export const hasResult=(career,id)=>!!career.state.tour.best[id]||
- Object.keys(booths).some(city=>id===showId(city)&&career.state.nightShows[city]>=70)
+ Object.keys(booths).some(city=>id===folioId(city)?countShots(career.state.surveys,city)===3:id===showId(city)&&career.state.nightShows[city]>=70)
 export function nearbyHost(game){
  const {map,p,story}=game
  if(game.pose().riding)return
@@ -113,18 +114,19 @@ export function neighbourhood(body,ui,game,{track,clear,close,focus,render}){
    continue
   }
   const jobs=events.filter(e=>h.accepts.includes(e.id))
-  const item=h.accepts.find(id=>hasResult(career,id))
+  const portfolio=folioId(h.district)
+  const item=h.accepts.includes(portfolio)&&hasResult(career,portfolio)?portfolio:h.accepts.find(id=>hasResult(career,id))
   if(!local){
    button(card,'Mark district gate',()=>follow({...story.gate,type:'place',title:'E · Travel to '+h.district}))
   }else if(!item){
-   add(card,'p',h.accepts[0].includes('memory')?'Collect any field note here.':'Complete local freight, parking, a rally or a sound check.')
+   add(card,'p',h.accepts[0].includes('memory')?'Collect a field note or complete the local butterfly portfolio.':'Complete local freight, parking, a rally or a sound check.')
    const next=jobs.sort((a,b)=>distance(p,a.stops[0])-distance(p,b.stops[0]))[0]
    button(card,'Track '+next.title,()=>follow({event:next}))
   }else if(!here){
    add(card,'p','Ready · Meet '+h.name+' on foot. Press Enter to talk.')
    button(card,'Find '+h.name,()=>follow({...h,title:h.name+' · '+h.location,type:'place'}),'chosen')
   }else{
-   add(card,'p','Bring '+(jobs.find(e=>e.id===item)?.title||'your sound check')+' to the programme.')
+   add(card,'p','Bring '+(item===portfolio?'your butterfly portfolio':jobs.find(e=>e.id===item)?.title||'your sound check')+' to the programme.')
    h.offers.forEach((text,i)=>button(card,text,async()=>{
     const buttons=body.querySelectorAll('button')
     for(const b of buttons)b.disabled=true

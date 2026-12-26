@@ -72,7 +72,7 @@ export function advance(d,dt,input){
  d.spin=damp(d.spin,clamp((demand-capacity)/6,0,1)*(1-.88*smooth(u/10)),8,dt)
  const thrust=Math.sign(pedal)*min(demand,capacity)*(1-d.lock*(1-drive))
  const drag=(.14+(.46*u*u/mass)+(gas?0:.62)+(rough?.58:0)+(stopped?5:0))
- const decel=(braking?limit:0)+d.lock*limit*.39+drag
+ const decel=(braking?limit*(brake?1:abs(pedal)):0)+d.lock*limit*.39+drag
  const next=v+dt*(thrust-9.81*grade)
  const long=Math.sign(next)*max(0,abs(next)-decel*dt)
  const lf=base*(1-front),lr=base*front

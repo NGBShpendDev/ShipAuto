@@ -51,6 +51,7 @@ import {contact} from './detail.js'
 import {world} from './world.js'
 import {streets} from './streets/index.js'
 import {firstFrame} from './firstFrame.js'
+import {windscreen} from './field/windshield.js'
 import {cameraPass} from './optics.js'
 const $=id=>document.getElementById(id),menu=$('menu'),canvas=$('game')
 const url=new URL(location.href),low=url.searchParams.has('low')
@@ -75,6 +76,7 @@ function resize(){
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
 resize();onresize=resize
+const glassRain=windscreen()
 const renderView=cameraPass(renderer,low)
 const w=await world(scene,renderer,low,loading)
 const applyProperty=property(scene)
@@ -554,6 +556,7 @@ function updateCars(dt){
  transition.pose(dt,simTime,riding?car:null,seat,cockpit)
  hands(riding&&driver&&cockpit?car:null,simTime+me.root.id%5,transition.hand)
  for(const peer of peers.values())peer.passage?.pose(dt,simTime,peer.vehicle,peer.goal.seat)
+ glassRain(riding?car:null,simTime,w.sky.material.uniforms,cockpit)
  lighting(lit)
 }
 function toggle(){
@@ -660,12 +663,14 @@ canvas.oncontextmenu=e=>e.preventDefault()
 // the player inspect details at the stall while holding the same button.
 let inspectionFov=24,focusAngle=24
 canvas.addEventListener('wheel',e=>{
+ if(touring?.lens.active){e.preventDefault();touring.lens.key(e.deltaY>0?'ArrowRight':'ArrowLeft');return}
  if(!eyeView||!inspect||!ready())return
  e.preventDefault()
  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
  inspectionFov=clamp(inspectionFov+delta*.032,10,38)
 },{passive:false})
 canvas.onmousedown=e=>{
+ if(touring?.lens.active){if(!e.button)touring.tick(0,true);return}
  if(bout.active&&ready()){
   if(e.button===0)bout.command('punch')
   if(e.button===2)bout.command('block')
@@ -678,7 +683,7 @@ canvas.onmousedown=e=>{
 }
 addEventListener('mouseup',e=>{if(e.button===2){inspect=false;guns.aim(false);bout.command('release')}})
 menu.oncancel=e=>{e.preventDefault();menu.close()}
-canvas.onclick=()=>!playback.active&&canvas.requestPointerLock?.()?.catch(()=>{})
+canvas.onclick=()=>!touring?.lens.active&&!playback.active&&canvas.requestPointerLock?.()?.catch(()=>{})
 document.addEventListener('pointerlockchange',()=>{if(!shopFloor&&!touring.active&&!playback.active&&!document.pointerLockElement&&!estate.active&&!menu.open&&!wardrobe.active&&!story.open&&!story.frozen)toggle()})
 onmousemove=e=>{
  if(shopFloor)return
@@ -1021,13 +1026,15 @@ function hud(){
   if(f.blocked)$('prompt').textContent=f.height?'Obstacle · Rise or turn away':'Taxi to open ground for takeoff'
  }
  if(pad.active){
+  $('levelHud').querySelector('kbd').hidden=riding
   const labels={E:'✕',F:'△',B:'L3',O:'□',Space:riding?'○':'□',Q:'R1',Shift:'L1',V:'R3',W:'LS ↑',S:'LS ↓'}
   for(const k of document.querySelectorAll(riding&&car.flight?'#prompt kbd,#tips kbd':'#prompt kbd')){
    if(labels[k.textContent])k.textContent=labels[k.textContent]
   }
   const objective=$('objective')
-  objective.textContent=objective.textContent.replace(/\b(E|F|M|I|Y|H|Q)\b/g,k=>({E:'✕',F:'△',M:'↑',I:'Create',Y:'↓',H:'←',Q:'↑'})[k])
- }
+  const label=objective.textContent.replace(/\b(E|F|M|Y|H)\b|\bI(?=\s*·)/g,k=>({E:'✕',F:'△',M:'↑',I:'Create',Y:'↓',H:'←'})[k])
+  if(objective.textContent!==label)objective.textContent=label
+ }else if($('levelHud').querySelector('kbd').hidden)$('levelHud').querySelector('kbd').hidden=false
  if(riding&&car.cabin.health===0)$('prompt').textContent='Engine stalled · repairing'
  const show=job&&!guns.active&&(detour||!(session?action.near===true:near()))
  if(show){
@@ -1178,14 +1185,15 @@ function frame(now){
    rearView(riding&&cockpit?car:null,simTime)
    const reflected=map.name==='Gumnshita'?w.puddles(camera):street.reflect(camera)
    const autoUpdate=scene.matrixWorldAutoUpdate
-   const hideSelf=eyeView&&me.root.visible
-   if(hideSelf)me.root.visible=false
    touring.beforeRender()
+   const viewCamera=touring.lens.active?touring.lens.camera:camera
+   const hideSelf=(eyeView||touring.lens.active)&&me.root.visible
+   if(hideSelf)me.root.visible=false
    try{
     // The mirror just updated all world matrices for this simulation tick.
     if(reflected)scene.matrixWorldAutoUpdate=false
-    w.culling.prepare(camera,true,map.root)
-    renderView(scene,camera)
+    w.culling.prepare(viewCamera,true,map.root)
+    renderView(scene,viewCamera,w.sky.material.uniforms)
    }finally{
     scene.matrixWorldAutoUpdate=autoUpdate
     w.culling.restore()
@@ -1202,13 +1210,13 @@ life=neighbourhoodLife({
  scene,map,p,story,career:progress,pose:()=>({camera:yaw,riding}),
  occupied:w.people.occupied
 })
-touring=createTouring({life,effect,
+touring=createTouring({life,effect,camera,
  map,scene,p,story,career:progress,clear,pause,resize,
  disabled:()=>preview||playback.active||inHouse()||!!story.book?.racing,
  needsKeys:()=>!story.active&&!step&&!social?.keys,
  busy:()=>!!shopFloor||story.busy||story.open||menu.open||estate.active||wardrobe.active,
  scope:()=>story.active?'campaign'+story.state.epoch:'village',
- pose:()=>({x:p.x,z:p.z,camera:yaw,yaw:car.rotation.y,speed,bumps,walkSpeed:vel.length(),car:riding&&driver?car:null,riding,now:simTime}),
+ pose:()=>({x:p.x,z:p.z,camera:yaw,armed:guns.active||bout.active,yaw:car.rotation.y,speed,bumps,walkSpeed:vel.length(),car:riding&&driver?car:null,riding,now:simTime}),
  cars:()=>story.frame?story.frame.vehicles.map(v=>({...v.pose,name:v.id})):
   w.cars.filter(v=>v.visible).map(v=>({x:v.position.x,z:v.position.z,name:v.spec.name})),
  untrackShop(){tracking=-1},
@@ -1231,6 +1239,7 @@ function releasePad(){
 }
 const pad=controller({
  title:()=>interfaceUI.visible,
+ auto:()=>playback.active,takeOver:()=>playback.manual(),
  release:releasePad,
  shop:input=>shopFloor?.control(input),
  play(input){
@@ -1247,6 +1256,12 @@ const pad=controller({
    return
   }
   if(story.open||story.busy||wardrobe.active||estate.active||menu.open||touring.active)return
+  if(touring.lens.active){
+   if(pressed.has('down'))touring.tick(0,true)
+   else if(pressed.has('circle'))touring.lens.close()
+   else if(pressed.has('left')||pressed.has('right'))touring.lens.key(pressed.has('left')?'ArrowLeft':'ArrowRight')
+   return
+  }
   if(pressed.has('create')||pressed.has('touch'))return touring.world()
   if(!down.has('l2')||!ready())releasePad()
   else if(!padAim){

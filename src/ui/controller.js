@@ -168,6 +168,7 @@ export function controller(game){
   }
   if(guard){if(!input.busy)guard=false;return}
   if(root&&root.id!=='shopFloor'){
+   if(input.busy&&game.auto()&&root.querySelector('.handoff'))return game.takeOver()
    if(input.busy)menuInput(root,input,dt)
    return
   }

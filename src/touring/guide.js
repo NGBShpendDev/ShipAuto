@@ -5,6 +5,8 @@ import {options} from './prefs.js'
 import {worldMap} from './world.js'
 import {chart,paint} from './chart.js'
 import {postcards} from './postcards.js'
+import {fieldSites} from '../field/atlas.js'
+import {journal} from '../field/journal.js'
 import {stories,assignment} from '../life/stories.js'
 import {streetDesk} from '../life/streetDesk.js'
 import {neighbourhood} from '../life/studio.js'
@@ -23,7 +25,7 @@ function button(parent,text,handler,cls){
  return b
 }
 const ui={add,button}
-const labels={street:'Street stories',...types,place:'Places',radio:'Radio Ura'}
+const labels={field:'Butterflies',street:'Street stories',...types,place:'Places',radio:'Radio Ura'}
 const place=(title,x,z,detail)=>({title,x,z,detail,type:'place'})
 
 export function guide(game,nav,track,clear,selection){
@@ -44,6 +46,7 @@ export function guide(game,nav,track,clear,selection){
  function items(city=map.name){
   const local=city===map.name
   const list=events.filter(e=>e.city===city).map(e=>({...e,...e.stops[0],event:e,done:!!tour.best[e.id]}))
+  for(const s of fieldSites)if(s.city===city)list.push({...s,event:s,done:!!career.state.surveys[s.id]})
   for(const e of stories)if(e.city===city)list.push({...e,...e.stops[0],event:e,done:!!career.state.recordings[e.id],lead:story.book?.lead===e.host})
   if(local)for(const [label,x,z] of map.root?.userData?.landmarks??[])
     list.push(place(label,x,z,'East valley · Follow Valley Road east from Workshop Street.'))
@@ -113,7 +116,8 @@ export function guide(game,nav,track,clear,selection){
    add(detail,'small',labels[item.type]+'   /   '+Math.round(distance(p,item))+' m')
    add(detail,'h3',item.title)
    add(detail,'p',item.detail)
-   if(item.type==='street')add(detail,'small',item.host+'   /   '+item.event.lead+'   ·   '+assignment(item.event,story.state?.radio,game.life.day).stops.length+' stops')
+   if(item.type==='field')add(detail,'small',item.done?'Best photograph   /   '+career.state.surveys[item.id]+' pts':'Field journal   /   +80 XP')
+   else if(item.type==='street')add(detail,'small',item.host+'   /   '+item.event.lead+'   ·   '+assignment(item.event,story.state?.radio,game.life.day).stops.length+' stops')
    else if(item.event){
     if(item.event.stops.length>1)add(detail,'p',item.event.stops.map(s=>s.label+(s.at!=null?' ('+s.at+'s)':'')).join(' → '))
     const best=tour.best[item.id]
@@ -218,7 +222,7 @@ export function guide(game,nav,track,clear,selection){
   brand.innerHTML=menuBrand
   add(brand,'h2',map.name)
   const nav=add(top,'nav')
-  for(const name of ['World','Atlas','Street stories','Neighbours','Daily','Passport','Postcards','Settings']){
+  for(const name of ['World','Atlas','Street stories','Field journal','Neighbours','Daily','Passport','Postcards','Settings']){
    const b=button(nav,name==='World'?'World map':name,()=>{tab=name;render();dialog.querySelector('nav .selected').focus({preventScroll:true})},name===tab?'selected':'')
    b.setAttribute('aria-pressed',String(name===tab))
   }
@@ -230,6 +234,7 @@ export function guide(game,nav,track,clear,selection){
    campaign(){dialog.close();story.routes()}
   })
   if(tab==='Atlas')atlas(main)
+  if(tab==='Field journal')dispose=journal(main,ui,game,start,()=>{clear();dialog.close()})
   if(tab==='Street stories')streetDesk(main,ui,game,{track,clear,close:()=>dialog.close(),render})
   if(tab==='Neighbours')neighbourhood(main,ui,game,{track,clear,close:()=>dialog.close(),focus,render})
   if(tab==='Daily')dailyBoard(main)
