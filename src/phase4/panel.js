@@ -184,7 +184,7 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
     dialog.querySelector('#campaignTitle').textContent=title
     const summary=dialog.querySelector('.campaignProgress')
     summary.replaceChildren()
-    function stat(label,value,max){
+    for(const [label,value,max] of stats){
       const item=add('div','',summary)
       add('span',label,item)
       add('b',value+' / '+max,item)
@@ -193,7 +193,6 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
       bar.max=max
       bar.value=value
     }
-    for(const row of stats)stat(...row)
   }
 
   function controls() {

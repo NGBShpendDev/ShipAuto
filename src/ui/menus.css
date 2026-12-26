@@ -29,8 +29,8 @@
 }
 :is(#estate,#campaign) button:hover:not(:disabled),.routeBook button:hover:enabled,#studio .actions button:hover{border-color:var(--sun);color:var(--sun);background:#ffbf3212}
 #estate .actions button.chosen,#studio .actions [data-do=apply],#studio form button,#studio .rows [data-do="view:Wardrobe"],#studio [data-do=purchase]:enabled,#campaign button.primary,.routeBook button.gold{
- font:800 17px/1.1 var(--display);letter-spacing:.035em;text-transform:uppercase;
- background:var(--sun);color:#10161b;border:0;clip-path:var(--slant);padding-inline:22px
+ font:italic 900 17px/1.1 var(--display);letter-spacing:.025em;text-transform:uppercase;
+ background:linear-gradient(110deg,#ffdb56,#ffb423 65%,#ff9e1a);color:#10161b;border:0;clip-path:var(--slant);padding-inline:22px
 }
 #estate .actions button.chosen:hover:enabled,#studio .actions [data-do=apply]:hover,#studio form button:hover,#campaign button.primary:hover:enabled,.routeBook button.gold:hover:enabled{background:#ffdc85;color:#0d1215}
 :is(#estate,#studio,#campaign,.routeBook) :is(button,select,input):focus-visible{outline:2px solid white;outline-offset:-3px}
@@ -48,7 +48,8 @@
 dialog#estate{--gold:var(--sun);--rule:var(--thin);--muted:var(--mist);background:var(--shell)}
 #estate[open]{grid-template-rows:auto minmax(0,1fr) auto}
 #estate[data-tab=Home]{background:linear-gradient(90deg,#070f16fa 4%,#0b141bef 23%,#0b141bbd 37%,transparent 70%),linear-gradient(0deg,#060d14ef,transparent 38%)}
-#estate .estateTop>button{padding:10px}
+#estate .estateTop>button{padding:10px;border-radius:50%}
+#estate .estateTop>button:hover{color:var(--ink);background:var(--sun)}
 #estate main{padding:3.6dvh var(--edge);gap:5vw}
 #estate .property h2{margin-bottom:16px}
 #estate .summary{margin-bottom:3dvh}
@@ -96,6 +97,9 @@ dialog#estate{--gold:var(--sun);--rule:var(--thin);--muted:var(--mist);backgroun
 }
 #studio::backdrop{background:#0a131b}
 #studio .topline{grid-column:1/-1}
+#studio[data-fitting]:not([data-shop]) .topline nav{padding:0;height:100%;background:none}
+#studio[data-fitting]:not([data-shop]) nav button[aria-pressed=true]{color:var(--sun);box-shadow:inset 0 -3px var(--sun)}
+#studio[data-fitting]:not([data-shop]) nav button{background:none;border-radius:0;padding:0 3px}
 #studio .controls{margin:3.8dvh 0 4dvh var(--edge)}
 #studio .overline{color:var(--sun)}
 #studio option{background:#101b22;color:var(--paper)}

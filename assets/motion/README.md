@@ -93,9 +93,27 @@ The baker packs model-space rotations at 30 Hz into `combat.js`. Each row holds 
 
 Run `node --test tests/melee-motion.test.mjs` for character and encounter checks. Use `node tests/room.mjs` against a fresh local game server to check village pose synchronization.
 
+## Traversal
+
+In Gumnshita, face a low wall or rail with empty hands and press Space to vault. At a taller, clear ledge Space catches the edge. Hold W or press Space again to climb onto the roof. S drops back to the approach side. Try the timber stores beside the workshop and in the pasture. The normal jump remains available away from eligible surfaces.
+
+| Runtime motion | CMU take | Source frames | Use |
+| --- | --- | --- | --- |
+| Hurdle | 127_26 | 16–84 | Running jump over an obstacle |
+| Catch | 01_12 | 20–108 | Jump and reach for support |
+| Hang | 01_12 | 202–238 | Suspended weight shifts |
+| Pull | 01_12 | 226–324 | Pull-up from a hang |
+| Press | 01_02 | 314–402 | Weight transfer onto both arms |
+| Knee | 81_14 | 784–926 | Backwards ledge descent played in reverse |
+| Stand | 140_08 | 254–326 | Final weight transfer to standing |
+
+The vault combines the recorded running jump and climbing press. There is no dedicated speed-vault recording in this set. The controller supplies travel, the tuck, hand release, wall bracing and the drop to the ground. It blends the recorded reach into a hang, then into a pull, press, knee plant and stand. Each character keeps its own limb lengths. A shared reach correction moves the torso before a two-bone solve places the wrists and ankles relative to the obstacle. The village room transmits the phase, progress and dimensions. NPCs keep their existing schedules.
+
+Run `node --test tests/traversal.test.mjs` to check seven rigs, obstacles and wind-driven pivots. With the local game server running and Playwright available, `node tests/traversal.cjs` exercises the keyboard controls, including dropping, re-grabbing and walking off a roof.
+
 ## Rebuilding
 
-The game loads the baked tracks in `takes.js` and `combat.js` locally. To regenerate them, collect the files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
+The game loads the baked tracks in `takes.js`, `combat.js` and `traversal.js` locally. To regenerate them, collect the files matching `skeleton/<id>/<id>_skeleton.glb` in one directory. The full IDs and frame selections are in `tools/bake-motion.mjs`. From the project root run `node tools/bake-motion.mjs /path/to/directory`. Set `STATS=1` to print channel ranges.
 
 The baker evaluates the skeleton hierarchy, converts bone directions and angles to a common forward frame, filters marker jitter, removes drift and matches the ends of looping cuts. The output stores metres and radians in units of 0.0001. Left and right contacts align at 0 and 0.5 of each stride. The controller owns travel and turning. Each rig solves its own ankle positions from the sampled foot paths and the ground surface.
 

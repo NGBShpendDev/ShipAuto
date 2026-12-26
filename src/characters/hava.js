@@ -5,7 +5,7 @@ const {smoothstep}=MathUtils
 // armpits. The scan has crossed legs and UV splits, so a left/right plane
 // alone would bind parts of the same boot to opposite ankles.
 function seamIds(geometry){
-  const p=geometry.attributes.position,tri=geometry.index.array
+  const p=geometry.attributes.position
   const weld=new Map(),id=new Int32Array(p.count)
   for(let i=0;i<p.count;i++){
     // The scan spans less than one metre on X and Z. Pack its 10 µm

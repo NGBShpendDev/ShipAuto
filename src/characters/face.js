@@ -17,7 +17,7 @@ export function skin(mat,a,eye,rest,height){
   mat.color.set(tone).multiplyScalar(a.skin===0?1.23:1)
   mat.roughness=.59
   mat.bumpMap=mat.map
-  mat.bumpScale=.00048
+  mat.bumpScale=.00034
   shade(mat,'skin',{
     eye,faceScale:height/(a.frame?1.71:1.81),cut:a.cut===20?17:a.cut>20?0:a.cut,scalpTint:new C(hairColors[a.hairColor]),
     maturity:(a.age??50)*.01,density:(a.beardDensity??50)*.01,beard:a.beard,hairTint:new C(hairColors[a.beardColor]),detail:a.detail,makeup:a.makeup,inkStyle:a.tattoo,
@@ -25,7 +25,13 @@ export function skin(mat,a,eye,rest,height){
   },`
     vec3 q=(bindPoint-vec3(0.,eye.y,eye.z))/faceScale;
     vec2 uv=q.xy;
-    float n=fract(52.982*fract(dot(floor(vMapUv*3600.),vec2(.06711056,.00583715))));
+    // Hash in texture space so pores follow expressions, and fade subpixel
+    // detail before it can sparkle at normal conversation distances.
+    vec2 cell=floor(vMapUv*3370.);
+    vec3 seed3=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    seed3+=dot(seed3,seed3.yzx+33.33);
+    float n=fract((seed3.x+seed3.y)*seed3.z);
+    float pores=1.-smoothstep(.55,3.2,length(fwidth(vMapUv))*3370.);
     if(cut>=17. && q.y>-.093){
       float temple=smoothstep(.04,.079,abs(q.x));
       float frontLine=.061+.008*temple-.012*smoothstep(.025,.05,abs(q.x));
@@ -47,7 +53,7 @@ export function skin(mat,a,eye,rest,height){
       diffuseColor.rgb*=1.-front*orbit*(.105+.32*maturity*crease);
       float flush=cheekMask*.095+.06*(1.-smoothstep(.002,.014,length(uv-vec2(0.,-.036))));
       diffuseColor.rgb*=vec3(1.,1.-flush,1.-flush*.7);
-      if(detail==1.)diffuseColor.rgb*=1.-.44*cheekMask*step(.91,n);
+      if(detail==1.)diffuseColor.rgb*=1.-.23*cheekMask*step(.91,n)*pores;
       if(detail==2.)diffuseColor.rgb*=.28+.72*smoothstep(.001,.0022,length(uv-vec2(-.037,-.056)));
       if(detail==3.)diffuseColor.rgb+=vec3(.075,.023,.013)*(1.-smoothstep(.001,.002,abs(q.x+.04+q.y*.24)))*(1.-smoothstep(.008,.018,abs(q.y-.016)));
       if(detail==4.)diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,.65,.72),cheekMask);
@@ -81,7 +87,7 @@ export function skin(mat,a,eye,rest,height){
         diffuseColor.rgb=mix(diffuseColor.rgb,hairTint*rough,area*strength);
       }
       float nearSkin=1.-smoothstep(.00055,.003,length(fwidth(uv)));
-      diffuseColor.rgb*=1.+.106*(n-.5)*nearSkin;
+      diffuseColor.rgb*=1.+.07*(n-.5)*nearSkin*pores;
       // A warm, thin ear and a soft shadow beneath the lower lip.
       float ear=smoothstep(.058,.074,ax)*(1.-smoothstep(.025,.053,abs(q.y+.019)));
       diffuseColor.rgb*=mix(vec3(1.),vec3(1.17,.89,.79),ear);
@@ -104,7 +110,8 @@ export function skin(mat,a,eye,rest,height){
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         float nose=(1.-smoothstep(.009,.034,abs(q.x)))*smoothstep(-.056,-.022,q.y)*smoothstep(-.02,.01,q.z);
-        roughnessFactor=clamp(.61-.174*nose+.06*(n-.5),.36,.72);`)
+        roughnessFactor=clamp(.61-.174*nose+.06*(n-.5)*pores,.36,.72);
+        // expression shading`)
       .replace('#include <opaque_fragment>',`
         float scatter=pow(1.-min(1.,abs(dot(normal,normalize(vViewPosition)))),2.6);
         outgoingLight+=vec3(.34,.082,.044)*diffuseColor.rgb*scatter*min(1.,length(irradiance)*.38);
@@ -163,13 +170,12 @@ export function animateFace(rig,controls,a){
       shader.vertexShader=fields+'\n'+shader.vertexShader.replace('#include <morphtarget_vertex>','#include <morphtarget_vertex>\n'+adjust)
       if(skin||eyes)shader.fragmentShader=fields+'\n'+shader.fragmentShader
       if(skin){
-        shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-          #include <roughnessmap_fragment>
+        shader.fragmentShader=shader.fragmentShader.replace('// expression shading',`
           if(q.y>-.14 && q.z>-.03){
             float ax=abs(q.x);
             float moist=1.-smoothstep(.014,.023,length(vec2(q.x,(q.y-lipY)*2.9)));
             float ridge=1.-smoothstep(.003,.026,length(vec2(q.x,q.y+.028)));
-            roughnessFactor=clamp(roughnessFactor+.073*(n-.5)-.092*ridge-.165*moist,.33,.72);
+            roughnessFactor=clamp(roughnessFactor-.025*ridge-.165*moist,.33,.72);
             float crease=abs(ax-.016+.51*(q.y+.044));
             float fold=(1.-smoothstep(.0003,.0027,crease))*(1.-smoothstep(.008,.019,abs(q.y+.056)));
             float join=(1.-smoothstep(.0003,.0017,abs(q.y-lipY+3.1*ax*ax)))*moist;
@@ -183,9 +189,9 @@ export function animateFace(rig,controls,a){
       }
       if(eyes)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 reflection=reflect(-normalize(vViewPosition),normal);
-        float sky=smoothstep(.80,.995,dot(reflection,normalize(vec3(-.42,.54,1.))));
+        float sky=smoothstep(.88,.995,dot(reflection,normalize(vec3(-.42,.54,1.))));
         float pin=smoothstep(.979,.999,dot(reflection,normalize(vec3(.34,.42,1.))));
-        outgoingLight+=vec3(.88,.94,1.)*(.48*sky*sky+.75*pin)*lid;
+        outgoingLight+=vec3(.88,.94,1.)*(.21*sky*sky+.45*pin)*lid;
         #include <opaque_fragment>`)
     }
   })

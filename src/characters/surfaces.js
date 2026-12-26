@@ -29,7 +29,7 @@ export function surfaces(a,{eye,rest,height}){
     else if(kind==='eyes'){
       // The atlas puts the clear corneal shell in the lower right corner.
       // A shaded iris underneath and a view-dependent glint in animateFace.
-      mat.roughness=.29
+      mat.roughness=.35
       shade(mat,'iris',{eye},`
         if(vMapUv.x>.84 && vMapUv.y<.16)discard;
         vec2 center=vMapUv.x+vMapUv.y>1.?vec2(.707,.702):vec2(.29,.29);

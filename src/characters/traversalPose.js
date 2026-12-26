@@ -58,10 +58,11 @@ export function traversalRig(model,b,rig){
       e.x=lerp(e.x,.98,press)
       pose.q[0].setFromEuler(e)
       hipY=lerp(size,edge+.53,lift)
-      grip=S(u,.12,.31)*(1-S(u,.45,.59))
+      grip=S(u,.12,.31)*(1-S(u,.51,.63))
       weight=S(u,0,.16)*(1-S(u,.8,1))
     }else if(reach){
       pose.read('catch',u)
+      pose.mix(next.read('hang',.5),S(u,.75,1))
       weight=S(u,0,.24)
       grip=S(u,.2,.72)
       brace=S(u,.53,1)
@@ -100,13 +101,16 @@ export function traversalRig(model,b,rig){
     const hip=world(clamp(pose.p.x*.12,-.036,.036),hipY,rig.hip.z)
     b.pelvis.position.copy(b.pelvis.parent.worldToLocal(hip))
     const gripWidth=vault?.33:.206
-    const wristZ=(vault?min(.15,depth*.63):.012)-z
+    // Lift the palm clear before blending back to the arm swing.
+    const release=vault?S(u,.445,.565):0
+    const wristZ=(vault?min(.15,depth*.63):.012)-z+.23*release
+    const wristY=edge+.043+.25*release
     // Intersect the reach spheres before solving either elbow. Correct
     // the hip once for both hands rather than stretching a shorter arm.
     if(grip>0){
       const shift=v()
       const spans=legs.map(({side,arm,reach})=>({
-        error:local(arm).sub(new Vector3(side==='_l'?gripWidth:-gripWidth,edge+.043,wristZ-.029)),reach
+        error:local(arm).sub(new Vector3(side==='_l'?gripWidth:-gripWidth,wristY,wristZ-.029)),reach
       }))
       for(let i=0;i<4;i++)for(const {error,reach} of spans){
         const delta=error.clone().add(shift)
@@ -119,12 +123,21 @@ export function traversalRig(model,b,rig){
       const s=side==='_l'?1:-1
       const hand=b['hand'+side],finger=b['middle_01'+side]
       const amount=grip*(vault&&s<0?S(u,.15,.34):1)
-      const wrist=world(s*gripWidth,edge+.043,wristZ-.029)
+      const wrist=world(s*gripWidth,wristY,wristZ-.029)
       plant(b['upperarm'+side],b['lowerarm'+side],hand,wrist,
         world(s*.49,hipY+.21,vault?.1:-.38),amount)
+      if(vault&&u>.65){
+        const tip=local(hand)
+        const clearance=S(tip.z+z,depth-.02,depth+.21)
+        if(clearance<1&&tip.y<edge+.12){
+          tip.y=lerp(edge+.12,tip.y,clearance)
+          plant(b['upperarm'+side],b['lowerarm'+side],hand,model.localToWorld(tip),
+            world(s*.51,hipY+.17,-.42),1)
+        }
+      }
       if(finger&&amount>0){
         const old=hand.quaternion.clone(),at=point(hand)
-        aim(hand,point(finger).sub(at),world(s*gripWidth,edge+.024,wristZ+.084).sub(at))
+        aim(hand,point(finger).sub(at),world(s*gripWidth,wristY-.019,wristZ+.084).sub(at))
         hand.quaternion.slerp(old,1-amount)
       }
       const thigh=b['thigh'+side],shin=b['calf'+side]
@@ -132,7 +145,7 @@ export function traversalRig(model,b,rig){
       if(vault){
         // Lift the trailing foot before the cap and release it once clear.
         load=S(u,.055,.235)*(1-S(u,.645,.83))
-        const swing=S(u,.21,.64),tuck=S(u,.105,.32)*(1-S(u,.62,.85))
+        const swing=S(u,.21,.64),tuck=S(u,.105,.32)*(1-S(u,.58,.84))
         const trail=lerp(-.215,.26,swing)+s*.047
         ankle=world(s*.147,lerp(hipY-.77*size,edge+sole+.037+s*.012,tuck),trail)
         level=load
@@ -147,7 +160,7 @@ export function traversalRig(model,b,rig){
           ankle.y=lerp(wall.y,edge+sole,S(t,0,.74))+.08*sin(PI*t)
           ankle.z+=over*(.24+(s>0?.24:.12))
           ankle.x+=s*.21*sin(PI*t)
-          level=max(brace,over)
+          level=max(1-S(u,.83,.98),over)
           load=1-S(u,.82,1)
         }
         ankle=model.localToWorld(ankle)

@@ -9,7 +9,11 @@ export function path({name,u,height:h,start,depth}){
   if(name==='vault'){
     const peak=.5*depth
     const tuck=-max(.52,start*.63)
-    const z=u<.26?lerp(-start,tuck,u/.26):u<.52?lerp(tuck,peak,(u-.26)/.26):lerp(peak,depth+.91,(u-.52)/.48)
+    // Smooth the change of speed at take-off, then decelerate into contact.
+    const approach=lerp(-start,tuck,u/.26)
+    const flight=lerp(tuck,peak,(u-.26)/.26)
+    const land=lerp(peak,depth+.91,(u-.52)/.48)
+    const z=lerp(lerp(approach,flight,S(u,.19,.33)),land,S(u,.45,.59))
     const lift=S(u,.08,.4)*(1-S(u,.51,.81))
     return {z,y:lift*(h-.54),lift}
   }
@@ -32,13 +36,17 @@ export const stores=[
 const bounds=(x,z,w,d,h,kind)=>({min:[x-w/2,0,z-d/2],max:[x+w/2,h,z+d/2],kind})
 const village=walls.map(([x,z,w,d,h])=>bounds(x,z,w+.075,d+.075,h+.075,'wall'))
 for(const {x,z,w,d,h} of stores)village.push(bounds(x,z,w,d,h,'store'))
+let count=-1,candidates
 export function surfaces(map){
   if(map.name!=='Gumnshita')return map.root.userData.collisions||[]
+  if(boxes.length===count)return candidates
+  count=boxes.length
   const rails=boxes.filter(([x,z,X,Z,h])=>h===1.15&&min(X-x,Z-z)<.12&&max(X-x,Z-z)>2)
-  return village.concat(rails.map(([x,z,X,Z])=>{
+  candidates=village.concat(rails.map(([x,z,X,Z])=>{
     const along=X-x>Z-z
     return bounds((x+X)/2+(along?0:.092),(z+Z)/2-(along?.092:0),X-x,Z-z,1.046,'rail')
   }))
+  return candidates
 }
 export function findEdge(map,p,yaw,free){
   const axis=abs(sin(yaw))>abs(cos(yaw))?0:2
@@ -62,10 +70,11 @@ export function findEdge(map,p,yaw,free){
     }
     const end=vault?depth+.91:.45
     const ok=(u,feet,r)=>free(edgeX+x*u,edgeZ+z*u,feet,r)
+    if(vault&&start<.52&&!ok(-.52,.08,.31))continue
     if(!ok(-.36,.08,.19)||!ok(end,vault?.08:height+.05,.32))continue
     let valid=true
     for(let k=-start;k<end;k+=.12){
-      const feet=k<-.32||vault&&k>depth+.32?.1:kind==='rail'?1.22:height+.06
+      const feet=k<-.35||vault&&k>depth+.35?.1:kind==='rail'?1.22:height+.06
       if(!ok(k,feet,.23)){valid=false;break}
     }
     if(valid&&abs(map.ground(edgeX+x*end,edgeZ+z*end)-base)<.28)
