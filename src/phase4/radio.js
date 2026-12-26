@@ -1,5 +1,6 @@
 import {choiceKeys,menuBrand} from '../ui/menus.js'
 import * as T from 'three'
+import {competition} from './series.js'
 import {markers} from './markers.js'
 
 const label={search:'Finds',photo:'Photography',dial:'Radio',drive:'Time trial',run:'Foot race',courier:'Delivery',talk:'Story',choice:'Decision'}
@@ -23,13 +24,14 @@ function button(parent,text,onclick,cls){
 // unlocked shuttle destinations are part of the shared room checkpoint.
 export function routeBook({game,api,send,client,who,busy}) {
   const {routes,chapters,motor,timed,radius,frequency,required,rating}=api.radio
+  const races=api.series&&competition(game,api.series,who)
   const travelCredit=api.radio.travelCredit||rating
   const book=el(document.body,'dialog',null,'routeBook')
   choiceKeys(book,'nav button')
   choiceKeys(book,'.routeFilter [aria-pressed]')
   book.setAttribute('aria-label','Radio Ura route book')
   book.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!wait)book.close()})
-  const chip=button(document.body,'M   Route book',()=>open(),'routeChip')
+  const chip=button(document.getElementById('hudActions'),'M   Route book',()=>open(races?.run?'Race & fly':'Story'),'routeChip')
   const dialog=document.getElementById('menu')
   let state,radio,episodes,episode,needed=[],pin='',selected,points=[],capture
   let filter,previous,wait=false,tab='Story',delay,direction,visibleUntil
@@ -44,6 +46,7 @@ export function routeBook({game,api,send,client,who,busy}) {
   beam.name='Radio Ura · field markers'
   beam.frustumCulled=false;beam.count=0
   const signs=markers(game)
+  const hudMarker=document.getElementById('marker')
   signs.root.add(beam)
   const obj=new T.Object3D(),color=new T.Color()
   const side=id=>routes.find(r=>r.id===id)
@@ -54,6 +57,8 @@ export function routeBook({game,api,send,client,who,busy}) {
   }
   function refresh(){
     episodes=chapters(radio,state.quest.ending)
+    const departure=radio.choices[radio.eastFirst?4:5]
+    game.map.root?.departure?.(departure==null?'—':api.radio.departure(radio))
     episode=!state.quest.active&&episodes[radio.chapter]
     needed=episode?required(radio,episode):[]
     const goal=side(pin)||(['gate','free'].includes(pin)?null:side(needed[0])||episode)
@@ -75,6 +80,7 @@ export function routeBook({game,api,send,client,who,busy}) {
   }
   function update(next){
     state=next
+    races?.update(next)
     const info=next.radio
     const version=[next.epoch,game.map.name,next.quest.journal.length,info.journal.length,info.support?.length,JSON.stringify(info.runs)].join('/')
     if(previous===version)return
@@ -90,6 +96,8 @@ export function routeBook({game,api,send,client,who,busy}) {
         game.subtitle({speaker:visit.host,en,sq})
         if(travelCredit(info,host.district)>=2&&travelCredit(radio,host.district)<2)game.notify(host.district+' shuttle unlocked')
       }
+      if(api.radio.busOpen?.(info)&&!api.radio.busOpen(radio))
+        game.notify('East valley bus unlocked · M → Travel in Gjlian')
       for(const line of info.journal.slice(radio.journal.length))game.subtitle(line)
       for(const r of routes){
         const run=info.runs[r.id]
@@ -136,7 +144,7 @@ export function routeBook({game,api,send,client,who,busy}) {
       delay=2
       button(head,game.auto?'Take over · P':'Auto play · P',game.toggleAuto,'handoff')
     }
-    if(kind==='board')button(head,'Auto play · P',()=>{book.close();game.toggleAuto()},'handoff')
+    if(kind==='board'&&!races?.run)button(head,'Auto play · P',()=>{book.close();game.toggleAuto()},'handoff')
     button(head,'Close  ×',()=>book.close())
     if(!book.open){book.showModal();game.pause()}
   }
@@ -190,7 +198,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     const nav=el(book,'nav')
     book.querySelector('.routeHead>div').after(nav)
     nav.setAttribute('aria-label','Radio Ura')
-    for(const name of ['Story','Free roam','Travel','Journal','Photos']){
+    for(const name of ['Story','Free roam',...(races?['Race & fly']:[]),'Travel','Journal','Photos']){
       button(nav,name,()=>open(name),tab===name?'selected':'').setAttribute('aria-pressed',tab===name)
     }
     const body=el(book,'section',null,'routeContents')
@@ -202,10 +210,10 @@ export function routeBook({game,api,send,client,who,busy}) {
     if(tab==='Story'){
       const first=state.quest.active
       const hero=el(body,'article',null,'routeFeature')
-      el(hero,'small',first?'PART I    /    THE FAMILY TAPE':episode&&radio.chapter>=12?'PART III    /    SUNDAY EDITION':episode?'PART II    /    RADIO URA':'ON AIR    /    COMPLETE')
+      el(hero,'small',first?'PART I    /    THE FAMILY TAPE':episode&&['sunday','firstlight'].includes(episode.id)?'BONUS    /    SUNDAY EDITION':episode&&radio.chapter>=12?'PART III    /    THE LAST BUS':episode?'PART II    /    RADIO URA':'ON AIR    /    COMPLETE')
       el(hero,'h3',first?.title||episode?.title||'The line stays open')
       el(hero,'p',first?.objective.prompt||episode?.brief||radio.journal.at(-1)?.en)
-      if(episode&&!needed.length)el(hero,'div',(radio.scene+1)+' / 3   ·   '+entry(episode).s.label+'   ·   '+entry(episode).s.district)
+      if(episode&&!needed.length)el(hero,'div',(radio.scene+1)+' / '+episode.stops.length+'   ·   '+entry(episode).s.label+'   ·   '+entry(episode).s.district)
       if(first||episode)button(hero,needed.length?'Follow first lead':'Follow story',()=>track(''),'gold')
       button(hero,'Explore freely',()=>track('free'))
       if(radio.support){
@@ -225,6 +233,10 @@ export function routeBook({game,api,send,client,who,busy}) {
         el(body,'p','Press Q near a mint marker to follow a local job. It counts toward the story even if you find it early. Your first finish earns career XP.')
         button(body,'Browse free roam',()=>open('Free roam'))
       }
+    }else if(tab==='Race & fly'){
+      races.board(body,state,el,button,async cmd=>{
+        if(await commit(cmd))book.close()
+      })
     }else if(tab==='Free roam'){
       const bar=el(body,'div',null,'routeFilter')
       filter??=game.map.name
@@ -254,6 +266,21 @@ export function routeBook({game,api,send,client,who,busy}) {
         else button(row,'Ride to '+d,async()=>{if(await commit({type:'shuttle',to:d}))book.close()},'gold')
       }
       button(body,'Mark local gate',()=>track('gate'))
+      if(api.radio.valleyStops){
+        const open=api.radio.busOpen(radio)
+        el(body,'h3','East valley bus'+(open?' · '+api.radio.departure(radio):''))
+        el(body,'p',!open?'Finish The Last Bus to unlock seven local stops.':
+          game.map.name!=='Gjlian'?'Travel to Gjlian to use the local line.':'Ride on foot. Your car stays where you parked it.')
+        if(open&&game.map.name==='Gjlian'){
+          const line=el(body,'div',null,'routeFilter busStops')
+          api.radio.valleyStops.forEach((s,stop)=>{
+            const b=button(line,s.label,async()=>{
+              if(await commit({type:'valleyBus',stop}))book.close()
+            })
+            b.disabled=distance(game.pose(),s)<3
+          })
+        }
+      }
     }else if(tab==='Journal'){
       const lines=[...state.quest.journal,...radio.journal]
       for(const v of radio.support||[]){
@@ -286,7 +313,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     wait=true
     try{await send(cmd);return true}
     catch(e){
-      if(book.open)el(book,'p',({IN_RACE:'Finish or reset the timed route first.',EXIT_FIRST:'Leave your car before taking the shuttle.',OFF_AIR:'No signal. Try another frequency.'})[e.code]||e.message,'routeError')
+      if(book.open)el(book,'p',({IN_RACE:'Finish or reset your current route first.',EXIT_FIRST:'Step out of the vehicle first.',LAND_FIRST:'Land before changing vehicles.',GRID_BUSY:'Move the parked vehicle off the starting grid.',CAR_BUSY:'That vehicle is occupied or carrying cargo.',OFF_AIR:'No signal. Try another frequency.'})[e.code]||e.message,'routeError')
       return false
     }finally{wait=false}
   }
@@ -354,6 +381,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     if(!pin&&!state.quest.active){
       const count=Math.min(radio.chapter,tours.length)
       const jobs=tours.slice(0,count).flat().filter(pending)
+      if(radio.chapter>=12)jobs.push(...['waybills','threebridges','stubs','panorama','aerials'].filter(pending))
       const id=jobs.find(id=>radio.runs[id]?.next)||jobs[0]
       if(id)track(id)
     }
@@ -378,13 +406,14 @@ export function routeBook({game,api,send,client,who,busy}) {
     if((delay-=dt)<=0&&performance.now()>=visibleUntil)confirm.click()
   }
   function HUD(baseJob,gate){
+    if(races?.run)return races.HUD()
     if(pin==='free')return {title:'Free roam',job:null}
     if(pin==='gate')return {title:'District travel',job:['Minibus','Use E at the gate to travel',gate.x,gate.z]}
     if(!selected)return baseJob?null:{title:'Radio Ura · On air',job:null}
     const {r,s,i,run}=selected
     let target=s
     let instruction=r===episode?s.label:verb[s.kind]+' · '+s.label
-    if(s.kind==='courier')instruction=(i?'Deliver to ':'Collect at ')+s.label+' · Stop the car'
+    if(s.kind==='courier'&&r!==episode)instruction=(i?'Deliver to ':'Collect at ')+s.label+' · Stop the car'
     if(timed(s)&&i)instruction='Cross '+s.label+' · '+time(Math.max(0,Date.now()-run.start))
     const car=state.vehicles.find(v=>v.seats[0]===who())
     if(motor(s)&&(!car||run?.car&&run.car!==car.id)){
@@ -395,7 +424,8 @@ export function routeBook({game,api,send,client,who,busy}) {
     if(target.district!==game.map.name){
       instruction='Travel to '+target.district+' · E at the gate';target=gate
     }
-    return {title:r.title,job:[(r===episode?'Radio Ura':needed.includes(r.id)?'Story lead':label[s.kind])+'  ·  '+(i+1)+' / '+r.stops.length,instruction,target.x,target.z]}
+    const icon=target===s?s.kind:target===gate?'travel':'car'
+    return {title:r.title,icon,job:[(r===episode?'Radio Ura':needed.includes(r.id)?'Story lead':label[s.kind])+'  ·  '+(i+1)+' / '+r.stops.length,instruction,target.x,target.z]}
   }
   function action(ride){
     if(!selected)return
@@ -404,7 +434,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     if(!motor(s)&&ride)return {text:'F · Step out to continue'}
     if(motor(s)&&!ride||run?.car&&run.car!==ride?.id)return
     if(s.kind==='courier'&&Math.abs(p.speed)>=1.2)return {text:'Brake to make the delivery'}
-    return {text:timed(s)&&i?'Checkpoint':s.kind==='courier'?(i===0?'Load parcels':'Deliver parcel'):verb[s.kind],near:true,run:()=>trigger(selected)}
+    return {text:timed(s)&&i?'Checkpoint':s.kind==='courier'?(r===episode?'Confirm stop':i===0?'Load parcels':'Deliver parcel'):verb[s.kind],near:true,run:()=>trigger(selected)}
   }
   function quick(){
     if(busy()||!state||game.auto||book.open||dialog.open||game.paused())return
@@ -414,23 +444,34 @@ export function routeBook({game,api,send,client,who,busy}) {
     game.notify('Following '+other.r.title+' · M to switch back')
   }
   function tick(ride){
-    signs.root.visible=!capture
+    signs.root.visible=!capture&&!races?.run
+    if(races?.run){
+      if(chip.textContent!=='M   Race & fly')chip.textContent='M   Race & fly'
+      races.tick();return
+    }
     chip.hidden=game.auto
     if(!state||book.open||dialog.open||busy()||game.paused())return
     if(ride===null&&state.vehicles.some(v=>v.seats.includes(who())))return
     const other=nearby(false)[0],p=game.pose()
-    signs.update(p,selected?.s.district===p.district?selected:null,other)
+    // The pinned stop gets one symbol. Keep the world sign at interaction range.
+    const showSign=hudMarker.hidden||hudMarker.dataset.type!==selected?.s.kind
+    signs.update(p,showSign&&selected?.s.district===p.district?selected:null,other)
     const hint=other&&distance(p,other.s)<radius(other.s)+1.6?'Q   '+other.r.title+'   ·   M Routes':'M   Route book'
     if(chip.textContent!==hint)chip.textContent=hint
     if(!game.auto&&selected?.i&&timed(selected.s)&&(!motor(selected.s)||ride)&&action(ride)?.near)trigger(selected)
   }
   function radar(ctx){
+    if(races?.run)return races.radar(ctx)
     for(const {s} of points){
       ctx.strokeStyle='#72ffcd';ctx.lineWidth=.65;ctx.beginPath();ctx.arc(s.x,s.z,1.52,0,Math.PI*2);ctx.stroke()
     }
   }
   return {update,quick,HUD,action,tick,radar,afterRender,autoGoal,operate,
-    get chapterCount(){return episodes?.length||12},
+    get racing(){return races?.run},
+    contact:races?.contact,
+    get nearRival(){return races?.near},
+    get chapterCount(){return episodes?.length||20},
+    get routeCount(){return routes.length},
     get hosts(){return radio?.support?api.radio.hosts:[]},
     get lead(){return episode&&api.radio.sponsor?.(radio,episode.id)?.name},
     async contribute(host,event,option){
@@ -446,11 +487,11 @@ export function routeBook({game,api,send,client,who,busy}) {
     get version(){return [radio.chapter,radio.scene,pin,selected?.i].join('/')},
     open(which){
       filter=game.map.name
-      open(which||(!needed.length&&nearby().length?'Free roam':'Story'))
+      open(which||(races?.run?'Race & fly':null)||(!needed.length&&nearby().length?'Free roam':'Story'))
     },
     get openNow(){return book.open},
     get progress(){
-      return {chapter:radio?.chapter,scene:radio?.scene,route:selected?.r.id,stop:selected?.i,pin,
+      return {race:races?.run,records:state?.series?.records,chapter:radio?.chapter,scene:radio?.scene,route:selected?.r.id,stop:selected?.i,pin,
         clears:Object.values(radio?.runs??{}).filter(run=>run.wins).length,
         photos:Object.keys(album).length,choices:radio?.choices?.slice()}
     }

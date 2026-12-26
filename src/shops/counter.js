@@ -1,3 +1,4 @@
+import {districts} from '../characters/collections.js'
 import {icon} from '../characters/icons.js'
 import {dyes,hairColors} from '../characters/catalog.js'
 import {current,saveProfiles} from '../characters/profiles.js'
@@ -6,16 +7,18 @@ import {balance,checkout,owns,stock,finishes,baseDyes} from './stock.js'
 export function counter({el,stage,focus,store,data,onApply,close}){
   const $=s=>el.querySelector(s)
   const barber=store.kind==='barber'
-  const catalog=stock(current(data).model,store.kind)
+  const line=districts[store.city]
+  const catalog=stock(current(data).model,store.kind,store.city)
   const categories=Object.keys(catalog)
   let tab=categories[0],index=0,tint
   const customer=()=>data.profiles[data.active]
   el.dataset.shop=store.kind
+  if(!barber)el.style.setProperty('--shop-color',line.color)
   el.setAttribute('aria-label',store.title)
   $('nav').innerHTML=icon(barber?'scissors':'wardrobe')+'<strong>'+store.title+'</strong> · '+store.city
   $('.overline').innerHTML='<span></span><b></b><output aria-label="Balance"></output>'
   $('.overline b').textContent=customer().name
-  $('.heading').innerHTML='<h2>'+(barber?'Barber':'Boutique')+'</h2>'
+  $('.heading').innerHTML='<h2>'+(barber?'Barber':line.label)+'</h2>'
   const leave=$('[data-do=reset]')
   leave.textContent=leave.title=store.fitting?'Back':'Leave'
   leave.removeAttribute('aria-label')
@@ -30,6 +33,10 @@ export function counter({el,stage,focus,store,data,onApply,close}){
     walk.dataset.do='walk'
     pay.before(walk)
   }
+  const preview=$('.lookCaption')
+  preview.querySelector('span').textContent=barber?'Style preview':'Fitting room'
+  const number=document.createElement('small')
+  $('.heading').append(number)
   const note=document.createElement('div')
   note.className='shop-note'
   note.textContent='Earn €1 per career XP · Each profile starts with €500'
@@ -37,10 +44,14 @@ export function counter({el,stage,focus,store,data,onApply,close}){
   const palette=document.createElement('div')
   palette.className='swatches'
   if(barber)$('.subnav').after(palette)
+  let lastItem
   function render(){
     const income=store.xp(),funds=balance(customer(),income)
     const rows=$('.rows'),savedScroll=rows.scrollTop
     const item=catalog[tab][index],equipped=current(data)
+    const previous=document.activeElement?.dataset.do
+    number.textContent=String(index+1).padStart(2,'0')+' / '+String(catalog[tab].length).padStart(2,'0')
+    preview.querySelector('b').textContent=item.name
     const price=owns(customer(),item.id)?0:item.price
     const trying={...equipped,...item.items}
     if(barber){
@@ -53,15 +64,26 @@ export function counter({el,stage,focus,store,data,onApply,close}){
     const same=Object.keys(equipped).every(k=>equipped[k]===trying[k])
     $('.overline output').textContent='€'+funds.toLocaleString('en')
     $('.subnav').innerHTML=categories.map(t=>`<button data-do="category:${t}" aria-pressed="${tab===t}">${t}</button>`).join('')
+    const chip=o=>o.tile===undefined?'background:'+(dyes[o.color]||'var(--shop-ink)'):
+      'background-image:url(assets/wardrobe/fabrics.jpg);background-size:300% 300%;background-position:'+o.tile%3*50+'% '+Math.floor(o.tile/3)*50+'%'
     rows.innerHTML=catalog[tab].map((o,i)=>`<button class="product" data-do="try:${i}" aria-pressed="${index===i}">
-      <i style="background:${dyes[o.color]||'var(--shop-ink)'}">${icon(o.icon)}</i>
+      <i style="${chip(o)}">${icon(o.icon)}</i>
       <span>${o.name}<small>${o.detail}</small></span>
       <b>${owns(customer(),o.id)?'Owned':o.price?'€'+o.price:'Free'}</b></button>`).join('')
     rows.scrollTop=savedScroll
+    if(previous)el.querySelector('[data-do="'+CSS.escape(previous)+'"]')?.focus({preventScroll:true})
+    rows.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest'})
     pay.disabled=same&&!price||price>funds
+    el.toggleAttribute('data-short',price>funds)
     if(stage.walk)$('[data-do=walk]').disabled=same
     pay.textContent=price>funds?'Need €'+(price-funds)+' more':price?'Buy & wear · €'+price:same?'Equipped':barber?'Apply style':'Wear now'
     $('[role=status]').textContent=price>funds?'Complete jobs or drive to earn more.':price?'€'+(funds-price)+' left after purchase'+(item.color?' · Unlocks '+finishes[item.color-baseDyes]+' dye':''):barber?'Your hat comes off for styling.':'Already in your wardrobe.'
+    if(!barber&&item!==lastItem){
+      const closeup=['hat','glasses','ears','neck','wrist','pack'].includes(item.icon)
+      focus(closeup?'face':'full')
+      stage.showItem?.(item.icon,item.items.pack===5?Math.PI-.43:item.icon==='ears'?-.93:item.icon==='wrist'?-1.03:-.24)
+      lastItem=item
+    }
     stage.change(trying)
   }
   function select(next){
@@ -92,7 +114,7 @@ export function counter({el,stage,focus,store,data,onApply,close}){
       const name=catalog[tab][index].name
       let next
       try{
-        next=checkout(data,store.xp(),store.kind,tab,index,tint)
+        next=checkout(data,store.xp(),store.kind,tab,index,tint,store.city)
         saveProfiles(next)
       }catch{
         $('[role=status]').textContent='Unable to save. No charge made.'

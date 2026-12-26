@@ -22,14 +22,14 @@ export function floorPlan(store){
       zone(s<0?'products':'lounge',s<0?'Hair colour & cuts':'Browse styles',s*3.98,2.15,1.42,s<0?'Haircuts':'Signature')
     }else{
       block(s*2.91,.12,1.48,2.18)
-      zone(s<0?'rack':'gear',s<0?'Browse outfits':'Try on gear',s*2.91,.12,2.08,s<0?'Outfits':'Gear')
-      zone(s<0?'rail':'shelf',s<0?'Shop the rail':'Browse accessories',s*4.53,-2.69,1.5,s<0?'Outfits':'Gear')
+      zone(s<0?'rack':'gear',s<0?'Browse outfits':'Try exclusive gear',s*2.91,.12,2.08,s<0?'Outfits':'Exclusive')
+      zone(s<0?'rail':'shelf',s<0?'Shop the rail':'Browse exclusives',s*4.53,-2.69,1.5,s<0?'Tops':'Exclusive')
     }
   }
   if(!barber){
     block(-3.4,-5.04,2.46,1.72)
     zone('fitting','Fitting room',-3.37,-3.84,1.49,'Outfits')
-    zone('mirror','Try on gear',3.38,-4.98,1.67,'Gear')
+    zone('mirror','Try local gear',3.38,-4.98,1.67,'Exclusive')
   }
   function clear(x,z,r=.31){
     if(Math.abs(x)>5.8-r||Math.abs(z)>5.94-r)return false
@@ -49,7 +49,7 @@ export function floorPlan(store){
 // Private fitting poses never go over the wire. Interior coordinates are
 // independent from the authoritative street pose used for travel and saves.
 export function shopPose(o){
-  if(!Object.hasOwn(shops,o.city)||!shops[o.city].some(s=>s.kind===o.kind))return null
+  if(typeof o?.city!=='string'||!Object.hasOwn(shops,o.city)||!shops[o.city].some(s=>s.kind===o.kind))return null
   if(![o.x,o.z,o.yaw,o.speed].every(Number.isFinite)||Math.abs(o.x)>5.8||Math.abs(o.z)>6||
      Math.abs(o.yaw)>Math.PI+.001||o.speed<0||o.speed>5)return null
   return {city:o.city,kind:o.kind,x:o.x,z:o.z,yaw:o.yaw,speed:o.speed}

@@ -140,7 +140,14 @@ export function fleet(scene,w,ground) {
   const cars={hatchback,van}
   hatchback.cargo=speaker(w.car,1.81)
   van.cargo=speaker(van.model,2.26)
+  for(const model of w.cars){
+    if(!['flaka','deti','rrufe','bora','shqipe'].includes(model.spec.id))continue
+    scene.add(model)
+    cars[model.spec.id]={model,wheels:model.wheels,cargo:speaker(model,model.flight?1.97:1.58)}
+  }
+  const privateCars=w.cars.filter(model=>model!==w.car&&!cars[model.spec.id])
   function sync(frame,localDriver,reset) {
+    for(const v of privateCars)v.visible=false
     for(const [id,car] of Object.entries(cars)) {
       const v=frame.vehicles.find(v=>v.id===id)
       const snap=reset||!car.model.visible
@@ -154,8 +161,10 @@ export function fleet(scene,w,ground) {
         car.model.cabin.braking=false
       }
       if(snap) {
-        car.model.position.set(v.pose.x,ground(v.pose.x,v.pose.z)+.025,v.pose.z)
-        car.model.rotation.set(0,v.pose.yaw,0,'YXZ')
+        const {x,z,lift=0,nose=0,bank=0,yaw}=v.pose
+        if(car.model.flight)Object.assign(car.model.flight,{height:lift,vertical:0,launch:false,blocked:false})
+        car.model.position.set(x,ground(x,z)+.025+lift,z)
+        car.model.rotation.set(nose,yaw,bank,'YXZ')
       }
     }
   }
@@ -165,7 +174,14 @@ export function fleet(scene,w,ground) {
       if(!model.visible||!goal) continue
       const p=model.position
       p.x+=(goal.x-p.x)*k; p.z+=(goal.z-p.z)*k
-      p.y=ground(p.x,p.z)+.025
+      if(model.flight){
+        const f=model.flight
+        f.height+=((goal.lift||0)-f.height)*k
+        if(!goal.lift&&f.height<.05)f.height=0
+        model.rotation.x+=((goal.nose||0)-model.rotation.x)*k
+        model.rotation.z+=((goal.bank||0)-model.rotation.z)*k
+      }
+      p.y=ground(p.x,p.z)+.025+(model.flight?.height||0)
       // Campaign packets carry heading and speed. Estimate steering from
       // the interpolated arc so remote hands also follow the wheel.
       const turn=angle(model.rotation.y,goal.yaw)*k
@@ -178,11 +194,11 @@ export function fleet(scene,w,ground) {
   }
   function overlaps(x,z,r=.31,except=null) {
     return Object.values(cars).some(({model})=>{
-      if(!model.visible||model===except) return false
+      if(!model.visible||model===except||model.flight?.height>2.2) return false
       const a=model.rotation.y,dx=x-model.position.x,dz=z-model.position.z
       const isVan=model===van.model
-      const side=Math.max(0,Math.abs(dx*Math.cos(a)-dz*Math.sin(a))-(isVan?.97:.86))
-      const end=Math.max(0,Math.abs(dx*Math.sin(a)+dz*Math.cos(a))-(isVan?2.31:1.975))
+      const side=Math.max(0,Math.abs(dx*Math.cos(a)-dz*Math.sin(a))-(isVan?.97:model.spec.width/2))
+      const end=Math.max(0,Math.abs(dx*Math.sin(a)+dz*Math.cos(a))-(isVan?2.31:model.spec.length/2))
       return side*side+end*end<r*r
     })
   }

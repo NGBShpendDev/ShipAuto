@@ -5,8 +5,11 @@ import {asphalt} from './verge.js'
 export function finishFleet(cars,tex,wet,night){
  const mirrors=new Map()
  for(const car of cars){
+  // The player’s visual preference applies to this model on this client.
+  const paintTint=car.paintTint={value:new Float32Array([0,0,0,0])}
+  const satin=car.satin={value:0}
   const seen=new Set()
-  const enamel=['prestige','velour','adriatic','moor','veloce','silber'].includes(car.name)
+  const enamel=['prestige','velour','adriatic','moor','veloce','silber','flaka','deti','rrufe','bora','shqipe'].includes(car.name)
   car.traverse(part=>{
    const m=part.material
    if(!m?.isMeshStandardMaterial||seen.has(m))return
@@ -22,9 +25,10 @@ export function finishFleet(cars,tex,wet,night){
    m.clearcoatRoughness=enamel?.088:.146
    m.customProgramCacheKey=()=>tires?'treads':'paint'
    m.onBeforeCompile=s=>{
+    s.uniforms.paintTint=paintTint;s.uniforms.satin=satin
     s.uniforms.wet=wet;s.uniforms.grime={value:tex.dust}
     s.vertexShader='varying vec3 bodyPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbodyPoint=position;')
-    s.fragmentShader='uniform float wet; uniform sampler2D grime; varying vec3 bodyPoint;\n'+s.fragmentShader
+    s.fragmentShader='uniform vec4 paintTint; uniform float satin, wet; uniform sampler2D grime; varying vec3 bodyPoint;\n'+s.fragmentShader
      .replace('#include <color_fragment>',`#include <color_fragment>
       vec3 c=diffuseColor.rgb;
       float bright=max(c.r,max(c.g,c.b));
@@ -36,12 +40,16 @@ export function finishFleet(cars,tex,wet,night){
       ${tires?`
        diffuseColor.rgb=mix(c*vec3(.77,.81,.86),vec3(.079,.066,.054),.13*fine);
       `:`
+       // Tint the enamel while retaining the atlas shading, black trim and glass.
+       float panel=max(paint,smoothstep(.18,.62,bright));
+       diffuseColor.rgb=mix(c,paintTint.rgb*(.52+.65*bright),paintTint.a*panel);
        diffuseColor.rgb*=mix(vec3(.83),vec3(.46,.59,.63),paint);
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.145,.106,.073),grit*.34*(1.-wet*.87));
       `}
      `)
      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=${tires?'mix(.86,.32,smoothstep(.04,.36,bright))':'mix(clamp(roughnessFactor,.25,.74),.254,paint)+grit*.25'};
+      ${tires?'':'roughnessFactor=mix(roughnessFactor,.61,satin*panel);'}
       roughnessFactor*=1.-.41*wet;
      `)
      .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
@@ -49,7 +57,7 @@ export function finishFleet(cars,tex,wet,night){
      `)
      .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
       #ifdef USE_CLEARCOAT
-       material.clearcoat*=mix(.28,1.,paint)*(1.-grit*.57);
+       material.clearcoat*=mix(.28,1.,paint)*(1.-grit*.57)*(1.-.89*satin);
        material.clearcoatRoughness+=.028*fine+.13*grit;
       #endif
      `)

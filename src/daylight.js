@@ -34,6 +34,7 @@ export function illuminate(scene,sun,hemi,weather,phase){
 export const skyShader=`
  varying vec3 v;
  uniform sampler2D cloud,alps;
+ uniform vec3 hazeColor;
  uniform float rain,night,drift,gold,twilight;
  uniform vec3 sunDir;
  void main(){
@@ -68,6 +69,10 @@ export const skyShader=`
   gl_FragColor=vec4(mix(col,skyNight,night),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // Do not stretch the last scanline of the panorama beneath the horizon.
+  float valley=smoothstep(165.,270.,cameraPosition.x);
+  float hazeEdge=mix(.006,.24+.14*rain,valley);
+  gl_FragColor.rgb=mix(linearToOutputTexel(vec4(hazeColor,1.)).rgb,gl_FragColor.rgb,smoothstep(-.056,hazeEdge,d.y));
  }`
 
 // The top plate is 53.7 cm above the centre of the opal diffuser.

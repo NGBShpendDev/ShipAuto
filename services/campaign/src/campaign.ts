@@ -2,7 +2,7 @@
 export const districts = ['Gumnshita', 'Prishtina', 'Gjlian'] as const
 export type District = typeof districts[number]
 export interface Point { district: District; x: number; z: number }
-export interface Pose extends Point { yaw: number; speed?: number; air?: number }
+export interface Pose extends Point { yaw: number; speed?: number; air?: number; lift?: number; bank?: number; nose?: number }
 
 export const places = {
   home:     { district: 'Gumnshita', x: 0, z: 0 },

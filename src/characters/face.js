@@ -188,10 +188,22 @@ export function animateFace(rig,controls,a){
           #include <opaque_fragment>`)
       }
       if(eyes)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        // The photographed atlas has a 0.033 UV pupil and 0.113 UV iris.
+        // Dilate in shade while preserving the outer limbus and white.
+        float illumination=dot(irradiance,vec3(.2126,.7152,.0722));
+        float shadeAmount=1.-smoothstep(.28,2.6,illumination);
+        if(radius<.114){
+          float dilation=shadeAmount*.47*(1.-smoothstep(.026,.114,radius));
+          vec2 irisUV=center+(vMapUv-center)*(1.-dilation);
+          vec3 pigment=texture2D(map,irisUV).rgb;
+          vec3 source=texture2D(map,vMapUv).rgb;
+          outgoingLight+= (pigment-source)*min(.87,illumination*.28)*lid;
+          outgoingLight*=.16+.84*smoothstep(.027,.036,radius*(1.-dilation));
+        }
         vec3 reflection=reflect(-normalize(vViewPosition),normal);
         float sky=smoothstep(.88,.995,dot(reflection,normalize(vec3(-.42,.54,1.))));
         float pin=smoothstep(.979,.999,dot(reflection,normalize(vec3(.34,.42,1.))));
-        outgoingLight+=vec3(.88,.94,1.)*(.21*sky*sky+.45*pin)*lid;
+        outgoingLight+=vec3(.88,.94,1.)*(.21*sky*sky+.45*pin)*lid*(1.-.72*shadeAmount);
         #include <opaque_fragment>`)
     }
   })

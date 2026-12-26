@@ -129,6 +129,7 @@ export function touring(game){
   get stats(){return {id:run?.event.id,step:run?.index,title:pin?.title,completed:Object.keys(career.state.tour.best).length}},
   key(e){
    if(panel.dialog.open){
+    if(e.target.type==='search')return true
     if(e.code==='KeyI'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)panel.dialog.close()
     return true
    }

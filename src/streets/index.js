@@ -1,3 +1,4 @@
+import {countryside,laneFinish,current,furrows,groundShading} from './valley.js'
 import {loggias,opening} from './loggia.js'
 import {meadowSurface,barkFinish} from '../surfaces.js'
 import {gardens} from './gardens.js'
@@ -23,7 +24,7 @@ export function streets(scene,renderer,world,low){
   const uniforms={streetDark,streetTime,streetWet,lampLevel,streetPools:{value:lamps.texture},
    groundLight:{value:lamps.field},mineralMap:{value:world.scans.mineral}}
   const openings=[]
-  let panes=0
+  let panes=0,landscape
   if(root.name==='Gumnshita')chimneys(root,uniforms,world.scans.dust)
   else{
    const city=root.name==='Prishtina'?root:root.getObjectByName('Gjlian center')
@@ -51,10 +52,37 @@ export function streets(scene,renderer,world,low){
    }
    city.traverse(setup)
    if(city!==root)squareTrees(city,world.woodland)
+   if(city!==root)landscape=countryside(root,world,uniforms,low)
    if(city!==root)root.getObjectByName('Countryside')?.traverse(o=>{
+    if(o.parent?.name.startsWith('Farmstead · ')&&o.material?.name==='glass'){
+     panes+=paneCoordinates(o.geometry)||0
+     if(!seen.has(o.material)){
+      windows(o.material,uniforms,atlas??=interiors())
+      seen.add(o.material)
+     }
+    }
+    if(o.name.endsWith(' · dust')&&/^(East valley|Mill, depot)/.test(o.name))o.material=o.material.clone()
+    if(o.name==='Eastern pasture and river · grass'){
+     o.material=o.material.clone()
+     meadowSurface(o.material,world.scans,streetWet)
+     furrows(o.material)
+     return
+    }
+    if(o.name==='Eastern pasture and river · water'){
+     o.material=o.material.clone()
+     current(o.material,uniforms,world.scans)
+     return
+    }
+    if(o.name==='East valley highways · road'){
+     o.material=o.material.clone()
+     setup(o)
+     laneFinish(o.material)
+     return
+    }
     if(o.material?.name==='grass'&&!seen.has(o.material)){meadowSurface(o.material,world.scans,streetWet);seen.add(o.material)}
     if(o.material?.name==='road'||o.material?.name==='court')setup(o)
    })
+   if(city!==root)groundShading(root,uniforms,world.scans)
    // Every mesh using the reflection sampler must sit out the reflection pass.
    root.traverse(o=>{
     if(['road','court','Pavers','Asphalt'].includes(o.material?.name)&&!surfaces.includes(o))surfaces.push(o)
@@ -65,7 +93,7 @@ export function streets(scene,renderer,world,low){
   const cull=parking(root)
   prepareSurfaces(root)
   root.userData.streetPanes=panes
-  return {root,lamps,surfaces,emitters,cull,planting,balconies}
+  return {root,lamps,surfaces,emitters,cull,planting,balconies,landscape}
  }
  function update(map,time,p){
   const root=map.root
@@ -75,7 +103,14 @@ export function streets(scene,renderer,world,low){
    if(!cache.has(root))cache.set(root,prepare(root))
    active=cache.get(root)
   }
+  // illuminate() resets the base weather every frame. Give the long views
+  // in the east a gentler haze curve without changing the village skyline.
+  if(map.name==='Gjlian'){
+   const east=Math.max(0,Math.min(1,(p.x-165)/105))
+   scene.fog.density*=1-east*.34*(1-streetWet.value)
+  }
   streetTime.value=time
+  active.landscape?.(p)
   active.balconies?.(p)
   active.planting?.(lampLevel.value)
   active.lamps.update(lampLevel.value,streetWet.value)

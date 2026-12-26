@@ -1,0 +1,303 @@
+/* Title, travel and chapter changes use the same visual cues as the HUD. */
+:is(#menu,#guide,#touring,#loading,#districtPass,#hud){
+ --racing:linear-gradient(110deg,#ffdb56,#ffb423 65%,#ff9e1a);
+ --cut:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);
+ --shell:linear-gradient(120deg,#182b37,#0a131c 68%)
+}
+#loading.ready .loadTray{display:none}
+#loading:not(.ready) .frontArt{background-image:url(../../assets/title.webp);background-size:cover;background-position:72% 50%}
+body:not(.atTitle) #loading:not(.ready) .frontFocus{left:var(--edge)}
+#loading:not(.ready) #frontActions{display:none}
+.loadTray{position:absolute;left:var(--edge);bottom:9dvh;width:min(36vw,56dvh,600px);color:var(--paper)}
+.loadPlace,#districtPass span,#pausePhase,#pauseRank{
+ color:var(--sun);font:800 11px/1.4 system-ui;letter-spacing:.16em;text-transform:uppercase
+}
+.loadPlace span{color:#fff7;margin-inline:8px}
+.loadRail{height:5px;margin:14px 0;background:#fff3;overflow:hidden;transform:skewX(-18deg)}
+.loadRail:before{content:'';display:block;width:32%;height:100%;background:var(--racing);animation:track 1.45s ease-in-out infinite}
+.measured .loadRail:before{animation:none;width:100%;transform-origin:left;transform:scaleX(var(--loaded));transition:transform .22s}
+:is(.loadTray,#districtPass).failed .loadRail:before{animation:none;background:#ff9571;transform:none;width:100%}
+#loading #loadRetry{background:var(--racing);color:var(--ink);font:900 italic 18px var(--display);padding:7px 24px;clip-path:var(--cut);text-transform:uppercase}
+#loading #loadRetry:is(:hover,:focus-visible){background:var(--paper)}
+.loadText{display:flex;align-items:baseline;justify-content:space-between;gap:12px;text-shadow:0 2px 4px #000}
+#loading .loadTray #loadline{position:static;margin:0;padding:0;max-width:none;width:auto;text-align:left;font-size:14px}
+#loading #loadline:before,#loading #loadline:after{display:none}
+#loadAmount{font:italic 850 19px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+#districtPass{
+ position:fixed;inset:0;z-index:9;pointer-events:none;color:var(--paper);
+ background:linear-gradient(110deg,#07111df7,#07111da8,transparent),url(../../assets/gumnshita-pass.png) 63% 50%/cover
+}
+#districtPass:not([hidden]){display:flex;pointer-events:auto;align-items:flex-end;padding:9dvh var(--inset);animation:arrive .25s}
+#districtPass>div{width:min(420px,100%)}
+#districtPass button{pointer-events:auto;margin:18px 0 0;border-radius:3px;padding:9px 26px;background:var(--racing);color:var(--ink);font:900 italic 18px var(--display);text-transform:uppercase}
+#districtPass h2{font:italic 900 clamp(42px,6vw,88px)/1 var(--display);text-transform:uppercase}
+#districtPass p{color:var(--paper);margin:0}
+#hud #missionCue{
+ color:var(--ink);background:var(--racing);clip-path:var(--cut);padding:6px 14px;margin-top:12px;width:fit-content;
+ text-shadow:none;font:italic 850 15px/1.1 var(--display);text-transform:uppercase;letter-spacing:.03em
+}
+/* Pause retains the current scene behind the two working areas. */
+#menu{background:linear-gradient(105deg,#050e18fa,#08131dd4 38%,#08111d66),linear-gradient(0deg,#030b14cc,transparent 55%)}
+#menu::backdrop{backdrop-filter:blur(7px) saturate(.85)}
+#menu .pauseLayout{width:min(89%,1570px);grid-template-columns:minmax(295px,.86fr) minmax(380px,1.14fr);column-gap:8%;row-gap:2.5dvh;padding:4.3dvh 0}
+.pauseHead{gap:25px;padding-bottom:2.7dvh;border-bottom:var(--thin)}
+.pauseHead .wordmark{width:clamp(128px,12vw,200px)}
+#pauseRank{margin-left:auto;color:var(--paper);font-variant-numeric:tabular-nums}
+#menu #dismissMenu,#guide #guideBack{border-radius:50%;width:36px;height:36px}
+#menu #pauseTitle{font-size:clamp(36px,min(5.6vw,7.4dvh),94px);margin:0 0 2.6dvh}
+#menu .actionList{width:min(100%,460px)}
+#menu .actionList button{
+ height:clamp(34px,5.8dvh,68px);padding:0 6%;font:750 clamp(17px,min(1.7vw,2.48dvh),30px)/1 var(--display);
+ transition:transform .18s,color .18s
+}
+#menu .actionList button .uiIcon{color:var(--sun)}
+#menu .actionList button.picked{transform:translateX(1%);font-style:italic}
+#menu .actionList button.picked .uiIcon{color:inherit}
+#menu .actionList button:before{background:var(--racing)}
+#menu .actionList button[hidden],#menu .pauseTools button[hidden],#menu .pauseFoot button[hidden]{display:none}
+#menu .pauseLayout aside{overflow:hidden;padding:0;background:#0b151ef5;border:var(--thin);box-shadow:0 22px 75px #01081166;border-radius:4px}
+#menu .pauseScene{
+ --art:url(../../assets/gumnshita-pass.png);
+ display:flex;flex-direction:column;justify-content:space-between;gap:6dvh;
+ padding:clamp(20px,2.25vw,40px);min-height:clamp(212px,32dvh,450px);
+ background:linear-gradient(0deg,#09151ff7,transparent 83%),linear-gradient(180deg,#06101d99,transparent 35%),var(--art) 62% 61%/cover
+}
+#menu[data-scene=tape] .pauseScene{--art:url(../../assets/family-tape.png)}
+#menu .pauseStats{font:800 11px system-ui;color:var(--paper);text-shadow:0 1px 5px #000}
+#menu .pauseStats svg{width:16px;height:16px}
+#menu .pauseMission{margin:0;padding:0;border:none;text-shadow:0 2px 6px #0008}
+#menu #pauseJob{font:italic 900 clamp(30px,3.4vw,66px)/1 var(--display);text-transform:uppercase;letter-spacing:-.02em;margin:9px 0 4px;text-wrap:balance}
+#menu .pauseBrief{padding:0 clamp(20px,2.25vw,40px) clamp(20px,2.25vw,40px)}
+#menu #pauseObjective{margin:0 0 14px;line-height:1.45}
+#menu #pauseMeter{transform:skew(-18deg);margin-bottom:2.8dvh}
+#menu #pauseMeter:before{background:var(--racing)}
+#menu .pauseTools{gap:8px}
+#menu.onCampaign .pauseTools{grid-template-columns:1fr}
+#menu .pauseTools button{border:var(--thin);padding:12px 7px}
+#menu .pauseTools button .uiIcon{color:var(--sun)}
+#menu .pauseTools button:hover .uiIcon{color:inherit}
+#menu #invite{line-height:1.35;color:var(--mist);overflow-wrap:anywhere}
+#menu .pauseFoot{padding-top:2.5dvh}
+#menu .pauseFoot div{margin-right:auto}
+/* The same preference controls appear in the start menu and the touring atlas. */
+#guide[open],#touring[open]{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden;inset:0;margin:0;padding:0;
+ width:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;--rule:var(--thin);
+ --edge:clamp(24px,4.8vw,96px);--bar:clamp(64px,9dvh,96px);--gold:var(--sun);--sub:var(--mist);
+ background:var(--shell);color:var(--paper);color-scheme:dark
+}
+#guide .guideHead,#touring .tourTop{
+ display:flex;align-items:center;flex-wrap:nowrap;gap:2.5vw;background:#08121be8;padding:0 var(--edge);
+ height:var(--bar);border-bottom:var(--thin)
+}
+:is(#guide,#touring) .menuBrand{width:clamp(112px,11vw,202px);height:auto;flex:none;display:block}
+#guide .guideHead [data-guide],#touring .tourTop nav button{
+ border-radius:0;height:100%;padding-inline:3px;white-space:nowrap;font:750 clamp(15px,1.35vw,23px)/1 var(--display);
+ text-transform:uppercase;letter-spacing:.02em;color:var(--mist)
+}
+#guide .guideHead [data-guide].chosen,#touring .tourTop nav button.selected{color:var(--sun);background:linear-gradient(transparent,#ffbf3212);box-shadow:inset 0 -3px var(--sun)}
+#guide .guideHead [data-guide]:hover,#touring .tourTop nav button:hover{color:var(--paper);background:#fff1}
+#guide #guideContent,#touring main{min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:3.5dvh var(--edge) 5dvh}
+:is(#guide,#touring) .tourOptions,#guide .bindingGrid,#guide .keyTabs{max-width:1340px;margin:0 auto}
+:is(#guide,#touring) .tourOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(15px,2dvh,30px)}
+:is(#guide,#touring) .tourOptions section{border:var(--thin);border-radius:4px;background:#09141d90;padding:clamp(16px,2vw,36px)}
+:is(#guide,#touring) .tourOptions h3,#touring .tourDetail h3,#touring .badgeGrid h3{
+ font:italic 900 clamp(25px,2.25vw,42px)/1.06 var(--display);letter-spacing:-.015em;text-transform:uppercase;margin:0 0 13px
+}
+:is(#guide,#touring) .tourOptions label{
+ display:flex;align-items:center;justify-content:space-between;min-height:clamp(44px,5.5dvh,65px);
+ gap:12px;font:550 14px/1.4 system-ui;color:var(--paper);padding:9px 0;border-bottom:var(--thin)
+}
+:is(#guide,#touring) .tourOptions input{max-width:none;cursor:pointer}
+:is(#guide,#touring) .tourOptions input[type=checkbox]{
+ appearance:none;border-radius:11px;background:#3c4e5d;padding:3px;width:38px;height:21px;flex:none;margin:0
+}
+:is(#guide,#touring) .tourOptions input[type=checkbox]:before{
+ content:'';display:block;background:white;width:15px;height:15px;border-radius:50%;transition:transform .15s
+}
+:is(#guide,#touring) .tourOptions input:checked{background:var(--racing)}
+:is(#guide,#touring) .tourOptions input:checked:before{transform:translateX(17px);background:var(--ink)}
+:is(#guide,#touring) .tourOptions input[type=range]{
+ appearance:none;margin-left:auto;width:38%;height:6px;border-radius:0;accent-color:var(--sun);
+ background:linear-gradient(to right,var(--sun) var(--fill),#ffffff35 var(--fill))
+}
+:is(#guide,#touring) .tourOptions output{font-size:13px;width:44px;color:var(--sun);text-align:right;font-variant-numeric:tabular-nums}
+:is(#guide,#touring) .tourOptions p{color:var(--mist);margin:16px 0 8px;font-size:13px}
+:is(#guide,#touring) .tourOptions button,#guide .keyTabs button{
+ border-radius:3px;background:#ffffff0c;border:var(--thin);margin:3px 5px 2px 0;padding:9px 13px;color:var(--paper)
+}
+:is(#guide,#touring) .routeColors button{padding:8px 10px;font-size:12px}
+:is(#guide,#touring) .routeColors button:before{display:inline-block;content:'';width:10px;height:10px;background:var(--swatch);margin-right:7px;transform:skew(-12deg)}
+:is(#guide,#touring) .routeColors button:disabled{opacity:.5;cursor:default}
+:is(#guide,#touring) .routeColors button.chosen{border-color:var(--swatch);background:#ffffff14;color:var(--paper)}
+:is(#guide,#touring) .tourOptions button.restorePrefs{margin-top:18px}
+:is(#guide,#touring) .tourOptions button:enabled:hover,#guide .keyTabs button.chosen{background:var(--racing);color:var(--ink)}
+:is(#guide,#touring) .settingsSample{
+ grid-column:1/-1;border:var(--thin);border-radius:4px;min-height:clamp(142px,21dvh,320px);
+ display:flex;align-items:flex-end;justify-content:center;padding:2dvh;
+ background:linear-gradient(0deg,#06111a90,transparent 78%),url(../../assets/gumnshita-pass.png) 50% 57%/cover
+}
+.sampleCaption{padding:12px 25px;text-align:center;background:#07131de3;font:600 16px/1.45 system-ui;border-radius:3px;max-width:650px;text-wrap:balance}
+.sampleCaption b{color:var(--sun);font:italic 900 17px/1.1 var(--display);text-transform:uppercase;letter-spacing:.12em}
+.sampleCaption span{display:block}
+.sampleCaption span[lang=sq]{color:#ffdb91;font-size:.88em;font-weight:500}
+.tour-contrast .sampleCaption{background:#030b10}
+.tour-large .sampleCaption,.tour-large .sampleCaption span[lang=sq]{font-size:20px}
+#guide .bindingGrid{margin-top:2.4dvh}
+#guide .bindingGrid>div{padding:12px;min-height:clamp(46px,6.5dvh,80px)}
+#guide .bindingGrid>div:hover{background:#fff1}
+#guide .bindingGrid kbd{background:#08111a;color:var(--sun)}
+#touring[data-page=Settings] main>p{display:none}
+
+
+.settingsSample{position:relative}
+.sampleTurn{position:absolute;top:14px;left:14px;background:#07131de6;color:var(--sampleRoute);font:750 15px var(--display);padding:7px 14px;border-left:3px solid}
+:is(#guide,#touring) :is(input,canvas):focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+#touring[open]{--mint:#86e6d0;scrollbar-color:#415560 #0b1721}
+#touring .tourTop>div{display:flex;align-items:center;gap:2vw}
+#touring .tourTop h2{color:var(--sun);font:800 12px system-ui;letter-spacing:.11em;text-transform:uppercase}
+#touring .tourTop nav,#touring .tourFilters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#touring .tourTop nav{height:100%;min-width:0;gap:clamp(11px,1.8vw,38px);margin-right:auto;width:auto;order:0}
+#touring .tourTop .closeAtlas{flex:none;white-space:nowrap}
+#touring :is(.closeAtlas,main button){border-radius:3px;border:var(--thin);background:#ffffff0c}
+#touring button:enabled:hover,#touring button:focus-visible{outline:1px solid var(--sun);outline-offset:-2px}
+#touring main button.chosen{background:var(--racing);color:var(--ink)}
+#touring main .routeColors button.chosen{background:#ffffff14;color:var(--paper)}
+#touring main>h3{font:900 italic 32px/1 var(--display);text-transform:uppercase;margin:2dvh 0}
+#touring article{border-radius:4px;background:#0a141c9e;padding:22px}
+#touring .badgeGrid h3{margin-top:10px;font-size:26px}
+#touring article progress{accent-color:var(--sun)}
+#touring article small{color:var(--sun)}
+#touring[data-page=Atlas] main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden;padding:2.3dvh var(--edge) 3.6dvh}
+#touring .tourFilters{margin-bottom:2dvh;gap:7px}
+#touring .tourFilters button{padding:9px clamp(12px,1vw,22px);white-space:nowrap}
+#touring .chartGrid{grid-template-columns:minmax(0,1fr) clamp(300px,26vw,420px);height:auto;gap:1.6vw;min-height:0}
+#touring .chartGrid.mapOnly{grid-template-columns:1fr;grid-template-rows:1fr}
+#touring .chartPane,#touring .tourList,#touring .tourDetail{border-radius:4px;background:#09141eab}
+#touring .chartPane{height:100%;isolation:isolate}
+#touring .chartPane canvas:focus-visible{outline-offset:-2px}
+#touring .chartPane button{background:#08131ef5;border:1px solid #bdcdde55;box-shadow:0 3px 10px #020b1344}
+#touring .chartPane button:hover,#touring .chartPane button[aria-pressed=true]{background:var(--racing);color:var(--ink)}
+#touring .expandMap{position:absolute;top:14px;right:14px}
+#touring .chartSide{max-height:none;min-height:0;gap:12px}
+#touring .chartSide[hidden],#touring .tourList button[hidden]{display:none}
+#touring .tourDetail{max-height:58%;border-left:3px solid var(--sun);padding:clamp(14px,1.5vw,26px);scrollbar-width:thin}
+#touring .tourDetail h3{margin:7px 0 4px}
+#touring .tourDetail small{color:var(--sun);text-transform:uppercase}
+#touring .tourDetail p{line-height:1.45;margin:6px 0}
+#touring .atlasSearch{margin:0;max-width:none;width:100%;padding:12px 15px;cursor:text;user-select:text;min-height:40px;color:var(--paper);border:var(--thin);background:#ffffff0a;border-radius:3px;font:550 14px system-ui}
+#touring .atlasSearch::placeholder{color:var(--mist)}
+#touring .tourList{min-height:68px;scrollbar-width:thin;overscroll-behavior:contain}
+#touring .tourList button{border:0;border-bottom:var(--thin);padding:12px 15px;font-size:14px}
+#touring .tourList button.current{background:#ffc54f1a;color:var(--sun);box-shadow:inset 3px 0 var(--sun)}
+#touring .tourList p{padding:10px 16px}
+#touring .tourList button span:last-child{font-variant-numeric:tabular-nums}
+#touring .tourList button small{margin-top:3px}
+@media(min-height:530px) and (prefers-reduced-motion:no-preference){
+ #touring[open] main,#guide[open] #guideContent{animation:reveal .22s ease-out}
+}
+@media(max-width:1200px){
+ #touring .tourTop h2{display:none}
+ #menu .pauseLayout{width:92%;column-gap:4%}
+}
+@media(max-width:960px){
+ #guide[open],#touring[open]{--edge:3vw}
+ #touring .tourTop>div{display:none}
+ #menu .pauseLayout{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+ #menu .actionList button{font-size:18px}
+ #menu .pauseTools{grid-template-columns:1fr 1fr}
+ #menu .pauseScene{min-height:190px}
+ #menu #pauseTime{letter-spacing:.03em}
+ #menu .pauseStats{font-size:10px}
+ #touring .tourDetail h3{font-size:23px}
+ #touring .chartPane button{font-size:12px;padding:9px 10px}
+}
+@media(max-aspect-ratio:11/10){
+ #loading:not(.ready) .frontArt{background-size:auto 65%;background-position:83% top;background-repeat:no-repeat;background-color:#06101b}
+ #loading:not(.ready) .frontArt:after{background:linear-gradient(0deg,#06101b 35%,transparent 61%)}
+ #loading:not(.ready) .frontFocus{top:auto;bottom:24dvh;width:min(81vw,45dvh);transform:none}
+ #loading:not(.ready) .frontFocus h1{width:92%}
+ .atTitle #loading:not(.ready) #frontActions{display:none}
+ #loading .loadTray{width:88vw}
+}
+@media(max-width:760px){
+ #guide[open],#touring[open]{--edge:4vw;--bar:54px}
+ :is(#guide,#touring) .tourOptions{grid-template-columns:1fr}
+ #guide .guideHead{gap:3vw}
+ #guide .guideHead .menuBrand{width:23vw}
+ #guide .guideHead [data-guide]{font-size:14px}
+ #menu .pauseLayout{width:90%;grid-template-columns:100%;grid-template-rows:auto auto auto auto;padding:20px 0;row-gap:20px}
+ #menu .actionList{width:100%;margin:auto}
+ #menu .actionList button.picked{transform:none}
+ #menu .actionList button{height:clamp(38px,5.3dvh,52px)}
+ #menu .pauseHead{gap:10px;padding-bottom:14px}
+ #pauseRank{font-size:10px;letter-spacing:.04em;text-align:right}
+ #menu #dismissMenu{flex:none}
+ #menu #pauseTitle{margin-bottom:14px}
+ #menu .pauseFoot{flex-wrap:wrap;gap:8px}
+ #menu .pauseFoot div{display:none}
+ #touring .tourFilters button,#touring .closeAtlas{font-size:12px;padding:8px}
+ #touring .tourTop nav button{font-size:14px}
+ #touring .tourTop nav{gap:9px}
+ #touring .chartGrid{grid-template-columns:100%;grid-template-rows:46% minmax(0,1fr);gap:1.5dvh}
+ #touring .chartSide{gap:7px}
+ #touring .tourDetail{padding:10px 14px}
+ #touring .tourDetail p{font-size:13px}
+ #touring .chartPane button{padding:7px 9px}
+ #touring .closeAtlas{margin-left:auto}
+ #hud #missionCue{font-size:12px;margin-top:7px;padding:5px 10px}
+ #touring .chartTools{right:8px;bottom:8px;gap:4px}
+ #touring .expandMap{top:8px;right:8px}
+ #touring .atlasSearch{padding:9px 12px}
+ #touring[data-page=Atlas] main{padding-block:1.5dvh}
+ #touring .tourFilters{margin-bottom:1.5dvh}
+ .sampleCaption{font-size:14px;padding:8px 12px}
+ .tour-large .sampleCaption,.tour-large .sampleCaption span[lang=sq]{font-size:17px}
+}
+@media(max-width:990px){
+ :is(#guide,#touring) .settingsSample{padding:52px 10px 10px}
+}
+@media(max-width:480px){
+ #guide .guideHead .menuBrand{display:none}
+ #guide .guideHead{gap:6vw}
+ #guide .guideHead [data-guide]{font-size:18px}
+}
+@media(max-height:680px) and (min-aspect-ratio:11/10){
+ #hud #missionCue{font-size:12px;margin-top:6px;padding:4px 10px}
+ #menu .pauseLayout{padding:12px 0;row-gap:10px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+ #menu .pauseHead,#menu .pauseFoot{padding:0;border:0}
+ #menu .pauseHead .wordmark{width:115px}
+ #menu #pauseTitle{margin:0 0 8px;font-size:28px}
+ #menu .actionList button{height:clamp(27px,5.8dvh,36px);font-size:16px}
+ #menu .pauseScene{gap:18px;min-height:105px;padding:14px}
+ #menu .pauseBrief{padding:0 14px 14px}
+ #menu #pauseJob{font-size:24px;margin:4px 0}
+ #menu #pauseSq,#menu #pauseObjective,#menu #invite{font-size:12px;margin:4px 0}
+ #menu #pauseMeter{margin:8px 0}
+ #menu .pauseTools button,#menu .pauseFoot button{padding:6px;font-size:12px}
+ :is(#guide,#touring) .settingsSample{padding:49px 10px 10px}
+ #touring[open],#guide[open]{--bar:46px;--edge:2.5vw}
+ #touring .tourTop>div{display:none}
+ #touring .tourFilters button{padding:6px 10px}
+ #touring .chartGrid{grid-template-columns:minmax(0,1fr) min(34vw,290px);grid-template-rows:100%}
+ #touring .chartSide{gap:6px}
+ #touring .tourDetail{padding:9px 13px}
+ #touring .tourDetail h3{font-size:20px;margin:2px 0}
+ #touring .tourDetail p{font-size:12px;margin:3px 0}
+ #touring .atlasSearch{min-height:32px;padding:7px 12px}
+ #touring .tourList button{padding:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ .loadRail:before,#districtPass:not([hidden]){animation:none}
+ #menu .actionList button,.loadRail:before,.tourOptions input[type=checkbox]:before{transition:none}
+}
+
+@media(max-width:570px){
+ #touring .tourTop{gap:8px}
+ #touring[open]{--bar:76px}
+ #touring .tourTop nav{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:0;flex:1}
+ #touring .tourTop nav button{font-size:clamp(13px,3.7vw,16px);padding:0 1px}
+ #touring .tourTop .closeAtlas{display:grid;place-content:center;width:34px;height:34px;font-size:0;padding:0}
+ #touring .closeAtlas:after{content:'×';font:500 20px system-ui}
+ #touring .tourFilters{mask:linear-gradient(90deg,black calc(100% - 14px),transparent);padding-right:15px}
+}

@@ -71,13 +71,14 @@ export function undercoat(model,look){
   if(!mesh?.isSkinnedMesh||!mesh.geometry.index)continue
   const geometry=groom(mesh.geometry,name.includes('Head'))
   const m=new T.MeshLambertMaterial({map:mesh.material.map,color:0xd7c8b9,side:T.DoubleSide,vertexColors:true})
-  const sleeved=look.top===3
+  const sleeved=[3,5,8,10,12].includes(look.top)
   const trousers=!!look.bottom
-  m.customProgramCacheKey=()=>'guard'+sleeved+trousers
+  const cargos=!!look.pieces?.bottom
+  m.customProgramCacheKey=()=>'guard'+sleeved+trousers+cargos
   m.onBeforeCompile=s=>{
    if(sleeved||trousers)s.vertexShader='attribute float coatZone;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
     // Keep hairs beneath long sleeves or trousers inside the garment.
-    if(${sleeved?'coatZone==1.':'false'}||${trousers?'coatZone==2.':'false'})gl_Position=vec4(2.,2.,2.,1.);`)
+    if(${sleeved?'coatZone==1.':'false'}||${cargos?'position.y<1.04':trousers?'coatZone==2.':'false'})gl_Position=vec4(2.,2.,2.,1.);`)
    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
    normal*=faceDirection;`)}
   const coat=new T.SkinnedMesh(geometry,m)

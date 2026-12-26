@@ -35,6 +35,9 @@ export function studio(source,onApply){
   choiceKeys(el,'nav [data-do^="view:"]')
   choiceKeys(el,'.subnav [data-do^="tab:"]')
   choiceKeys(el,'.identity button')
+  choiceKeys(el,'.subnav [data-do^="category:"]')
+  choiceKeys(el,'.rows .product',()=>true)
+  choiceKeys(el,'.swatches [data-do^="shade:"]')
   choiceKeys(el,'.swatches [data-do^="pick:"]',undefined,b=>b.dataset.do.split(':')[1])
   let data,view,group,stage,original,full,shopping
   const $=s=>el.querySelector(s)
@@ -48,6 +51,7 @@ export function studio(source,onApply){
   function open(saved,start='Wardrobe',store=null,roomStage=store?.fitting){
     if(el.open)return
     delete el.dataset.shop
+    el.style.removeProperty('--shop-color')
     el.setAttribute('aria-label','Character studio')
     original=saved
     data=structuredClone(saved)

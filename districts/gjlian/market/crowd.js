@@ -126,6 +126,10 @@ export async function crowd(paletteOverride,library){
           gap=Math.min(gap,Math.hypot(nx-other.position.x,nz-other.position.z))
         }
         state.speed=1.16*T.MathUtils.smoothstep(gap,.24,.85)
+        if(library?.occupied&&state.speed){
+          const [x,z]=circuit(distance+state.speed*dt)
+          if(library.occupied(x,z,.31))state.speed=0
+        }
         distance+=state.speed*dt
       }
       const [px,pz,a]=walk?circuit(distance):[x,z,yaw]

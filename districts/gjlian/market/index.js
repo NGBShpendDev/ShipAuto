@@ -2,7 +2,12 @@
 import {createDistrict as original} from '../index.js'
 import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs'
-export {roads,entries,roadWidth,terrain,farmTracks,plan} from '../index.js'
+import {buildEast,boards,roads,plan,river,landmarks} from '../east.js'
+import {roads as base,roadWidth as width} from '../roads.js'
+export {entries,farmTracks} from '../index.js'
+export {terrain} from '../east.js'
+export {roads,plan,river,landmarks}
+export const roadWidth=(i,x,z)=>i<base.length?width(i,x,z):roads[i].width
 
 function inside(x,z){return x>-60 && x<-5 && z>-48 && z<-6}
 function discardOldQuarter(T,city){
@@ -59,7 +64,9 @@ function breeze(material,time){
 }
 export function createDistrict(THREE,library){
   const time={value:0}
-  const root=original(THREE)
+  const root=original(THREE,buildEast)
+  Object.assign(root.userData,{roads,plan,landmarks})
+  boards(THREE,root)
   const close=root.dispose,baseReady=root.ready
   let market,actors,disposed=false
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)

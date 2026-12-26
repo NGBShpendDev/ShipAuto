@@ -93,7 +93,9 @@ export function herd(lib,scene,rnd){
   all.push({x,z,neck,group,cow,dog,legs,tail:group.getObjectByName(kind+'Tail'),phase:7.12*k,clock:k*1.97,amount:0,dx:0,dz:0,steps:0,neckY:neck.position.y})
  }
  let lastX,lastZ
- return (t,dt,focus)=>{
+ update.animals=all
+ return update
+ function update(t,dt,focus){
   const vx=focus.x-(lastX??focus.x),vz=focus.z-(lastZ??focus.z),speed=hypot(vx,vz)
   lastX=focus.x;lastZ=focus.z
   for(const a of all){

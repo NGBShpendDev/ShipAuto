@@ -41,8 +41,8 @@ export function dressCar(root,v,figure,guest){
     src.onBeforeCompile(shader,renderer)
     shader.uniforms.enamel={value:shade}
     shader.fragmentShader='uniform vec3 enamel;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-     float panel=paint*smoothstep(.022,.12,bright)*(1.-smoothstep(.75,1.,bright)*.52);
-     diffuseColor.rgb=mix(diffuseColor.rgb,enamel*(.14+.73*bright)*(.69+.31*diffuseColor.g),panel*.83);
+     float commuterPanel=paint*smoothstep(.022,.12,bright)*(1.-smoothstep(.75,1.,bright)*.52);
+     diffuseColor.rgb=mix(diffuseColor.rgb,enamel*(.14+.73*bright)*(.69+.31*diffuseColor.g),commuterPanel*.83);
      #include <roughnessmap_fragment>`)
    }
    materials.set(src,m)

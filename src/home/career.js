@@ -45,22 +45,26 @@ function restore(data){
   return value
  })
  const bays=Array(6).fill(null)
- const distance={}
+ const distance={},finishes={}
+ // One optional cosmetic preset per vehicle, independent of parking bays.
  for(const car of fleet){
   const i=Array.isArray(data?.bays)?data.bays.indexOf(car.id):-1
   if(i>=0&&i<tier)bays[i]=car.id
   distance[car.id]=count(data?.distance?.[car.id])
+  const finish=data?.finishes?.[car.id],paint=count(finish?.paint)
+  if(paint<=7&&(paint||finish?.satin===true))finishes[car.id]={paint,satin:finish.satin===true}
  }
  // Older saves store only consecutive counts. Friends can join mid-story
  // and fill in earlier objectives later, so keep the individual completions.
  const credits={}
- for(const [track,max] of Object.entries({village:5,campaign:15,broadcasts:42})){
+ for(const [track,max] of Object.entries({village:5,campaign:15,broadcasts:66})){
   const ids=data?.credits?.[track]
   credits[track]=Array.isArray(ids)?[...new Set(ids.filter(i=>Number.isInteger(i)&&i>=0&&i<max))]:
     Array.from({length:count(data?.[track],max)},(_,i)=>i)
  }
- return {xp,bays,distance,training,tour:restoreTour(data?.tour),spawn:count(data?.spawn,Math.min(2,tier-1)),color:tier>=4?count(data?.color,3):0,
+ return {xp,bays,distance,finishes,training,tour:restoreTour(data?.tour),spawn:count(data?.spawn,Math.min(2,tier-1)),color:tier>=4?count(data?.color,3):0,
   nightShows:Object.fromEntries(['Gumnshita','Prishtina','Gjlian'].map(c=>[c,count(data?.nightShows?.[c],100)])),
+  series:Array.isArray(data?.series)?data.series.filter(id=>typeof id==='string'):[],
   credits,village:credits.village.length,campaign:credits.campaign.length,
   broadcasts:credits.broadcasts.length,routes:Array.isArray(data?.routes)?data.routes.filter(id=>typeof id==='string'):[],
   rested:tier>=2?count(data?.rested,tier>=5?8:5):0,meters:count(data?.meters),
@@ -149,9 +153,14 @@ export function career({storage,step=0,onReward=()=>{}}){
   save()
   return true
  }
+ function winSeries(course){
+  if(state.series.includes(course.id))return
+  state.series.push(course.id)
+  award(course.title,100)
+ }
  function radio(data,previous){
   if(!data)return
-  const scenes=credit('broadcasts',previous?.journal.length??0,count(data.journal.length,42))
+  const scenes=credit('broadcasts',previous?.journal.length??0,count(data.journal.length,66))
   const stops=scenes.length
   const fresh=Object.keys(data.runs).filter(id=>data.runs[id].wins>(previous?.runs[id]?.wins??0)&&!state.routes.includes(id))
   if(!stops&&!fresh.length)return
@@ -180,6 +189,6 @@ export function career({storage,step=0,onReward=()=>{}}){
   else save()
   return first
  }
- return {state,radio,recordShow,save,claimTour,completeTour,get saved(){return saved},get rank(){return rank(state.xp)},get trip(){return Math.floor(trip)},
+ return {state,radio,winSeries,recordShow,save,claimTour,completeTour,get saved(){return saved},get rank(){return rank(state.xp)},get trip(){return Math.floor(trip)},
   train,points,restRate,mileageXP,plateXP,drive,park,plate,rest,progress,resetTrip(){trip=0}}
 }

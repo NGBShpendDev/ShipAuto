@@ -1,3 +1,4 @@
+import {paintStudio,paintControls} from './paint.js'
 import {menuBrand,choiceKeys} from '../ui/menus.js'
 import {saveLabel,accountLabel,accountsEnabled} from './account.js'
 import * as T from 'three'
@@ -33,6 +34,8 @@ export function estatePanel(game){
  choiceKeys(dialog,'nav button')
  choiceKeys(dialog,'.roster button',()=>matchMedia('(min-width:761px)').matches)
  const {career,scene,renderer,actor}=game,{state:s}=career
+ const studio=paintStudio(game,dialog)
+ let editing=false
  const lens=new T.PerspectiveCamera(50,1,.08,780)
  let tab='Home',car=0,view=0,started=0,training=false
  const tabs=['Home','Garage','Career']
@@ -75,20 +78,27 @@ export function estatePanel(game){
    const b=bayOf(collection,id)
    return button('car:'+i,`<img src="assets/garage/${id}.jpg" alt="">${name}<small>${b>=0?'BAY '+number(b+1):'Village'}</small>`,i===car)
   }).join('')
+  const stage=`<div class="vehicleStage">
+    <canvas tabindex="0" aria-label="Rotate ${spec.name} by dragging or using arrow keys"></canvas>
+    <span aria-hidden="true">${number(car+1)}</span>
+    <div class="rotateHint">↔ &nbsp; Drag to rotate</div>
+   </div>`
+  if(editing&&!guest)return `<section class="finishPanel"><div class="eyebrow">Paint studio</div><h2>${spec.name}</h2>${paintControls(button)}</section>
+   <section class="vehicle">${stage}<div class="paintLabel" aria-live="polite"></div></section>`
   return `<section class="roster"><div class="eyebrow">${guest?label(collection)+"’s garage":"Family garage"} &nbsp; / &nbsp; ${collection.bays.filter(Boolean).length} of ${tier} stored</div>
    <h2>Collection</h2><div class="carList" aria-label="Vehicles">${list}</div></section>
    <section class="vehicle" aria-live="polite">
-   <div class="vehicleStage"><span aria-hidden="true">${number(car+1)}</span><img src="assets/garage/${spec.id}.jpg" alt="${spec.name}"></div>
+   ${stage}
    <div class="eyebrow">${stored?(slot<3?'North':'South')+' bay '+number(slot+1):'Village car'} &nbsp; / &nbsp; ${number(car+1)} of ${number(fleet.length)}</div>
    <h2>${spec.name}</h2>
    <dl class="specs">
-    <div><dt>Top speed</dt><dd>${Math.round(spec.limit*3.6)} <span>km/h</span></dd></div>
+    <div><dt>Top speed</dt><dd>${Math.round((spec.flight?.cruise||spec.limit)*3.6)} <span>km/h</span></dd></div>
     <div><dt>Length</dt><dd>${spec.length.toFixed(2)} <span>m</span></dd></div>
     <div><dt>${guest?'Width':'Distance'}</dt><dd>${guest?spec.width.toFixed(2):s.distance[spec.id].toLocaleString()} <span>m</span></dd></div>
    </dl>
    ${guest?'<p>Guest access · Only the owner can manage these cars.</p>'+button('Friends','Visit details'):`
-   <div class="actions">${room&&!room.space?button('enter','Enter my home',true,game.riding()||!game.inVillage()):''}
-   ${button('park',stored?'Park in bay':'Store car',true,!!reason||(!stored&&full))}
+   <div class="actions">${button('customPaint','Customize paint',true)}${room&&!room.space?button('enter','Enter my home',true,game.riding()||!game.inVillage()):''}
+   ${button('park',stored?'Park in bay':'Store car',false,!!reason||(!stored&&full))}
    ${button('deliver','Bring to drive',false,!!reason||!stored)}
    ${stored&&room?.space&&!game.campaign()?button('takeOut','Drive into village',false,!!reason):''}
    ${stored?button('remove','Release bay',false,!!reason):''}</div>
@@ -116,8 +126,9 @@ export function estatePanel(game){
    <div class="choices">${button('tasks','Challenges',!training)}${button('skills','Skills · '+career.points()+' available',training)}</div>
    ${training?skillPage():`
    ${track('Family story',s.village+s.campaign,20,'Village jobs earn 90–180 XP. Story steps earn 100 or 200 XP.')}
-   ${track('Radio Ura',s.broadcasts,42,'40 XP per scene and 70 XP per chapter.')}
-   ${track('Free roam',s.routes.length,18,'Earn 80 XP the first time you finish each route.')}
+   ${track('Radio Ura',s.broadcasts,66,'40 XP per scene and 70 XP per chapter.')}
+   ${track('Free roam',s.routes.length,23,'Earn 80 XP the first time you finish each route.')}
+   ${track('Race & fly',s.series.length,9,'Win each street race and flight mission for 100 XP.')}
    ${track('Collector',mastery,fleet.length,'Drive each car 50 m for 65 XP. Finish the fleet for 200 extra.')}
    ${track('Home run',Math.min(200,career.trip),200,'Drive 200 m, then stop inside the garage for 90 XP. Mileage pays '+career.mileageXP()+' XP every 200 m.')}
    ${track('Precision',s.bulls%5,5,'Hit plates for '+career.plateXP()+' XP or the center for '+(career.plateXP()+10)+'. Every fifth bullseye adds 60 XP.')}
@@ -134,6 +145,8 @@ export function estatePanel(game){
   const list=dialog.querySelector('.carList')
   const left=list?.scrollLeft,top=list?.scrollTop
   const active=same&&dialog.contains(document.activeElement)?document.activeElement.dataset.action:null
+  if(tab!=='Garage'||game.visiting())editing=false
+  dialog.toggleAttribute('data-paint',editing)
   dialog.dataset.tab=tab
   dialog.innerHTML=`<div class="estateTop">${menuBrand}<nav aria-label="Home and career">${tabs.map(name=>button(name,icon(name)+name+(name==='Friends'&&incoming?' ('+incoming+')':''),tab===name)).join('')}</nav>
    <div class="levelMeter"><b>LV ${number(r.level)}</b><div>${r.level===maxLevel?'MAX LEVEL':r.earned+' / '+r.needed+' XP'}${bar(r.fraction)}</div></div>
@@ -151,11 +164,14 @@ export function estatePanel(game){
    cars.scrollTo(left||0,top||0)
    cars.querySelector('.chosen')?.scrollIntoView({block:'nearest',inline:'nearest'})
   }
+  if(tab==='Garage')studio.mount(car,editing)
+  else studio.clear()
   const previous=active&&dialog.querySelector('[data-action="'+CSS.escape(active)+'"]:enabled')
   const focus=previous||dialog.querySelector('nav .chosen')
   focus.focus({preventScroll:true})
  }
  function open(target){
+  editing=false
   tab=game.inVillage()?target:'Career';view=0;started=performance.now()
   game.pause()
   delete dialog.dataset.tab
@@ -175,6 +191,23 @@ export function estatePanel(game){
   }
   if(tabs.includes(action)){tab=action;started=performance.now()}
   if(action==='car')car=i
+  if(action==='customPaint'){
+   editing=true;render()
+   dialog.querySelector('.paints [aria-pressed=true]').focus({preventScroll:true})
+   return
+  }
+  if(editing&&['paint','sheen','compare','factory','cancelPaint','applyPaint'].includes(action)){
+   if(!studio.change(action,i)){
+    dialog.querySelector('output').textContent='Unable to save finish'
+    return
+   }
+   if(!['cancelPaint','applyPaint'].includes(action))return
+   editing=false
+   render(action==='applyPaint'?'Finish applied':'')
+   dialog.querySelector('[data-action=customPaint]').focus({preventScroll:true})
+   return
+  }
+  if(action==='Garage')editing=false
   if(action==='skills'||action==='tasks')training=action==='skills'
   if(action==='more'||action==='less'&&game.atHome()&&!game.visiting()){
    if(career.train(i,action==='more'?1:-1))note=skills[i].name+' · '+s.training[i]+' / '+skillCap
@@ -208,5 +241,5 @@ export function estatePanel(game){
   renderer.render(scene,lens)
   actor.visible=visible
  }
- return {open,draw,close:()=>dialog.close(),get active(){return dialog.open},get tab(){return tab},refresh:render,notice:text=>dialog.querySelector('output').textContent=text}
+ return {open,draw,close:()=>editing?dialog.querySelector('[data-action=cancelPaint]').click():dialog.close(),get active(){return dialog.open},get tab(){return tab},refresh:render,notice:text=>dialog.querySelector('output').textContent=text}
 }

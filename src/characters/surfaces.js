@@ -1,3 +1,5 @@
+import {fabricIndex,fitted} from './collections.js'
+import {textile} from './textiles.js'
 import {skin,shade} from './face.js'
 import * as T from 'three'
 import {hairColors,dyes} from './catalog.js'
@@ -32,7 +34,7 @@ export function surfaces(a,{eye,rest,height}){
       mat.roughness=.35
       shade(mat,'iris',{eye},`
         if(vMapUv.x>.84 && vMapUv.y<.16)discard;
-        vec2 center=vMapUv.x+vMapUv.y>1.?vec2(.707,.702):vec2(.29,.29);
+        vec2 center=vMapUv.x+vMapUv.y>1.?vec2(.705,.702):vec2(.293,.298);
         float radius=length(vMapUv-center);
         float ring=smoothstep(.075,.103,radius)*(1.-smoothstep(.103,.13,radius));
         float lid=1.-.48*smoothstep(.0,.006,bindPoint.y-eye.y);
@@ -43,7 +45,7 @@ export function surfaces(a,{eye,rest,height}){
       mat.alphaTest=kind==='hair'?.19:kind==='beard'?.33-.002*(a.beardDensity??50):.29
       mat.alphaToCoverage=true
       const tint=new C(hairColors[kind==='beard'?a.beardColor:a.hairColor])
-      const brim=kind==='hair'&&a.hat?eye.y+(a.hat===2?.024:.033)*(height/1.81):10
+      const brim=kind==='hair'&&a.hat&&a.hat!==10?eye.y+(a.hat===2?.024:.033)*(height/1.81):10
       const special=kind==='hair'&&a.cut>=20
       const tips=new C(['#d2d9ed','#e14480','#f1a442','#3970ff'][a.cut-20]||'#000000')
       shade(mat,'strands',{tint,brim,tips,gradient:special?a.cut:0,trim:kind==='hair'?(a.cut===20?17:a.cut):0,coils:Number(id==='hair2'),eye},`
@@ -70,7 +72,10 @@ export function surfaces(a,{eye,rest,height}){
       }
       mat.side=T.DoubleSide
       const color=dye!=='Original'?dye:kind==='top'?[null,'#7b3f2d',null,null,null,'#292e32','#81323c','#55583c'][a.top]:null
-      if(id==='stripe'){
+      const tile=fabricIndex(a,kind)
+      if(tile>=0){
+        textile(mat,tile,kind==='shoes'?a.shoeColor:a[kind+'Color'],kind,fitted(a,kind),height)
+      }else if(id==='stripe'){
         // Keep the stripe spacing even across the extended hem.
         shade(mat,'stripes',{tint:new C(color||'#24242b'),band:height*.069},`
           float stripe=smoothstep(-.08,.08,sin(6.283185*bindPoint.y/band));

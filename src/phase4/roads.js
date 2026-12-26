@@ -1,5 +1,5 @@
 import {road,angle,clamp} from '../layout.js'
-import {roads} from '../../districts/gjlian/roads.js'
+import {roads,eastRoads} from '../../districts/gjlian/east.js'
 
 // Road centre lines in world metres. The village and northern approach use
 // the renderer's curves. City blocks meet at actual junctions.
@@ -11,7 +11,7 @@ const grid=[
 const networks={
   Gumnshita:[village,[[-14,0],[10,0]]],
   Prishtina:[[[-49,-43],[49,-43],[49,43],[0,43],[-49,43],[-49,-43]],[[0,43],[0,30]]],
-  Gjlian:[...grid,roads[1].points.filter(([,z])=>z<=-52),[[64,52],[100,52],[137,99]]]
+  Gjlian:[...grid,roads[0].points.filter(([x])=>x>=64),...eastRoads.map(r=>r.points),roads[1].points.filter(([,z])=>z<=-52),[[64,52],[100,52],[137,99]]]
 }
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const mix=(a,b,t)=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]

@@ -54,7 +54,7 @@ export function flooring(barber){
 }
 export function brand(s,barber){
   return artwork(1536,650,(c,txt)=>{
-    const accent=barber?'#efca88':'#ff7536'
+    const accent=barber?'#efca88':s.color
     c.fillStyle=barber?'#113b39':'#181e24';c.fillRect(0,0,1536,650)
     c.strokeStyle=accent;c.lineWidth=5
     if(barber){
@@ -67,7 +67,7 @@ export function brand(s,barber){
     c.save();c.translate(696,78);c.scale(6,6);c.lineWidth=1.7;c.lineCap=c.lineJoin='round'
     c.stroke(new Path2D(paths[s.icon]));c.restore()
     txt(s.title,768,442,barber?254:270,'#fff2d5',barber?50:25,barber?'Georgia':'system-ui',barber?700:1000)
-    txt(s.city.toUpperCase()+'   /   KOSOVË',768,555,46,accent,13)
+    txt(s.city.toUpperCase()+'   /   '+(barber?'KOSOVË':s.label.toUpperCase()),768,555,46,accent,barber?13:8)
   })
 }
 export function poster(s,variant){

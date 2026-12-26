@@ -1,3 +1,6 @@
+import {footwear,finishMount} from './wearables.js'
+import {tailor} from './tailor.js'
+import {expedition} from './expedition.js'
 import {combatRig} from './combatPose.js'
 import {whiskers} from './whiskers.js'
 import {Vector3 as V,Quaternion,MathUtils} from 'three'
@@ -5,7 +8,7 @@ import {expression} from './expression.js'
 import {animateFace} from './face.js'
 import {body} from './body.js'
 import {surfaces} from './surfaces.js'
-import {joint,finish} from './shapes.js'
+import {joint} from './shapes.js'
 import {headgear,torsoGear,wrist} from './gear.js'
 import {locomotion,groundFoot,anchor} from './locomotion.js'
 
@@ -13,6 +16,7 @@ export function human(root,a,seed=root.id){
   const rig=body(a)
   const {bones:b,rest:r,eye,model,height}=rig
   rig.dress(surfaces(a,rig))
+  if(a.pieces?.top||a.pieces?.bottom)tailor(model,b,a)
   whiskers(a,rig)
   const controls=expression(seed)
   animateFace(rig,controls,a)
@@ -26,8 +30,9 @@ export function human(root,a,seed=root.id){
     g.position.copy(point).sub(r[name])
     g.scale.setScalar(size)
     decorate(g)
-    if(g.children.length)finish(g)
+    if(g.children.length)finishMount(g)
     else g.removeFromParent()
+    return g
   }
   // Fit the frames, earrings and hats independently around the head.
   const bare={...a,hat:0,ears:0,glasses:0}
@@ -39,13 +44,20 @@ export function human(root,a,seed=root.id){
     g.scale.z=.82*scale
     headgear(g,{...bare,hat:a.hat})
   })
-  mount('spine_03',new V(0,r.upperarm_l.y+.048*scale,r.upperarm_l.z-.011),scale,
+  const chest=mount('spine_03',new V(0,r.upperarm_l.y+.048*scale,r.upperarm_l.z-.011),scale,
     g=>torsoGear(g,a,r.upperarm_l.x/scale,.15))
+  expedition(chest,a,.15)
   const combat=combatRig(model,b)
   const sample=locomotion(seed,scale)
-  const clearance=Math.max(.036,.066+(a.frame?.055:0)+.00055*(a.hips-a.shoulders))
+  const sleeveRoom=a.pieces?.top==='jacket'?.044:0
+  const clearance=Math.max(.036,.066+(a.frame?.055:0)+.00055*(a.hips-a.shoulders))+sleeveRoom
   const limbs=['l','r'].map((key,i)=>{
     const s=i?-1:1,side='_'+key
+    if(a.pieces?.shoes){
+      const point=r['foot'+side].clone()
+      point.y=0;point.z+=.031*scale
+      mount('foot'+side,point,scale,g=>footwear(g,a,s))
+    }
     const delta=(from,to)=>r[to+side].clone().sub(r[from+side])
     const arm=delta('upperarm','lowerarm').normalize(),fore=delta('lowerarm','hand').normalize()
     mount('lowerarm'+side,r['hand'+side],scale,g=>{
@@ -102,7 +114,7 @@ export function human(root,a,seed=root.id){
       // Bend in the hanging arm's frame, independent of the fitted rest angle.
       fore.quaternion.premultiply(undoUpper).multiply(foreBind)
       const hand=b['hand'+side]
-      hand.rotation.set(.6*wrist,0,-s*.024)
+      hand.rotation.set(.6*wrist,f.limbs[i].palm||0,-s*.024+(f.limbs[i].fan||0))
       hand.quaternion.premultiply(undoFore).multiply(handBind)
       const grip=state.weapon||state.combat||state.passage||state.traversal||state.pose
       for(const {bone,bend,fan} of limbs[i].fingers){

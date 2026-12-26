@@ -1,3 +1,4 @@
+import {recovery} from './acting.js'
 import {combatRig} from './combatPose.js'
 import {weaponPose} from './weaponPose.js'
 import {vehiclePose} from './vehiclePose.js'
@@ -16,7 +17,7 @@ export function locomotion(seed=0,scale=1){
   let moving=0,brisk=0,jog=0,run=0
   let phase=0,speed=0,turn=0,wasAir=false,drive=0
   let exertion=0,lead=1,look=0,striding=false,peak=0
-  const applyActions=maneuvers()
+  const applyActions=maneuvers(),settle=recovery()
   const frame={limbs:[{s:1,side:'l'},{s:-1,side:'r'}]}
   const still={},stride={},accent={}
   const transitions=[takes.start,takes.stop,takes.brake].map(take=>({take,u:1}))
@@ -124,7 +125,7 @@ export function locomotion(seed=0,scale=1){
         z:(-.034+.066*s+.48*accent[k+'z'])*idle+gait*travel,
         lift:gait*height+.55*idle*accent[k+'lift'],
         support:gait>.78&&step>=.002&&step<.44-.251*jog&&height<.034,
-        pitch,shrug,glide,
+        pitch,shrug,glide,palm:0,fan:0,
         arm:rest*(.096+.035*s+still[k+'arm'])+gait*(stride[k+'arm']-.12*jog)+.28*accent[k+'arm']-.055*drive,
         spread:.145+.04*gait+.026*breath+.043*s*turn+
           .6*(rest*still[k+'spread']+gait*stride[k+'spread']),
@@ -135,6 +136,7 @@ export function locomotion(seed=0,scale=1){
       })
     }
     applyActions(frame,dt,state,speed,landed,launch,lead)
+    settle(dt,state,frame)
     if(state.passage)vehiclePose(frame,state.passage)
     else if(state.weapon)weaponPose(frame,state.weapon)
     return frame

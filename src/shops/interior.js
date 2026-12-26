@@ -90,7 +90,7 @@ export function interior(game,store){
   dialog.setAttribute('aria-label',store.title+' · '+store.city)
   dialog.innerHTML=`<div class="shop-sign">${icon(store.icon)}<div><strong>${store.title}</strong><small>${store.city} · ${store.label}</small></div></div>
     <div class="shop-wallet"><span></span><output></output><button data-floor="exit">Exit <kbd>Esc</kbd></button></div>
-    <section class="shop-talk" aria-live="polite"><b></b><span></span></section>
+    <section class="shop-talk" aria-live="polite"><b></b><span lang="en"></span><span lang="sq"></span></section>
     <section class="shop-trial" hidden><span></span><button data-floor="review">Review <kbd>R</kbd></button><button data-floor="undo">Undo <kbd>X</kbd></button></section>
     <button class="shop-use" data-floor="use" hidden><kbd>E</kbd> <span></span></button>
     <div class="shop-guide"><kbd>WASD</kbd> Move　 Drag or <kbd>← →</kbd> Look　 <kbd>V</kbd> View　 <kbd>C</kbd> Wardrobe</div>`
@@ -100,16 +100,21 @@ export function interior(game,store){
   dialog.tabIndex=-1
   dialog.focus()
   const $=s=>dialog.querySelector(s)
-  function say(text,name=host,duration=4.6){
-    $('.shop-talk b').textContent=name
-    $('.shop-talk span').textContent=text
+  function say(en,sq,duration=5.5){
+    $('.shop-talk b').textContent=host
+    $('.shop-talk [lang=en]').textContent=en
+    $('.shop-talk [lang=sq]').textContent=sq
     $('.shop-talk').hidden=false
     notice=duration
     staffGesture=1.25
   }
   const ape=()=>game.look().model==='ape'
-  say(barber?ape()?'Welcome in! We keep your fur as it is. Try our gear at the desk.':'Take a seat for a cut or a beard trim. You can try colours here, too.':
-    'Welcome! Outfits on the left, gear on the right. Come see me at the counter.')
+  if(!barber)say('Welcome to '+store.label+'! Outfits on the left, exclusive gear on the right.',
+    'Mirë se erdhe në '+store.label+'! Veshjet majtas, aksesorët ekskluzivë djathtas.')
+  else if(ape())say('Welcome! We’ll leave your fur as it is. Try the gear at the desk.',
+    'Mirë se erdhe! Gëzofin po ta lëmë siç është. Provo aksesorët te banaku.')
+  else say('Sit down for a haircut or a beard trim. You can try colors too.',
+    'Ulu të t’i presim flokët a të ta rregullojmë mjekrën. Mund të provosh edhe ngjyra.')
   effect('steel',.56)
   const resetMotion=()=>{held.clear();vx=vz=0;drag=null}
   const lookAt=(dx,dy)=>{
@@ -168,7 +173,8 @@ export function interior(game,store){
     if(!station||fit)return
     if(station.id==='door')return leave()
     if(barber&&ape()&&station.id!=='service'){
-      say('I only cut human hair. Use C to switch characters, or see me at the desk for gear.')
+      say('I only cut human hair. Press C to change character or try the gear at the desk.',
+        'Unë qeth vetëm njerëz. Shtyp C për të ndërruar personazhin ose provo aksesorët te banaku.')
       return
     }
     browse(barber&&ape()?'Gear':station.tab,undefined,station.id)
@@ -199,14 +205,16 @@ export function interior(game,store){
     element.onpointermove=e=>{if(e.pointerId===pointer)rotate(e.movementX*.014)}
     element.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.0015))}
     return {
-      change(look){state.look=look},
+      change(look){state.look={...look}},
+      showItem(slot,yaw){state.slot=slot;state.angle=yaw},
       focus(mode){state.full=mode==='full';state.zoom=1},
       rotate:d=>rotate(d*PI/4),scale,frame(){},
       walk:salon?null:choice=>{keep={...choice,look:state.look}},
       purchased(name){
         reaction=1.85
         effect('xp',.72)
-        say(salon?'That suits you. Come back any time.':name+' is yours. Find it in your wardrobe.',host,3.6)
+        if(salon)say('That suits you. Come back any time.','Po të rri mirë. Hajde kur të duash.')
+        else say(name+' is yours. Find it in your wardrobe.',name+' është në garderobën tënde.')
       },
       dispose(){
         if(chair)chair.rotation.y=0
@@ -217,7 +225,8 @@ export function interior(game,store){
           const {item}=trial
           $('.shop-trial span').textContent='Preview · '+item.name+(owns(game.profile(),item.id)?'':' · €'+item.price)
           $('.shop-trial').hidden=false
-          say('Take a look in the mirror. Review to buy, or undo to switch back.',host,3.3)
+          say('Check the mirror. Press R to review or X to change back.',
+            'Shiko në pasqyrë. Shtyp R për ta parë prapë ose X për t’u kthyer si më parë.')
         }
         syncLook()
         resetMotion()
@@ -329,8 +338,13 @@ export function interior(game,store){
       const {left,top,width:w,height:h}=fit.element.getBoundingClientRect()
       const seat=!!fit.chair,full=fit.full
       const isApe=fit.look.model==='ape'
-      const centre=full?(seat?.74:isApe?.97:person.height*.475):(isApe?1.8:person.eyeHeight-(seat?.41:.035))
-      const viewHeight=full?(seat?2.24:2.77):isApe?.76:.648
+      const detail=!full&&({
+        neck:[isApe?1.46:person.eyeHeight-.28,.84],
+        pack:[isApe?1.31:person.eyeHeight-.39,1.25],
+        wrist:[isApe?.94:person.height*.47,1.03]
+      })[fit.slot]
+      const centre=detail?detail[0]:full?(seat?.74:isApe?.97:person.height*.475):(isApe?1.8:person.eyeHeight-(seat?.41:.035))
+      const viewHeight=detail?detail[1]:full?(seat?2.24:2.77):isApe?.76:.648
       const distance=full?3.04:1.52
       camera.fov=2*Math.atan(viewHeight*height/(h*2*distance*fit.zoom))*180/PI
       camera.setViewOffset(width,height,(width-w)/2-left,(height-h)/2-top,width,height)

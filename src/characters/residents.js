@@ -1,3 +1,4 @@
+import {valleyWalks} from '../../districts/gjlian/roadside.js'
 import {hairChains} from '../wind.js'
 import * as T from 'three'
 import {reading,delivery,poseStep} from './expression.js'
@@ -103,6 +104,10 @@ export function residentMotion({root,animations},seed){
 }
 
 const looks={
+  Mira:['Hana',{frame:1,top:3,topColor:7,cut:6,bottom:2,ears:1}],
+  Agim:['Arben',{age:72,beard:2,hairColor:5,top:2,topColor:9,hat:1}],
+  Arta:['Elira',{frame:1,top:1,topColor:10,cut:4,bottom:1,glasses:1}],
+  Genc:['Dren',{age:38,top:7,topColor:3,beard:2,hat:2,bottom:0}],
   Luan:['Luan',{top:2,topColor:8,hat:1,hatColor:1,wrist:1}],
   Besa:['Elira',{frame:1,top:1,topColor:7,bottom:0,cut:5,glasses:2,ears:1}],
   Rrahman:['Arben',{age:88,top:4,topColor:2,beard:3,hairColor:5,beardColor:5,build:77}],
@@ -128,6 +133,7 @@ const stops={
     Sage:[-3.25,17.82,1.14],Razz:[5,-9.2,1.85,[10,-9.2,-1.93]]
   },
   Gjlian:{
+    ...valleyWalks,
     // The animated market owns the six counter roles and their collisions.
     Teuta:[-57.6,47.3,-.14],Sage:[-23.1,-24.9,.97],
     Razz:[-13,-20.47,-1.9,[-13,-24.6,1.93]],
@@ -141,9 +147,10 @@ export function residents(scene,models,cars){
   scene.add(group)
   rigHava(models.Hava.root)
   let active=[],district,cue,caption
+  let occupied=(x,z,r)=>district==='Gumnshita'&&touchesCar(cars,x,z,r)
   function speak(line,t,node){cue=reading(line,t);caption=node}
   function create(name){
-    let root,motion
+    let root,motion,eyeHeight=1.62
     if(models[name]){
       root=models[name].root
       if(name==='Razz'){
@@ -154,13 +161,13 @@ export function residents(scene,models,cars){
       const [preset,clothes]=looks[name],look=initial('human')
       applyPreset(look,preset)
       const player=actor(group,null,Object.assign(look,clothes))
-      root=player.root
+      root=player.root;eyeHeight=player.eyeHeight
       motion=(dt,t,s)=>player.motion(dt,t,{...s,lookYaw:s.look})
     }
     group.add(root)
     root.name=name
     contact(root,1.14,.83,.77)
-    const npc={root,motion}
+    const npc={root,motion,eyeHeight}
     pool.set(name,npc)
     return npc
   }
@@ -168,27 +175,47 @@ export function residents(scene,models,cars){
     district=city
     for(const {root} of pool.values())root.visible=false
     active=Object.entries(stops[city]).map(([name,stop])=>{
-      const {root,motion}=pool.get(name)||create(name)
       const [x,z,yaw,end]=stop
+      // At the western arrival point these routes are hundreds of metres
+      // away. Keep the collision anchor, deferring rig fitting and textures.
+      const defer=city==='Gjlian'&&Object.hasOwn(valleyWalks,name)
+      const {root,motion,eyeHeight}=pool.get(name)||(defer?{root:new T.Group()}:create(name))
       root.position.set(x,name==='Fadil'?.025:name==='Hava'?.055:floor(x,z),z)
       root.rotation.y=yaw
-      root.visible=true
-      motion(0,0,{speed:0,distance:Infinity})
-      return {root,motion,stop,end,wait:name==='Razz'?5:8,walking:false,returning:false,
+      root.visible=!!motion
+      motion?.(0,0,{speed:0,distance:Infinity})
+      return {name,root,motion,eyeHeight,stop,end,pace:0,spin:0,wait:x>260?1+Math.abs(x+z)%6:name==='Razz'?5:8,walking:false,returning:false,
         greeted:false,age:10}
     })
   }
-  function update(t,dt,focus,floor=ground){
+  function warm(focus){
+    let candidate,best=122
+    for(const npc of active){
+      if(npc.motion)continue
+      const p=npc.root.position,d=hypot(focus.x-p.x,focus.z-p.z)
+      if(d<best){candidate=npc;best=d}
+    }
+    if(!candidate)return
+    const a=create(candidate.name)
+    a.root.position.copy(candidate.root.position)
+    a.root.rotation.copy(candidate.root.rotation)
+    a.root.visible=false
+    a.motion(0,0,{speed:0,distance:Infinity})
+    Object.assign(candidate,a)
+  }
+  function update(t,dt,focus,floor=ground,substep=false){
     if(dt<=0)return
+    if(!substep&&district==='Gjlian')warm(focus)
     if(dt>1/30){
       const steps=Math.ceil(dt*60)
-      for(let i=1;i<=steps;i++)update(t-dt+i*dt/steps,dt/steps,focus,floor)
+      for(let i=1;i<=steps;i++)update(t-dt+i*dt/steps,dt/steps,focus,floor,true)
       return
     }
     if(cue&&(t-cue.start>=cue.end||caption?.isConnected===false))cue=null
     for(const npc of active){
       const {root,motion,stop,end}=npc,p=root.position
       const dx=focus.x-p.x,dz=focus.z-p.z,distance=hypot(dx,dz)
+      if(!motion)continue
       root.visible=distance<74
       if(!root.visible){npc.due=null;npc.elapsed=0;continue}
       if(root.combat){
@@ -204,13 +231,17 @@ export function residents(scene,models,cars){
         const yaw=npc.walking?atan2(dest[0]-p.x,dest[1]-p.z):(npc.returning?end:stop)[2]
         const turn=angle(root.rotation.y,yaw)
         headingError=turn
-        turnRate=clamp(turn*5,-3,3)
+        turnRate=npc.spin=T.MathUtils.damp(npc.spin,clamp(turn*4.8,-2.85,2.85),14,dt)
         root.rotation.y+=turnRate*dt
         if(npc.walking){
-          const step=Math.min(left,1.7*dt*smoothstep(left,-.15,.7)*smoothstep(cos(turn),.86,1))
+          const closing=distance>0?(dx*sin(yaw)+dz*cos(yaw))/distance:0
+          const room=closing>.6?smoothstep(distance,1.28,2.5):1
+          const desired=(1.48+.21*sin(stop[0]*.53+stop[1]))*smoothstep(left,-.18,.82)*smoothstep(cos(turn),.79,1)*room
+          npc.pace+=clamp(desired-npc.pace,-4*dt,2.85*dt)
+          const step=Math.min(left,npc.pace*dt)
           const x=p.x+sin(yaw)*step,z=p.z+cos(yaw)*step
-          if(left<.045||district==='Gumnshita'&&touchesCar(cars,x,z,.44)){
-            npc.walking=false
+          if(left<.045||occupied(x,z,.37)){
+            npc.walking=false;npc.pace=0
             npc.wait=6
             npc.returning=!npc.returning
           }else if(hypot(focus.x-x,focus.z-z)>1.25||hypot(focus.x-x,focus.z-z)>distance){
@@ -231,12 +262,13 @@ export function residents(scene,models,cars){
         npc.greeted=true
       }
       const acknowledge=npc.age<1.15?sin(npc.age*7.8)*sin(PI*npc.age/1.15):0
-      motion(step,t,{speed,turnRate,headingError,distance,look,floor,acknowledge,talking})
+      const lookPitch=look==null?0:clamp(atan2((focus.y??0)+1.62-p.y-npc.eyeHeight,distance),-.28,.28)
+      motion(step,t,{speed,turnRate,headingError,distance,look,lookPitch,floor,acknowledge,talking})
     }
   }
   function blocked(x,z,r){
     return active.some(({root:{position:p}})=>hypot(x-p.x,z-p.z)<r+.34)
   }
   enter('Gumnshita',ground)
-  return {group,enter,update,blocked,speak}
+  return {group,enter,update,blocked,speak,set occupied(fn){occupied=fn},get occupied(){return occupied},get active(){return active}}
 }

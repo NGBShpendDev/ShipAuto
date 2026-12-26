@@ -1,7 +1,7 @@
 import {gust as breeze} from './wind.js'
 import * as T from 'three'
 import {boxes as gardenBoxes} from './streets/loggia.js'
-import {sin,cos,PI,ground} from './layout.js'
+import {sin,cos,PI,ground,block} from './layout.js'
 const plane=new T.PlaneGeometry()
 let falloff
 export function contact(parent,w,d,opacity=.7){
@@ -54,6 +54,7 @@ export function dress({mesh,box,put,tex,mats,wood,iron,black,cream,solid,rnd,sce
  mesh(new T.PlaneGeometry(5.88,4.68),solid(0xffffff,{map}),-4,.051,-10.5).rotation.x=-PI/2
  // Fadil's counter and wall display.
  for(let x of [21.5,26.5]){
+  block(x,-14.82,2.59,.44,2.8)
   box(wood,x,1.54,-14.96,2.59,2.55,.21)
   for(let i=0;i<5;i++){
    let y=.6+i*.46
@@ -68,10 +69,12 @@ export function dress({mesh,box,put,tex,mats,wood,iron,black,cream,solid,rnd,sce
  for(let i=0;i<9;i++)box(i%2?green:copper,22.06+i%3*.36,1.22+Math.floor(i/3)*.149,-12.84,.35,.144,.32)
  for(let x of [-8.6,4.87]){
   box(wood,x,1.32,7.54,.167,2.66,.167)
+  block(x,7.54,.167,.167,2.66)
  }
  // Garage clutter and tool bench.
  for(let i=0;i<6;i++){
   const x=-12.5-i*.47
+  block(x,2.58,.46,.46,.65)
   put(tube,i%3?iron:red,x,.32,2.58,.431,.648,.431)
   for(let h of [.07,.36,.6])put(tube,black,x,h,2.58,.459,.042,.459)
  }

@@ -8,7 +8,7 @@ export {roadWidth} from './roads.js'
 export {terrain,farmTracks} from './valley.js'
 
 /** Synchronous geometry in metres. Await .ready for external material maps. */
-export function createDistrict(THREE){
+export function createDistrict(THREE,extend){
   const root=new THREE.Group()
   root.name='Gjlian'
   root.userData={plan,entries,roads,farmTracks,collisions:[]}
@@ -20,6 +20,7 @@ export function createDistrict(THREE){
   valleyScene(g,valley,actors)
   streetscape(g,valley)
   town(g,city,actors)
+  extend?.(g,valley,actors)
   root.ready=g.complete()
   let disposed=false
   root.dispose=()=>{

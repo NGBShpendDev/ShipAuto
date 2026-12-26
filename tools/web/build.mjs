@@ -16,6 +16,8 @@ const write = (path,source) => {
 for (const path of ['assets','vendor','src','style.css','index.html','districts/gjlian','districts/prishtina']) {
   cpSync(path,dest(path),{recursive:true,filter(file){
     const name = basename(file)
+    // Keep internal development notes and generation job IDs out of the public client.
+    if (file.startsWith('src/') && name.endsWith('.md') || file==='assets/wardrobe/README.md' || /^districts\/.*\/README\.md$/.test(file) && !file.includes('/people/')) return false
     if (name.startsWith('.') || ['openape','source','stills','ws','node_modules','dist'].includes(name)) return false
     return !/\.(blend\d*|mp4|ts|py|cjs|log)$/.test(file) && !(file.startsWith("districts/") && /\/(preview[^/]*|verify.mjs|walk.js|tour.js|index.html)$/.test(file))
   }})
@@ -40,14 +42,14 @@ edit('src/characters/residents.js', [/^import \{Rig\}.*$/m,''],
   [/if\(name==='Razz'\)\{[^]*?\}else motion=residentMotion/,'motion=residentMotion'],
   ['const looks={',"const looks={\n  Razz:['Dren',{hat:1,top:2,topColor:3}],Sage:['Hana',{top:3,cut:5,glasses:1}],"])
 edit('src/phase4/campaign.js', [/^ +if\(!\(await fetch\(base.+$/m,''])
-edit('src/phase4/panel.js', [/^ +if\(!preview\) button\('Host private session'.*$/m,''],
-  [/const match=\/\^#campaign=.*$/m,'const match=null'],['Start the shared story','Start the solo story'])
+edit('src/phase4/panel.js', [/^ +if\(!preview\)\s*button\('Host private session'.*$/m,''],
+  [/const match=\/\^#campaign=.*$/m,'const match=null'],['Campaign & co-op','Solo campaign'],['solo or host up to three cousins','solo'])
 write('src/home/account.js',readFileSync('tools/web/guest.js'))
 edit('src/home/social.js', [/export function friends\(game,button\)\{[^]*$/,"export function friends(){return '<section><h2>Solo edition</h2><p>Campaign progress and home upgrades are saved in this browser. Private rooms require the local edition.</p></section>'}\n"])
 edit('src/game.js', [/ if\(\/\^#\[a-f0-9\].*\n else story.init\(\)/," story.init()"])
 edit('index.html', [/<div id="invite">.*?<\/div>/,'<div id="invite">Solo edition · Saves on this device</div>'],
   ['<button id="share"','<button id="share" style="display:none"'],['Campaign &amp; co-op','Solo campaign'])
-for (const module of ['world','village','campaign','radio-world','radio','protocol']) {
+for (const module of ['world','village','campaign','radio-world','radio','protocol','series','rivals']) {
   const source = readFileSync('services/campaign/src/'+module+'.ts','utf8')
   write('radio/adapter/'+module+'.js',stripTypeScriptTypes(source).replaceAll(".ts'",".js'"))
 }

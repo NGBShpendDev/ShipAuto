@@ -81,7 +81,7 @@ export function parkFleet(cars){
     const batch=new T.InstancedMesh(g,m,poses.length)
     batch.castShadow=batch.receiveShadow=!shadow
     for(const [j,{x,z,yaw}] of poses.entries()){
-     origin.position.set(x,capital?.018:.162,z)
+     origin.position.set(x,capital?.018:x>260?-.043:.162,z)
      origin.rotation.y=yaw+.022*Math.sin(z+x*13)
      origin.updateMatrix();matrix.copy(origin.matrix)
      if(shadow){shade.updateMatrix();matrix.multiply(shade.matrix)}

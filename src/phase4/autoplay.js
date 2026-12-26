@@ -12,7 +12,11 @@ const brake=({speed},input)=>{
 // and the server retain the player, seats, cargo, dialogue and quest state.
 function* plan(g,goal) {
   const {story,p}=g
-  const walk=(point,r=2.4)=>walkRoute(p,[point.x,point.z],r,g.clear)
+  const walk=(point,r=2.4)=>{
+    const task=walkRoute(p,[point.x,point.z],r,g.clear)
+    task.limit=90+distance(p,point)/5
+    return task
+  }
   const drive=name=>driveRoute(name,g.driveBlocked)
   const tap=code=>()=>{
     if(g.talking) return
@@ -177,6 +181,8 @@ export function autoplay(g) {
     document.activeElement?.blur()
   }
   function start(){
+    if(g.story.book?.racing)return g.notify('Withdraw from Race & fly to use Auto play.')
+    if(g.riding&&g.vehicle.flight?.height)return g.notify('Land before starting Auto play.')
     if(g.story.open){
       if(!g.story.canAuto)return
       if(g.story.active)g.story.closeChoice()
@@ -222,7 +228,7 @@ export function autoplay(g) {
         const goal=book?.autoGoal()
         steps=plan(g,goal)
         task=null
-        label.textContent=goal?.side?'Route '+Math.min(18,book.progress.clears+1)+'/18':
+        label.textContent=goal?.side?'Route '+Math.min(book.routeCount,book.progress.clears+1)+'/'+book.routeCount:
           goal?'Radio Ura '+Math.min(book.chapterCount,state.radio.chapter+1)+'/'+book.chapterCount:
           quest?'Mission '+Math.min(5,quest.completed.length+1)+'/5':'Village '+Math.min(5,g.step+1)+'/5'
       }
@@ -238,16 +244,16 @@ export function autoplay(g) {
         elapsed=0
         if(!task){
           steps=null
-          if(quest&&!quest.active&&(!book||!book.progress.route&&book.progress.clears===18)){
+          if(quest&&!quest.active&&(!book||!book.progress.route&&book.progress.clears===book.routeCount)){
             finished=paused=true
-            label.textContent=book?(book.chapterCount+5)+'/'+(book.chapterCount+5)+' · 18/18 · Complete':'Part I · Complete'
+            label.textContent=book?(book.chapterCount+5)+'/'+(book.chapterCount+5)+' · '+book.routeCount+'/'+book.routeCount+' · Complete':'Part I · Complete'
             pause.textContent='Free roam'
           }
           return
         }
       }
       elapsed+=dt
-      if(elapsed>90)throw Error('Route blocked. Move clear and press P to continue.')
+      if(elapsed>(task.limit??90))throw Error('Route blocked. Move clear and press P to continue.')
       if(task({...g.controls(),dt},g.input))task=null
     }catch(error){
       manual()

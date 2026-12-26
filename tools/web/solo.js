@@ -1,9 +1,10 @@
 // Web edition. Use the campaign's actual world reducer, with one local player.
-import {apply, newWorld, quest, spawn, unseat} from './world.js'
+import {apply, newWorld, quest, spawn, unseat, upgradeFleet} from './world.js'
 import {CampaignError} from './protocol.js'
 import {emptyRadio} from './radio.js'
 import {current, loadProfiles} from '../../src/characters/profiles.js'
 export * from './protocol.js'
+export * as series from './series.js'
 export * as radio from './radio.js'
 export {districts, gateways, places} from './campaign.js'
 export {currentJob, motion, villageFrame} from './village.js'
@@ -11,6 +12,7 @@ export {currentJob, motion, villageFrame} from './village.js'
 const key = id => 'shipauto.web.world.v1.' + id
 export class CampaignClient {
   constructor(data) {
+    upgradeFleet(data.world)
     this.data = data
     this.credentials = data.credentials
     this.state = this.snapshot()
@@ -38,7 +40,7 @@ export class CampaignClient {
     const {world,member,credentials,epoch,revision,checkpoint} = this.data
     return structuredClone({roomId:credentials.roomId,hostId:member.id,mode:'solo',epoch,revision,
       savedAt:checkpoint?.at ?? null,cousins:[{...member,pose:world.poses[member.id]}],
-      vehicles:world.vehicles,quest:quest(world),radio:world.radio ?? emptyRadio()})
+      vehicles:world.vehicles,series:world.series,quest:quest(world),radio:world.radio ?? emptyRadio()})
   }
   persist() {
     if (!this.data.temporary) localStorage.setItem(key(this.credentials.roomId), JSON.stringify(this.data))
@@ -61,6 +63,7 @@ export class CampaignClient {
     } else if (cmd.type === 'restore') {
       if (!next.checkpoint) throw new CampaignError('NO_SAVE')
       next.world = structuredClone(next.checkpoint.world)
+      upgradeFleet(next.world)
       unseat(next.world,next.member.id)
       for (const car of next.world.vehicles) car.pose.speed = 0
       Object.assign(next.world.poses[next.member.id],{speed:0,air:0})

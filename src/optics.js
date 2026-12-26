@@ -1,3 +1,4 @@
+import {mirrorTiming} from './streets/mirrorTiming.js'
 import * as T from 'three'
 
 // All BRDF terms are multiplied by the light's irradiance. Outside a
@@ -125,7 +126,7 @@ export function cameraPass(renderer,low){
  }`})
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat);quad.frustumCulled=false;scene2.add(quad)
  renderer.info.autoReset=false
- return (scene,camera)=>{
+ const draw=(scene,camera)=>{
   renderer.info.reset()
   renderer.getDrawingBufferSize(size)
   if(target.width!==size.x||target.height!==size.y)target.setSize(size.x,size.y)
@@ -135,6 +136,8 @@ export function cameraPass(renderer,low){
   bloom.draw(renderer,scene2,cam2,quad)
   renderer.setRenderTarget(null);renderer.render(scene2,cam2)
  }
+ draw.target=target
+ return draw
 }
 
 // The virtual camera is below the road, looking upward, with inverted Y.
@@ -211,15 +214,19 @@ export function puddleView(renderer,scene,low,wet,surfaces,culling,receivers=[])
  const eye=new T.PerspectiveCamera(),direction=new T.Vector3()
  const clip=new T.Matrix4(),boxes=wetSections(receivers)
  target.scissorTest=true
- let frame=0
+ const due=mirrorTiming(),prior=new T.Vector3(),forward=new T.Vector3()
+ let fresh=true,lens=0,aspect=0
  function draw(camera){
   const p=camera.position
   uniforms.poolStrength.value=0
-  if(wet.value<.045||Math.abs(p.z)>36||Math.abs(p.x)>39||p.y<=.05){frame=0;return}
+  if(wet.value<.045||Math.abs(p.z)>36||Math.abs(p.x)>39||p.y<=.05){fresh=true;return}
   uniforms.poolStrength.value=Math.min(1,(36-Math.abs(p.z))*.16,(39-Math.abs(p.x))*.17)
-  if(frame++%2)return
+  camera.getWorldDirection(direction)
+  if(!due(performance.now(),prior.distanceToSquared(p),forward.dot(direction),fresh||camera.aspect!==aspect||Math.abs(camera.fov-lens)>2))return
+  fresh=false;lens=camera.fov;aspect=camera.aspect
+  prior.copy(p);forward.copy(direction)
   eye.position.set(p.x,.015-p.y,p.z)
-  camera.getWorldDirection(direction);direction.y*=-1
+  direction.y*=-1
   eye.up.set(0,1,0).applyQuaternion(camera.quaternion);eye.up.y*=-1
   eye.lookAt(direction.add(eye.position))
   eye.aspect=camera.aspect;eye.fov=camera.fov+5
@@ -229,7 +236,7 @@ export function puddleView(renderer,scene,low,wet,surfaces,culling,receivers=[])
   const rows=wetRows(eye,target.height)
   // Keep the original projection and texel grid for all shader calculations.
   // Only the culling planes and raster scissor use the narrower range.
-  if(!rows){uniforms.poolStrength.value=0;frame=0;return}
+  if(!rows){uniforms.poolStrength.value=0;fresh=true;return}
   const rect=wetRect(boxes,uniforms.poolVP.value,target.width,target.height,rows,target.scissor)
   clip.copy(eye.projectionMatrix)
   clip.elements[0]*=target.width/rect.z

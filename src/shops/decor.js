@@ -1,3 +1,4 @@
+import {districts} from '../characters/collections.js'
 import * as T from 'three'
 import {Reflector} from '../../vendor/objects/Reflector.js'
 import {joint,box,oval,form,line,ring,finish} from '../characters/shapes.js'
@@ -7,7 +8,6 @@ import {brand,flooring,poster,lettering,rug} from './finishes.js'
 
 const ink='#171f23',cream='#fbead0',gold='#e4b46e',iron='#383c40',leather='#903629',walnut='#663b2a'
 const {PI,sin,cos}=Math
-const palette=['#ce502c','#e2b475','#24525d','#85b8b2','#d5ceb7','#2b3743','#933b42']
 function plant(g,x,z){
   form(g,'#b46548',[[0,.23,.23],[.51,.305,.305],[.55,.32,.32]],x,0,z)
   oval(g,walnut,x,.54,z,.296,.028,.296)
@@ -17,7 +17,7 @@ function plant(g,x,z){
     leaf.rotation.set(Math.atan2(r,h),a,0,'YXZ')
   }
 }
-function shirt(g,x,y,z,i){
+function shirt(g,x,y,z,i,palette){
   const m=joint(g,x,y,z),color=palette[i%7]
   ring(m,gold,0,-.042,0,.046,.053,.009)
   line(m,walnut,[[-.25,-.19,0],[0,-.082,0],[.25,-.19,0]],.022)
@@ -32,7 +32,7 @@ function shirt(g,x,y,z,i){
   if(i%2)for(let j=0;j<3;j++)oval(m,cream,0,-.401-j*.041,0,.22,.009,.078)
   else box(m,cream,.099,-.308,.07,.079,.032,.009)
 }
-function stack(g,x,y,z,i){
+function stack(g,x,y,z,i,palette){
   for(let j=0;j<4;j++){
     const b=joint(g,x,y+.046+j*.091,z)
     b.rotation.y=sin(i+j)*.065
@@ -79,7 +79,8 @@ export function decorate(scene,s,plan,low){
   const {barber,index}=plan
   const room=joint(scene),g=joint(room),lit=joint(room),front=joint(room)
   const oak=['#b77749','#996246','#ad7146'][index]
-  const brandColor=barber?['#174e49','#153d4c','#24554e'][index]:['#b94c2a','#a63725','#c15d2e'][index]
+  const {palette}=districts[s.city]
+  const brandColor=barber?['#174e49','#153d4c','#24554e'][index]:palette[1]
   const chairs=[],lamps=[],shadows=[]
   function shadow(x,z,w,d,strength=.76){
     const m=contact(room,w,d,strength)
@@ -114,7 +115,7 @@ export function decorate(scene,s,plan,low){
   box(g,gold,.77,1.39,-3.729,.075,.03,.01)
   box(g,iron,.29,1.112,-3.577,.145,.073,.216).rotation.x=.24
   if(barber)products(g,-.88,1.092,-3.72,6)
-  else stack(g,-.94,1.11,-3.7,3)
+  else stack(g,-.94,1.11,-3.7,3,palette)
   shadow(0,-3.82,5,1.8)
   for(const side of [-1,1]){
     const wall=joint(g,side*5.78,0,0)
@@ -180,21 +181,21 @@ export function decorate(scene,s,plan,low){
       shadow(x,.12,2.65,3.57)
       for(let i=-1;i<=1;i++)for(const n of [-1,1]){
         const dx=x+n*.338,dz=.1+i*.655
-        if(side<0)stack(g,dx,.904,dz,i+2+n+index)
+        if(side<0)stack(g,dx,.904,dz,i+2+n+index,palette)
         else{
           const item=joint(g,dx,1.047,dz)
           item.rotation.y=(n<0?-.51:.32)+i*.28
           box(g,ink,dx,.958,dz,.489,.114,.44)
           if(i===1){
             item.position.y=1.021
-            headgear(item,{model:'ape',hat:n<0?4:1,hatColor:n<0?11:17})
+            headgear(item,{model:'ape',hat:5+index*2+Number(n>0),hatColor:n<0?[6,1,8][index]:[11,2,3][index]})
           }else if(i===0){
             item.position.y=1.53
             torsoGear(item,{pack:n<0?2:1,packColor:n<0?6:4,neck:0},.14,.065)
           }else{
             item.position.y=1.237
             oval(item,walnut,0,-.046,0,.139,.178,.093)
-            headgear(item,{model:'human',glasses:5,lensColor:5})
+            headgear(item,{model:'human',glasses:6+index,lensColor:[1,5,1][index]})
           }
         }
       }
@@ -203,12 +204,12 @@ export function decorate(scene,s,plan,low){
         for(const h of [.382,2.876])box(wall,oak,i*3.21,h,.431,.117,.073,.75)
       }
       for(const h of [.362,2.84])box(wall,oak,0,h,.449,6.53,.079,.81)
-      for(let i=-4;i<=4;i++)stack(wall,i*.678,.408,.462,5+i+index)
+      for(let i=-4;i<=4;i++)stack(wall,i*.678,.408,.462,5+i+index,palette)
       box(wall,gold,0,2.399,.49,6.45,.033,.033)
       for(let i=-8;i<=8;i++){
         const rack=joint(wall,i*.367,2.399,.51)
         rack.rotation.y=side*.934
-        shirt(rack,0,0,0,i+8+index+(side>0?2:0))
+        shirt(rack,0,0,0,i+8+index+(side>0?2:0),palette)
       }
       panel(room,lettering(side>0?'ESSENTIALS':'NEW IN',s.color),side*5.364,3.165,0,2.24,.415,-side*PI/2,true)
     }

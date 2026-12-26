@@ -4,7 +4,8 @@ import type { District, Ending, Line, Objective, Pose } from './campaign.ts'
 
 export type Mode = 'solo' | 'private'
 export type Seat = 0 | 1 | 2 | 3
-export type VehicleId = 'hatchback' | 'van'
+import type { Special, Series } from './series.ts'
+export type VehicleId = Special | 'hatchback' | 'van'
 export interface Cousin {
   id: string
   name: string
@@ -17,6 +18,7 @@ export interface Vehicle {
   id: VehicleId
   pose: Pose
   seats: [string | null, string | null, string | null, string | null]
+  pad?: Pose
   cargo: 'speaker' | null
 }
 export interface JournalEntry extends Line {
@@ -31,6 +33,7 @@ export interface Quest {
 }
 import type {Radio,RadioCommand} from './radio.ts'
 export interface Snapshot {
+  series?: Series
   radio?: Radio
   roomId: string
   mode: Mode
@@ -45,6 +48,8 @@ export interface Snapshot {
 
 export type Command =
   | RadioCommand
+  | { type: 'grid'; course: string; pro?: boolean }
+  | { type: 'withdraw' }
   | { type: 'wear'; look: Look }
   | { type: 'walk'; pose: Pose }
   | { type: 'enter'; vehicle: VehicleId; seat: Seat }

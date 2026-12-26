@@ -34,7 +34,7 @@ export function neighbourhoodLife(game){
   const city=map.name,s=booths[city],radio=story.active?story.state.radio:null
   const key=[city,day.phase,day.wet,day.open,radio?.chapter,radio?.choices.length,radio?.support?.length,story.state?.epoch,story.active].join('/')
   if(key!==last){refresh();last=key}
-  stand.update(city,map,day,visits,radio?.chapter>=14,p)
+  stand.update(city,map,day,visits,radio?.chapter>=(radio?.eastFirst?22:14),p)
   if(home)stand.root.visible=false
   people(p,t,Math.min(.06,dt),day,visits,home||auto)
   audio.city=city;audio.phase=day.phase

@@ -20,20 +20,31 @@ export function applyPrefs(save=false){
 export function options(parent,ui,earned,resize){
  const {add,button}=ui
  const col=add(parent,'div','','tourOptions')
+ const sample=add(col,'div','','settingsSample')
  const visual=add(col,'section'),input=add(col,'section')
+ const turn=add(sample,'div','↱   Right in 20 m','sampleTurn')
+ turn.hidden=!prefs.guidance
+ const caption=add(sample,'div','','sampleCaption')
+ add(caption,'b','Hava')
+ add(caption,'span','Remember the way home! Bring it back to our garage.').lang='en'
+ add(caption,'span','Mos e harro rrugën për në shtëpi! Ktheje në garazhin tonë.').lang='sq'
  add(visual,'h3','Readability')
  add(input,'h3','Camera & performance')
  function control(box,key,text,min,max){
   const row=add(box,'label',text)
   const field=add(row,'input')
+  field.setAttribute('aria-label',text)
+  field.dataset.setting=key
   if(max){
    field.type='range';field.min=min;field.max=max;field.step=5;field.value=prefs[key]
    const out=add(row,'output',field.value+'%')
-   field.oninput=()=>{prefs[key]=+field.value;out.textContent=field.value+'%';applyPrefs(true)}
+   const sync=()=>{field.style.setProperty('--fill',(field.value-min)*100/(max-min)+'%');out.textContent=field.value+'%'}
+   sync()
+   field.oninput=()=>{prefs[key]=+field.value;sync();applyPrefs(true)}
    if(key==='scale')field.onchange=resize
   }else{
    field.type='checkbox';field.checked=prefs[key]
-   field.onchange=()=>{prefs[key]=field.checked;applyPrefs(true)}
+   field.onchange=()=>{prefs[key]=field.checked;turn.hidden=!prefs.guidance;applyPrefs(true)}
   }
  }
  control(visual,'large','Larger bilingual subtitles')
@@ -45,11 +56,37 @@ export function options(parent,ui,earned,resize){
  control(input,'sensitivity','Look speed',40,200)
  control(input,'volume','Game audio',0,100)
  control(input,'scale','Render scale',50,100)
- add(visual,'p','Route color · claim more in Passport')
- for(const [name,id] of [['Mint'],['White'],['Coral','driver'],['Ice','kerb'],['Amber','story']]){
-  if(!id||earned.includes(id))button(visual,name,()=>{prefs.tint=name;refresh()},prefs.tint===name?'chosen':'')
+ add(visual,'p','Route color · unlock more in Passport')
+ const palette=add(visual,'div','','routeColors')
+ function selectColor(){
+  for(const b of palette.children){
+   const selected=b.textContent===prefs.tint
+   b.classList.toggle('chosen',selected)
+   b.setAttribute('aria-pressed',selected)
+  }
+  sample.style.setProperty('--sampleRoute',colors[prefs.tint])
  }
- function refresh(){applyPrefs(true);resize();parent.replaceChildren();options(parent,ui,earned,resize)}
- button(input,'Restore defaults',()=>{Object.assign(prefs,defaults);refresh()})
+ for(const [name,id] of [['Mint'],['White'],['Coral','driver'],['Ice','kerb'],['Amber','story']]){
+  const b=button(palette,name,()=>{prefs.tint=name;applyPrefs(true);selectColor()})
+  b.style.setProperty('--swatch',colors[name])
+  if(id&&!earned.includes(id)){b.disabled=true;b.title='Unlock in Passport'}
+ }
+ selectColor()
+ const reset=button(input,'Restore defaults',()=>{
+  Object.assign(prefs,defaults)
+  turn.hidden=!prefs.guidance
+  applyPrefs(true);resize()
+  for(const field of col.querySelectorAll('input')){
+   const key=field.dataset.setting
+   if(field.type==='checkbox')field.checked=prefs[key]
+   else{
+    field.value=prefs[key]
+    field.style.setProperty('--fill',(field.value-field.min)*100/(field.max-field.min)+'%')
+    field.nextElementSibling.textContent=field.value+'%'
+   }
+  }
+  selectColor()
+ },'restorePrefs')
+ reset.title='Reset settings for this device'
  add(parent,'p','I   Atlas   ·   Y   Touring action   ·   M   Story & free roam   ·   U   Shops   ·   H   Home   ·   C   Character   ·   Esc   Game menu')
 }

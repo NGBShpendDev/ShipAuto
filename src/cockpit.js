@@ -4,6 +4,8 @@ import {damp} from './layout.js'
 const V=T.Vector3
 // Lamp centre, lens width and rear cluster height. Follow the contour of each scan.
 const lamps={
+ flaka:[.726,.584,.212,.579],deti:[.725,.617,.184,.582],rrufe:[.736,.546,.17,.60],
+ bora:[.51,.78,.14,1.21],shqipe:[.571,.77,.16,1.05],
  silber:[.672,.733,.336,.835],veloce:[.667,.708,.326,.797],moor:[.731,.995,.312,.816],
  diesel:[.561,.69,.31,.744],metro:[.59,.755,.235,.791],regent:[.644,.735,.29,.71],
  adriatic:[.65,.638,.289,.713],velour:[.731,1.04,.293,.818],prestige:[.672,.733,.336,.835]
@@ -60,7 +62,7 @@ function cluster(car,instruments,title){
    c.fillRect(105,-2,i%5?9:19,i%5?3:6);c.restore()
    if(!(i%5)){
     c.font='bold 19px sans-serif';c.fillStyle='#e1edfb'
-    c.fillText(i*increment/5,85*Math.cos(a),85*Math.sin(a)+7)
+    c.fillText(+((i*increment/5).toFixed(2)),85*Math.cos(a),85*Math.sin(a)+7)
    }
   }
   c.fillStyle=color;c.font='bold 20px sans-serif';c.fillText(unit,0,89)
@@ -70,14 +72,18 @@ function cluster(car,instruments,title){
  return (speed,lights,door,indicator)=>{
   const km=Math.round(Math.abs(speed)*3.6),d=car.cabin.drive
   const gear=speed<-.1?'R':km?'D'+(d?.gear||1):'P',tach=Math.round((d?.rpm||800)/80)*.08
-  const state=km+gear+lights+door+indicator+'/'+tach
+  const altitude=car.flight?.height.toFixed(1)
+  const state=km+gear+lights+door+indicator+'/'+tach+'/'+altitude
   if(last===state)return
   last=state;c.fillStyle='#071018';c.fillRect(0,0,768,300)
-  dial(151,km,160,20,'km/h');dial(617,tach,8,1,'×1000')
-  c.textAlign='center';c.fillStyle=color;c.font='bold 34px sans-serif';c.fillText(gear,384,49)
+  const scale=car.spec?.flight?200:car.spec?.limit>45?320:160
+  dial(151,km,scale,scale/8,'km/h')
+  if(car.flight)dial(617,car.flight.height,56,7,'m AGL')
+  else dial(617,tach,scale>160?10:8,scale>160?1.25:1,'×1000')
+  c.textAlign='center';c.fillStyle=color;c.font='bold 34px sans-serif';c.fillText(car.flight?.height?'VTOL':gear,384,49)
   c.fillStyle='white';c.font='bold 90px sans-serif';c.fillText(km,384,134)
   c.font='22px sans-serif';c.fillText('km/h',384,165)
-  c.fillStyle=door?'#ff8642':'#79ffa1';c.fillText(door?'DOOR':lights?'LIGHTS':'',384,207)
+  c.fillStyle=door?'#ff8642':'#79ffa1';c.fillText(door?'DOOR':car.flight?altitude+' m AGL':lights?'LIGHTS':'',384,207)
   c.font='bold 43px sans-serif';c.fillStyle='#62ff96'
   if(indicator===-1||indicator===2)c.fillText('◀',315,57)
   if(indicator>0)c.fillText('▶',453,57)
@@ -115,7 +121,13 @@ export function fitCar(car,title){
  const tail=front.clone(),reverse=front.clone()
  reverse.name='Reverse'
  const [x,y,width,h]=lamps[car.name]||[.715,.785,.263,.8]
- if(car.name!=='Kombi'){
+ const custom=car.getObjectByName('Cabin').userData.atelier
+ if(custom){
+  car.traverse(o=>{
+   const lamp={Daylight:front,Stop:tail,Backup:reverse}[o.material?.name]
+   if(lamp)o.material=lamp
+  })
+ }else if(car.name!=='Kombi'){
   for(const s of [-1,1]){
    lens(car,front,s,x,y,width,-1)
    lens(car,tail,s,x,h,width,1)
@@ -132,7 +144,7 @@ export function fitCar(car,title){
   const mat=new T.MeshBasicMaterial({color:0xff990c,toneMapped:false})
   mat.userData.blinker=s
   const ray=new T.Raycaster()
-  for(const end of [-1,1]){
+  if(!car.spec?.flight)for(const end of [-1,1]){
    const y0=end===1?h+.048:y+.044,x0=(x+width*.235)*s
    ray.set(new V(x0,y0,4*end),new V(0,0,-end))
    const hit=ray.intersectObject(car,true).find(v=>v.object.material?.isMeshStandardMaterial)
@@ -172,8 +184,8 @@ export function fitCar(car,title){
    indicators[1].visible=state.blink>0
    for(const o of glass)o.visible=!inside&&!o.broken
    for(const mat of optics)mat.emissiveIntensity=state.lights?4:.08
-   front.visible=state.lights||car.name==='Kombi'
-   front.color.setHex(state.lights?0xfffce1:0x978777)
+   front.visible=state.lights||custom||car.name==='Kombi'
+   front.color.setHex(state.lights?0xfffce1:custom?0xa4c7db:0x978777)
    tail.color.setHex(state.braking?0xff371e:state.lights?0xe50804:0x630905)
    reverse.visible=state.speed<-.3
    draw(state.speed,state.lights,state.open||state.pulse>0||state.pulls.size>0,state.blink)

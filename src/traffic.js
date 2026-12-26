@@ -46,6 +46,7 @@ function junction(flow,floor){
  const group=new T.Group(),faces=[],poles=[]
  group.name='Traffic signals · '+flow.city
  for(const l of flow.lanes){
+  if(l.uncontrolled)continue
   const {x,z,yaw}=l.light,root=new T.Group()
   root.position.set(x,floor(x,z)+.016,z);root.rotation.y=yaw;group.add(root)
   const edge=l.width*.5+.32
@@ -132,17 +133,23 @@ export function traffic(scene,garage,map,residents){
   }
   signals=cache.get(map.name);flow=signals.flow;signals.group.visible=true
  }
- function tick(dt,time,p,riding,wet){
-  if(flow?.city!==map.name)switchCity()
+ // Clear the solo course during an event. Once it ends, bring traffic
+ // back outside the immediate braking zone, never inside the player's car.
+ const diverted=new Set()
+ function tick(dt,time,p,riding,wet,closed=false){
+  if(flow?.city!==map.name){diverted.clear();switchCity()}
   if(shared){
+   diverted.clear()
    const world=remote.sample(performance.now())
    if(world?.city===map.name)flow=world
    return
   }
+  if(closed)for(const v of flow.cars)diverted.add(v)
+  else for(const v of diverted)if(hypot(v.x-p.x,v.z-p.z)>30)diverted.delete(v)
   const targets=[]
   if(!riding)targets.push({x:p.x,z:p.z,spec:{length:.68,width:.68},yaw:0})
   garage.forEach((v,i)=>{
-   if(v.visible&&(map.name==='Gumnshita'||i===0||i===fleet.length))
+   if(v.visible&&!(v.flight?.height>2.2))
     targets.push({x:v.position.x,z:v.position.z,yaw:v.rotation.y,speed:v.cabin.speed,spec:v.spec||fleet[i]||vanSpec})
   })
   moveTraffic(flow,dt,time,targets,wet)
@@ -154,6 +161,7 @@ export function traffic(scene,garage,map,residents){
   for(const obj of pool)obj.root.visible=false
   nearby=null
   for(const v of flow.cars){
+   if(diverted.has(v))continue
    const dx=v.x-p.x,dz=v.z-p.z,dist=hypot(dx,dz)
    if(v.heard!==undefined&&v.heard!==v.horn)
     trafficHorn(v.id,clamp((dx*cos(yaw)-dz*sin(yaw))/8,-1,1),dist,inside)
@@ -196,13 +204,10 @@ export function traffic(scene,garage,map,residents){
   mist.end(night,height);lighting.end()
  }
  function hit(x,z,r){
-  return flow?.cars.some(v=>overlaps(v,x,z,r))||signals?.poles.some(p=>hypot(x-p.x,z-p.z)<r+.11)
+  return flow?.cars.some(v=>!diverted.has(v)&&overlaps(v,x,z,r))||signals?.poles.some(p=>hypot(x-p.x,z-p.z)<r+.11)
  }
- function contact(x,z,a,spec){
-  const r=spec.width/2,d=spec.length/2-r
-  return flow?.cars.find(v=>[-d,0,d].some(b=>overlaps(v,x+sin(a)*b,z+cos(a)*b,r)))
- }
- return {tick,draw,hit,contact,receive,disconnect,get shared(){return shared},
+ return {tick,draw,hit,receive,disconnect,
+  get poles(){return signals?.poles||[]},diverted:v=>diverted.has(v),get shared(){return shared},
   react(x,z,slot,force){if(flow&&!shared)incident(flow,x,z,slot,force)},
   get flow(){return flow},get nearby(){return nearby}}
 }

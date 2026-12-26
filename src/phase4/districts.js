@@ -38,7 +38,7 @@ export function districts(scene, world) {
       person.motion=(dt,t,state)=>motion(dt,t,actor.combat?{...state,combat:actor.combat,speed:0}:state)
       return person
     }
-    const group = city==='Gjlian'?data.createDistrict(T,{human:patron,initial,shapes}):data.createDistrict(T)
+    const group = city==='Gjlian'?data.createDistrict(T,{human:patron,initial,shapes,occupied:world.people.occupied}):data.createDistrict(T)
     group.patrons=patrons
     try { await group.ready }
     catch (error) { group.dispose(); throw error }
@@ -83,7 +83,8 @@ export function districts(scene, world) {
     if (!shot&&r>.15&&feet<1.85&&root.pedestrianBlocked?.(x,z,r))return true
     if (!map) return villageBlocked(x,z,r,feet)
     if (map.canStand) return !map.canStand(x,z,r,1.85,feet)
-    if (Math.abs(x)+r>260 || Math.abs(z)+r>200) return true
+    const {min:lo,max:hi}=map.plan.tile
+    if (x-r<lo[0]||x+r>hi[0]||z-r<lo[1]||z+r>hi[1]) return true
     for (const {min,max} of root.userData.collisions) {
       if (x>min[0]-r && x<max[0]+r && z>min[2]-r && z<max[2]+r) {
         const y=ground(x,z)+feet
@@ -120,10 +121,17 @@ export function districts(scene, world) {
         ctx.restore()
       }else for (const [,x,z] of buildings) ctx.fillRect(x-4,z-4,8,8)
     } else {
+      if(map.river){
+        ctx.save()
+        const {left,right}=map.river
+        ctx.fillStyle='#418caa'
+        ctx.fillRect(left,-200,right-left,400)
+        ctx.restore()
+      }
       for (const {points,width} of map.roads ?? []) path(points,width)
       for (const route of map.routes ?? []) path(route.map(([x,,z])=>[x,z]),5)
       for (const {min,max} of root.userData.collisions) {
-        if (min[1]<2 && max[0]-min[0]>3 && max[2]-min[2]>3)
+        if (min[1]>-2 && min[1]<2 && max[0]-min[0]>3 && max[2]-min[2]>3)
           ctx.fillRect(min[0],min[2],max[0]-min[0],max[2]-min[2])
       }
     }
@@ -140,7 +148,9 @@ export function districts(scene, world) {
     for(const actor of root.patrons)if(actor.combat)actor.rotation.y=actor.combatYaw
     root.marketWeather(wet,night)
   }
-  return {show, ground, blocked, radar, update, get root(){return root}, get name(){return name}}
+  return {show, ground, blocked, radar, update, walkers:new Set(),animals:world.stock.animals,
+    get bounds(){return map?.footprint??map?.plan.tile??{min:[-116,-235],max:[116,140]}},
+    get root(){return root}, get name(){return name}}
 }
 
 // Local shop reflections, wet stone and stall lights follow the game's weather.

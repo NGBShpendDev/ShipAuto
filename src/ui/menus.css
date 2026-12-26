@@ -154,7 +154,6 @@ dialog#estate{--gold:var(--sun);--rule:var(--thin);--muted:var(--mist);backgroun
 #campaign .campaignProgress b{float:right;color:var(--sun)}
 #campaign progress{width:100%;height:6px;display:block;accent-color:var(--sun);margin-top:6px}
 #campaign .campaignProgress+small{color:var(--mist)}
-#campaign[data-page=controls] section{border-block:var(--thin);padding:0 0 14px;margin:20px 0 12px}
 /* Radio Ura */
 dialog.routeBook{--gold:var(--sun);--mint:#93e9cd}
 dialog.routeBook[open][data-page=board]{
@@ -180,7 +179,7 @@ dialog.routeBook[open][data-page=board]{
 .routeBook .routeContents>p{margin:15px 0;max-width:100ch}
 .routeBook .routeFilter{gap:6px}
 .routeBook .routeFilter button{margin:0}
-.routeBook .routeFilter button:last-child{margin-left:auto}
+.routeBook .routeFilter:not(.busStops) button:last-child{margin-left:auto}
 .routeBook .routeFilter button.selected{background:#ffbf3215;color:var(--sun);border-color:var(--sun)}
 .routeGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.6vw,35px)}
 .routeBook .routeItem{border:var(--thin);border-radius:4px;background:#192630;overflow:hidden;margin:0 0 10px;padding:18px 22px;transition:border-color .16s}

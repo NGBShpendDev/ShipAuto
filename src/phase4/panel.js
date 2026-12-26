@@ -55,19 +55,21 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
     dialog.dataset.page=kind
     dialog.replaceChildren()
     content=dialog
-    if(kind==='lobby'){
+    const wide=kind==='lobby'||kind==='controls'
+    if(wide){
       content=add('section','')
       content.className='campaignArt'
       content.innerHTML=menuBrand
     }
     add('div',tag).className='area'
     add('h2',title).id='campaignTitle'
-    if(kind==='lobby'){
+    if(wide){
       content=add('section','',dialog)
       content.className='campaignForm'
     }
     error=add('p','')
     error.setAttribute('role','alert')
+    dialog.scrollTop=0
     pause()
     if(!dialog.open) dialog.showModal()
   }
@@ -86,7 +88,15 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
     return b
   }
   function close(){dialog.close()}
-  dialog.oncancel=e=>{if(busy||page==='ended')e.preventDefault()}
+  function back(){
+    if(page==='lobby'&&inviteFromURL())history.replaceState(null,'',location.pathname+location.search)
+    close()
+  }
+  dialog.oncancel=e=>{
+    if(busy||page==='ended')return e.preventDefault()
+    if(page==='confirm'||page==='journal'){e.preventDefault();controls()}
+    else if(page==='lobby'&&inviteFromURL()){e.preventDefault();back()}
+  }
 
   function ended(reason) {
     if(!preview) sessionStorage.removeItem(active)
@@ -97,12 +107,24 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
 
   function lobby(invite=inviteFromURL(),warning='') {
     screen('lobby','GUMNSHITA   /   CAMPAIGN',invite?'Join the cousins':'A postcard with no picture')
+    dialog.toggleAttribute('data-invited',!!invite)
+    const art=dialog.querySelector('.campaignArt')
+    add('div',invite?'Private invitation   /   Up to four cousins':'Gumnshita   •   Prishtina   •   Gjlian',art).className='campaignTrail'
     error.textContent=warning
     const unlock=canStart()
     add('h3',invite?'Private session':preview?'Solo campaign':'Campaign & co-op').className='campaignMode'
-    add('p',invite?'Choose a name for this private session.':unlock?
-      'Follow Drita’s story or explore all three districts. Press M to switch between the 17 main chapters and 18 free-roam routes. Neighbours can unlock two extra chapters in the same save.':
-      'Start the shared story and free roam now, or finish the five village jobs first. Press M in a session for routes, photos and travel.')
+    const saves=preview?[]:profiles().filter(s=>!invite||s.credentials.roomId===invite.roomId)
+    add('p',invite?'Choose a name to join the shared story.'+(saves.length?' Returning cousins can reconnect below.':''):
+      'Follow Drita’s story solo or host up to three cousins. Press M in the game for story chapters and free roam.')
+    if(!invite){
+      const counts=add('div','')
+      counts.className='storyCounts'
+      for(const [n,label] of [[25,'Main chapters'],[23,'Free-roam routes'],[4,'Cousins']]){
+        const entry=add('div','',counts)
+        add('b',n,entry)
+        add('span',label,entry)
+      }
+    }
     if (invite||unlock||!preview) {
       add('label','Cousin name').htmlFor='campaignName'
       const name=add('input','')
@@ -119,65 +141,104 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
         if(!preview) storage.setItem('shipauto.lastCousin',value)
         close()
       }
-      if(invite) button('Join private session',()=>begin('private'),true)
+      const modes=add('div','')
+      modes.className='modeActions'
+      if(invite) button('Join private session',()=>begin('private'),true,modes)
       else {
-        button('Play solo',()=>begin('solo'),true)
-        if(!preview) button('Host private session',()=>begin('private'))
+        button('Play solo',()=>begin('solo'),true,modes)
+        if(!preview)button('Host private session',()=>begin('private'),false,modes)
       }
       name.focus()
     }
     if(unlock&&!invite)handoff()
     if(preview) return
-    const saves=profiles().filter(s=>!invite || s.credentials.roomId===invite.roomId)
     if(saves.length) {
       add('h3',signedIn()?'Continue from your account':'Continue on this device')
       for(const s of saves) {
         const role=s.mode==='solo'?'Solo':s.host?'Host':'Guest'
         const row=add('div','')
         row.className='household'
-        add('span',s.name+' · '+role+' · '+s.credentials.roomId.slice(0,6),row)
+        add('b',String(s.name||'?').slice(0,1).toUpperCase(),row).className='crewBadge'
+        const profile=add('span',s.name,row)
+        add('small',role+'   /   '+s.credentials.roomId.slice(0,6).toUpperCase(),profile)
         button('Continue',async()=>{await connect(s);close()},false,row)
       }
     }
-    button('Back to village',()=>{if(invite)history.replaceState(null,'',location.pathname+location.search);close()}).className='back'
+    button('Back to village',back).className='back'
   }
 
   function confirmAction(title,text,action) {
     screen('confirm','HOST CONTROLS',title)
     add('p',text)
     button('Confirm',async()=>{await send(action);controls()},true)
-    button('Cancel',controls)
+    button('Cancel',controls).focus({preventScroll:true})
   }
 
   function updateRoster(state) {
     if (!dialog.open||page!=='controls') return
     updateProgress(state)
-    const version=JSON.stringify([state.cousins.map(p=>[p.id,p.online]),state.savedAt,state.epoch])
+    const {credentials,invite}=client()
+    const version=JSON.stringify([state.cousins.map(p=>[p.id,p.online]),state.savedAt,state.epoch,invite?.code])
     if (version===rosterVersion) return
     rosterVersion=version
+    const previous=roster.querySelector('button:focus')?.textContent
     roster.replaceChildren()
-    const host=client().credentials.cousinId===state.hostId
+    const host=credentials.cousinId===state.hostId
+    const crew=add('div','',roster)
+    crew.className='crewList'
+    const online=state.cousins.filter(p=>p.online).length
+    add('h3',state.mode==='solo'?'Your session':'Cousins   /   '+online+' online   /   '+state.cousins.length+' of 4 seats',crew)
     for(const p of state.cousins) {
-      const row=add('div','',roster)
+      const row=add('div','',crew)
       row.className='household'
-      add('span',p.name+(p.id===state.hostId?' · Host':'')+(p.online?'':' · Offline'),row)
+      row.dataset.online=String(p.online)
+      add('b',p.name.slice(0,1).toUpperCase(),row).className='crewBadge'
+      const profile=add('span',p.name+(p.id===credentials.cousinId?'  ·  You':''),row)
+      add('small',(p.id===state.hostId?'Host':'Guest')+'   /   '+(p.online?'Online':'Offline'),profile)
       if(host&&p.id!==state.hostId) button('Remove',()=>confirmAction('Remove '+p.name+'?',
         'Their login and the old invite will stop working.',{type:'remove',cousinId:p.id}),false,row)
     }
-    if(host) {
-      if(preview) add('p','This preview is temporary. Checkpoints last until you exit.',roster)
-      add('p',state.savedAt?'Checkpoint · '+new Date(state.savedAt).toLocaleString():'Set a checkpoint to come back to this moment.',roster)
-      button('Save checkpoint',()=>send({type:'save'}),true,roster)
-      if(state.savedAt) button('Restore checkpoint',()=>confirmAction('Restore checkpoint?',
-        'Everyone returns to the saved progress and steps out of their vehicle.',{type:'restore'}),false,roster)
+    if(invite){
+      const sharing=add('div','',roster)
+      sharing.className='invitePanel'
+      const full=state.cousins.length>=4
+      const copy=button('Copy invite link',async()=>{
+        const url=new URL(location.href)
+        url.hash='campaign='+invite.roomId+'.'+invite.code
+        const link=add('input','',box)
+        box.replaceChildren(link)
+        link.setAttribute('aria-label','Private invitation link')
+        link.readOnly=true;link.value=url.href;link.select()
+        link.onclick=()=>link.select()
+        try {await navigator.clipboard.writeText(url.href);link.setAttribute('aria-label','Invite copied');add('small','Link copied',box)}
+        catch {add('small','Copy the selected link to invite a cousin.',box)}
+      },false,sharing)
+      copy.disabled=full
+      add('small',full?'All seats reserved. Offline cousins can reconnect.':
+        ['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'This link works on this computer.':'Only share with the cousins you want to join.',sharing)
+      const box=add('div','',sharing)
+      box.setAttribute('role','status')
     }
+    const checkpoint=add('div','',roster)
+    checkpoint.className='checkpoint'
+    add('h3','Host checkpoint',checkpoint)
+    const status=add('p',state.savedAt?'Saved '+new Date(state.savedAt).toLocaleString():'No checkpoint yet',checkpoint)
+    status.setAttribute('role','status')
+    add('small',preview?'Temporary preview. Checkpoints expire on exit.':host?
+      'One slot for this story. Saving replaces the previous checkpoint.':'Only the host can save or restore shared progress.',checkpoint)
+    if(host){
+      button('Save checkpoint',()=>send({type:'save'}),true,checkpoint)
+      if(state.savedAt)button('Restore checkpoint',()=>confirmAction('Restore checkpoint?',
+        'Everyone returns to the saved progress and steps out of their vehicle.',{type:'restore'}),false,checkpoint)
+    }
+    if(previous&&previous!=='Remove')Array.from(roster.querySelectorAll('button')).find(b=>b.textContent===previous)?.focus({preventScroll:true})
   }
 
   function updateProgress(state) {
     const title=state.quest.active?.title??'The family tape'
     const stats=[['Missions',state.quest.completed.length,5],['Objectives',state.quest.journal.length,15]]
-    if(state.radio)stats.push(['Radio Ura',state.radio.chapter,chapterCount?.()??12],
-      ['Routes',Object.values(state.radio.runs).filter(r=>r.wins).length,18])
+    if(state.radio)stats.push(['Radio Ura',state.radio.chapter,chapterCount?.()??20],
+      ['Routes',Object.values(state.radio.runs).filter(r=>r.wins).length,23])
     const version=JSON.stringify([title,stats])
     if(version===progressVersion)return
     progressVersion=version
@@ -196,39 +257,33 @@ export function panel({game,preview,pause,connect,send,leave,canStart,client,cha
   }
 
   function controls() {
-    const game=client(), {state}=game
+    const {state}=client()
     screen('controls',state.mode==='solo'?'SOLO CAMPAIGN':'PRIVATE SESSION','')
-    add('div','').className='campaignProgress'
+    add('div','',dialog.querySelector('.campaignArt')).className='campaignProgress'
     progressVersion=null
-    if(state.radio){
-      add('small','Press M in the game for the route book and the full journal.')
-    }
-    roster=add('section','')
+    add('h3','Session & saves').className='campaignMode'
+    roster=add('div','')
+    roster.className='sessionBody'
     rosterVersion=null
     updateRoster(state)
-    if(game.invite) {
-      button('Copy invite link',async()=>{
-        const url=new URL(location.href)
-        url.hash='campaign='+game.invite.roomId+'.'+game.invite.code
-        const link=add('input','',box)
-        box.replaceChildren(link)
-        link.readOnly=true;link.value=url.href;link.select()
-        try {await navigator.clipboard.writeText(url.href);link.setAttribute('aria-label','Invite copied');add('small','Link copied',box)}
-        catch {add('small','Copy the selected link to invite a cousin.',box)}
-      })
-      const box=add('div','')
-    }
+    const actions=add('div','')
+    actions.className='sessionActions'
+    button('Resume',close,true,actions)
     if(state.quest.journal.length) button('Read journal',()=>{
       screen('journal','ENGLISH   /   ALBANIAN','Family journal')
-      for(const line of game.state.quest.journal) {
-        add('h3',line.speaker+' · '+line.by)
-        add('p',line.en).lang='en'
-        add('small',line.sq).lang='sq'
+      const journal=add('div','')
+      journal.className='familyLog'
+      for(const line of client().state.quest.journal) {
+        const entry=add('article','',journal)
+        add('h3',line.speaker+' · '+line.by,entry)
+        add('p',line.en,entry).lang='en'
+        add('small',line.sq,entry).lang='sq'
       }
-      button('Back',controls)
-    })
-    button(preview?'Leave preview':'Leave session',leave)
-    button('Resume',close)
+      button('Back',controls).focus({preventScroll:true})
+    },false,actions)
+    button(preview?'Leave preview':'Leave session',leave,false,actions)
+    if(state.radio)add('small','Press M in the game for the route book and full journal.')
+    actions.firstElementChild.focus({preventScroll:true})
   }
 
   function handoff(){

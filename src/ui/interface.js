@@ -1,4 +1,6 @@
 import {applyPrefs, options, prefs} from '../touring/prefs.js'
+import {choiceKeys} from './menus.js'
+import {revealWorld} from './transitions.js'
 import {unlock} from '../foley.js'
 
 const $=id=>document.getElementById(id)
@@ -29,7 +31,7 @@ function icon(el,id,label){
 }
 const controls={
  'On foot':[['W A S D','Move'],['Shift','Sprint'],['Space','Jump, vault or catch a ledge'],['W / S','Pull up or drop from a ledge'],['Mouse','Drag to look, click to capture'],['← →','Turn camera'],['V','Change view'],['E','Interact at the gold marker'],['F','Enter a nearby vehicle'],['U','Locate the clothing shop or barber'],['C','Character and wardrobe']],
- Driving:[['W S','Accelerate and reverse'],['A D','Steer'],['Space','Brake'],['Shift','Tap in a turn to drift, then countersteer'],['V','Change view'],['O','Doors'],['L','Headlights'],['Z X','Left and right signals'],['J','Hazards'],['G','Repair when stopped'],['R','Recover a village car outside a campaign'],['F','Exit when stopped']],
+ Driving:[['W S','Accelerate and reverse'],['A D','Steer'],['Space','Brake'],['Q / Shift','Aircraft · rise or descend to land'],['Shift','Tap in a turn to drift, then countersteer'],['V','Change view'],['O','Doors'],['L','Headlights'],['Z X','Left and right signals'],['J','Hazards'],['G','Repair when stopped'],['R','Recover a village car outside a campaign'],['F','Exit when stopped']],
  'Story & co-op':[['M','Story, routes, journal and photos'],['Q','Follow a nearby route'],['E','Interact or travel at a gate'],['F','Take an available seat'],['E','Take a vacant wheel as a passenger'],['H','Home, garage and friends'],['I','Atlas, neighbours and postcards'],['Enter','Talk to a neighbour or use the radio desk'],['Y','Touring action'],['P','Auto play or take over'],['Space','Pause or resume Auto play'],['T','Rain'],['N','Day or night']],
  Melee:[['3','Fighting stance'],['LMB K','Punch'],['J','Front kick'],['RMB L','Hold block'],['A D + X','Dodge left or right'],['0','Relax']],
  Equipment:[['1','Sidearm'],['2','Shotgun'],['0','Holster'],['RMB','Aim'],['LMB K','Fire'],['R','Reload'],['B','Collect ammunition at Fadil’s counter']]
@@ -50,7 +52,13 @@ function button(parent,label,action,cls){
 function bindings(parent,tab='On foot'){
  parent.replaceChildren()
  const nav=add(parent,'nav',null,'keyTabs')
- for(const name of Object.keys(controls))button(nav,name,()=>bindings(parent,name),name===tab?'chosen':'')
+ for(const name of Object.keys(controls)){
+  const b=button(nav,name,()=>{
+   bindings(parent,name)
+   parent.querySelector('.chosen').focus({preventScroll:true})
+  },name===tab?'chosen':'')
+  b.setAttribute('aria-pressed',name===tab)
+ }
  const grid=add(parent,'div',null,'bindingGrid')
  for(const [key,description] of controls[tab]){
   const row=add(grid,'div')
@@ -73,7 +81,7 @@ function actionList(nav){
  }
  select(nav.firstElementChild)
  nav.onkeydown=e=>{
-  const choices=[...nav.children].filter(b=>!b.hidden&&!b.disabled)
+  const choices=[...nav.children].filter(b=>!b.hidden&&!b.disabled&&b.getClientRects().length)
   const i=choices.indexOf(e.target)
   if(e.key==='ArrowUp'||e.key==='ArrowDown'){
    e.preventDefault()
@@ -87,10 +95,19 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  const atTitle=()=>document.body.classList.contains('atTitle')
  for(const el of document.querySelectorAll('[data-icon]'))icon(el,el.dataset.icon)
  for(const list of document.querySelectorAll('.actionList'))actionList(list)
+ choiceKeys(guide,'.guideHead [data-guide]')
+ choiceKeys(guide,'.keyTabs button')
+ choiceKeys(guide,'.routeColors button')
+ guide.addEventListener('keydown',e=>e.stopPropagation())
  function showPage(name){
   const body=$('guideContent')
   body.replaceChildren()
-  for(const el of guide.querySelectorAll('[data-guide]'))el.classList.toggle('chosen',el.dataset.guide===name)
+  for(const el of guide.querySelectorAll('[data-guide]')){
+   el.classList.toggle('chosen',el.dataset.guide===name)
+   el.setAttribute('aria-pressed',el.dataset.guide===name)
+  }
+  guide.dataset.page=name
+  body.scrollTop=0
   if(name==='Settings')options(body,{add,button},progress.state.tour.badges,resize)
   else bindings(body)
   if(!guide.open)guide.showModal()
@@ -134,6 +151,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
   document.body.classList.remove('atTitle')
   front.hidden=true
   document.activeElement?.blur()
+  if(!action)revealWorld()
   action?.()
  }
  $('startGame').onclick=()=>enter()
@@ -144,6 +162,10 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  $('toTitle').onclick=title
  $('atlasMenu').onclick=()=>{menu.close();touring.request()}
  function pauseSummary(){
+  const rank=progress.rank
+  $('pauseRank').textContent='Level '+String(rank.level).padStart(2,'0')+'   /   '+(rank.fraction===1?'Max level':rank.earned+' of '+rank.needed+' XP')
+  menu.dataset.scene=story.state?'tape':'village'
+  $('pauseTitle').textContent=shared()?'Game menu':'Paused'
   $('pauseDistrict').lastChild.textContent=$('district').textContent
   $('pauseTime').textContent=$('crew').textContent+'   /   '+$('time').textContent
   icon($('campaignMenu'),'people')
@@ -153,8 +175,10 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
   $('pauseSq').lang=$('titleSq').lang
   $('pauseObjective').textContent=$('objective').textContent
   const count=story.state?story.state.quest.completed.length+(story.state.radio?.chapter||0):step()
-  const total=story.state?5+(story.book?.chapterCount??12):5
+  const total=story.state?5+(story.book?.chapterCount??20):5
   $('pausePhase').textContent=(story.state?'Chapters':'Village jobs')+'   /   '+count+' of '+total+' complete'
+  $('pauseMeter').setAttribute('aria-valuemax',total)
+  $('pauseMeter').setAttribute('aria-valuenow',count)
   $('pauseMeter').style.setProperty('--total',total)
   $('pauseMeter').style.setProperty('--completed',count/total)
   $('atlasMenu').hidden=preview||indoor()
@@ -165,7 +189,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
  // Native dialog keyboard handling takes precedence over driving and shop keys.
  addEventListener('keydown',event=>{
   if($('playerAccount')?.open)return
-  if(guide.open){event.stopPropagation();return}
+  if(guide.open)return
   if(!atTitle()&&!menu.open)return
   if(event.key==='F1'){
    event.preventDefault();event.stopPropagation();showPage('Controls');return
@@ -179,7 +203,7 @@ export function gameInterface({progress,resize,story,touring,toggle,preview,step
   ready(){
    front.classList.add('ready')
    if(atTitle())title()
-   else front.hidden=true
+   else {front.hidden=true;revealWorld()}
   }
  }
 }

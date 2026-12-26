@@ -1,5 +1,6 @@
 import {panel, explain, remember, backToVillage, inviteFromURL, resumeProfile} from './panel.js'
 
+import {districtTravel,missionUpdates} from '../ui/transitions.js'
 import {routeBook} from './radio.js'
 let base=location.origin+'/radio'
 const $=id=>document.getElementById(id)
@@ -7,13 +8,15 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
 export function campaign(game) {
   let book,adapter,client,id,stop,frame,mine,epoch,seen,loading=false,busy=false,offline=false
+  let busTrip=0,gridSerial=0
   let sample=null,lastPose='',lastTime=0,sentAt=0,retry,opening=false,closed=false
   const ui=panel({game,chapterCount:()=>book?.chapterCount,preview:game.preview,pause:game.pause,canStart:game.canStart,client:()=>client,connect,send,leave})
+  const updateMission=missionUpdates()
   const shortcut=document.createElement('button')
   shortcut.className='routeChip'
   shortcut.textContent='M   Story & free roam'
   shortcut.onclick=()=>ui.lobby()
-  if(!game.preview)document.body.append(shortcut)
+  if(!game.preview)$('hudActions').append(shortcut)
   const menuButton=$('campaignMenu')
   const frozen=()=>loading||offline||busy
   // Keep a delayed motion request from letting the local car outrun the
@@ -95,12 +98,18 @@ export function campaign(game) {
       loading=true
       hint('Entering '+next.district+'…')
       game.pause()
+      const arrive=districtTravel(game.map.name,next.district)
       game.map.show(next.district).then(()=>{
+        arrive()
         loading=false
         receive(client.state)
-      }).catch(error=>{
+      },error=>{
         console.error(error)
-        hint('District unavailable · reload to retry')
+        hint('District unavailable')
+        arrive(()=>{
+          loading=false
+          receive(client.state)
+        })
       })
       return
     }
@@ -108,7 +117,14 @@ export function campaign(game) {
     // A lost acknowledgement can leave the server one input behind. Keep
     // the local prediction only if authority, district and epoch survived.
     // Seat changes, travel and restores still apply the server pose.
-    const reset=restored||frame?.district!==next.district
+    // A local bus changes only its passenger's position in this district.
+    // The trip count also survives a missed acknowledgement and reconnect.
+    const trip=state.radio?.busTrips?.[id]??0
+    const serial=state.series?.drivers[id]?.serial
+    const staged=serial!=null&&gridSerial!==serial
+    if(staged)gridSerial=serial
+    const reset=staged||restored||frame?.district!==next.district||trip!==busTrip
+    busTrip=trip
     const changed=reset||mine?.seat!==self.seat||mine?.vehicle!==self.vehicle
     if(offline) {clearTimeout(retry);retry=null;lastPose='';hint('')}
     offline=false
@@ -127,6 +143,7 @@ export function campaign(game) {
     frame=next
     game.apply(frame,mine,changed,reset)
     book?.update(state)
+    updateMission(state,frame.district)
     $('crew').textContent=state.mode==='solo'?'SOLO':frame.online+' / 4'
     $('district').textContent=frame.district.toUpperCase()
     ui.updateRoster(state)
@@ -139,7 +156,7 @@ export function campaign(game) {
     const cmd=adapter.motion(client.state,id,pose)
     if(!cmd) return
     const key=JSON.stringify(cmd)
-    if(key===lastPose) return
+    if(key===lastPose&&!book?.racing?.field) return
     const before=epoch
     await client.send(cmd)
     if(epoch===before && !offline && !loading) lastPose=key
@@ -172,16 +189,19 @@ export function campaign(game) {
   function submit(cmd) {void send(cmd).catch(promptError)}
   function closest() {
     const p=game.pose()
-    return frame.vehicles.filter(v=>distance(v.pose,p)<4.3)
+    return frame.vehicles.filter(v=>!v.pose.lift&&distance(v.pose,p)<4.3)
       .sort((a,b)=>distance(a.pose,p)-distance(b.pose,p))[0]
   }
   function seat(takeWheel=false) {
     if(!frame||frozen()) return
+    if(game.pose().lift)return game.notify('Land before getting out. Hold Shift to descend.')
     if(Math.abs(game.pose().speed)>2.5 && mine.vehicle) return game.notify('Slow down first.')
+    if(mine.vehicle&&!takeWheel&&!game.canExit())return game.notify('No space to get out. Move the car first.')
     if(mine.vehicle) return submit(takeWheel ?
       {type:'enter',vehicle:mine.vehicle,seat:0} : {type:'exit'})
     const car=closest()
     if(!car) return game.notify('Move closer to a vehicle.')
+    if(!game.canBoard(car.id))return game.notify('Move to a clear side of the car.')
     const seat=car.seats.indexOf(null)
     if(seat<0) return game.notify('All four seats are taken.')
     submit({type:'enter',vehicle:car.id,seat})
@@ -195,6 +215,8 @@ export function campaign(game) {
     const ride=frame.vehicles.find(v=>v.id===mine.vehicle)
     if(ride && mine.seat!==0) return !ride.seats[0] ?
       {text:'Take the wheel',run:()=>seat(true)} : {text:'Riding with your cousin'}
+    if(book?.racing)return {text:'M · Race & fly for retry or withdrawal'}
+    if(p.lift)return {}
     const stop=()=>game.notify('Brake before continuing.')
     const moving=ride&&Math.abs(p.speed)>1.2
     const routeAction=book?.action(ride)
@@ -223,7 +245,7 @@ export function campaign(game) {
       return {text:ride?'Drive to another district':'Take the minibus',run:moving?stop:()=>ui.choose('travel',options)}
     }
     const car=!ride&&closest()
-    if(car) return {text:'Enter '+car.id,run:()=>seat(),key:'F'}
+    if(car) return {text:'Enter '+(adapter.series?.specials[car.id]?.name||car.id),run:()=>seat(),key:'F'}
     return {}
   }
 

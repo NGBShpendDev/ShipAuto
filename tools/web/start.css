@@ -1,4 +1,5 @@
-.atTitle #loading:not(.ready) #frontActions{visibility:visible}
+.atTitle #loading .loadTray{display:none}
+.atTitle #loading:not(.ready) #frontActions{display:grid;visibility:visible}
 .atTitle #loading:not(.ready) #frontActions button{visibility:visible}
 .atTitle #loading #loadline{
  position:absolute;top:auto;bottom:4.8dvh;left:var(--edge);right:var(--edge);
@@ -15,6 +16,10 @@
  width:.72em;height:.72em;background:none;border:2px solid #12151a50;border-right-color:currentColor
 }
 @keyframes turn{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){
+ #loading #frontActions button[data-queued]:after{animation:none}
+ #loading #loadline:after{transition:none}
+}
 @media(max-height:490px){
  .atTitle #loading #loadline{left:55%;bottom:5dvh;letter-spacing:.04em}
 }

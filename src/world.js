@@ -20,18 +20,29 @@ const gltf=new GLTFLoader(),loader=new T.TextureLoader(),C=T.Color,V=T.Vector3
 let seed=242
 export function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 const tex={}
-async function load(id){
+const compactScans=new T.TextureLoader(new T.LoadingManager().setURLModifier(url=>
+ url.startsWith('assets/scans/')?url+'?scaled':url))
+const fullScans=loader
+async function load(id,low){
+ const loader=low||id==='alps'||id==='sky'?compactScans:fullScans
  const t=tex[id]=await loader.loadAsync('assets/scans/'+id+'.webp')
  t.wrapS=t.wrapT=T.RepeatWrapping
  if(!/[RN]$/.test(id))t.colorSpace=T.SRGBColorSpace
  t.anisotropy=4
 }
-export async function world(scene,renderer,low){
+export async function world(scene,renderer,low,onLoad){
  const maps={stone:3.2,brick:2.6,tile:2.7,oak:2.5,lime:3.4,grass:6.1,road:4.5,dust:3.4,court:2.38}
  const ids=['tree','flag','sky','alps','bark','leaf','fir',...Object.keys(maps).flatMap(k=>[k,k+'N',k+'R'])]
- const [kit,animals,ape,grove,trim,fauna,cast,fixture,mineral,beds,geraniums]=await Promise.all(['village','stock','openape/art/hero/ape','grove','mahalla','wildlife'].map(id=>gltf.loadAsync('assets/'+id+'.glb')).concat(collection(scene),
+ const assets=['village','stock','openape/art/hero/ape','grove','mahalla','wildlife'].map(id=>gltf.loadAsync('assets/'+id+'.glb')).concat(collection(scene),
   gltf.loadAsync('assets/craft/lantern.glb'),loader.loadAsync('assets/craft/mineral.png'),
-  gltf.loadAsync('assets/craft/terrace.glb'),gltf.loadAsync('assets/craft/loggia.glb'),ids.map(load)))
+  gltf.loadAsync('assets/craft/terrace.glb'),gltf.loadAsync('assets/craft/loggia.glb'),ids.map(id=>load(id,low)))
+ let done=0
+ onLoad?.(done,assets.length)
+ const [kit,animals,ape,grove,trim,fauna,cast,fixture,mineral,beds,geraniums]=await Promise.all(assets.map(async task=>{
+  const asset=await task
+  onLoad?.(++done,assets.length)
+  return asset
+ }))
  mineral.wrapS=mineral.wrapT=T.RepeatWrapping
  mineral.anisotropy=low?1:4
  tex.mineral=mineral
@@ -65,6 +76,7 @@ export async function world(scene,renderer,low){
  Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23,near:2,far:130})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00027;sun.shadow.normalBias=.016;sun.shadow.radius=2.1
  scene.fog=new T.FogExp2(0xe8d5bc,.0046)
+ sky.material.uniforms.hazeColor={value:scene.fog.color}
  function mesh(g,m,x,y,z,parent=scene){
   const o=new T.Mesh(g,m);o.position.set(x,y,z);o.receiveShadow=true;parent.add(o);return o
  }
@@ -106,6 +118,19 @@ export async function world(scene,renderer,low){
   let x=u*430-215,z=v*540-305
   return [x,z,-.053-.19*(1-smooth((abs(x-road(z))-5)/2))*smooth((abs(z)-30)/18),x+.35*sin(z*.6),z+.51*cos(x*.39),.85+.18*sin(.25*x)*cos(.34*z)+rnd()*.29]
  })
+ // Continue the meadow past the playable bounds until it disappears into
+ // distance fog. The first ring shares the original terrain edge samples.
+ for(const s of [-1,1]){
+  for(const alongZ of [true,false]){
+   surface(mats.grass,28,alongZ?320:240,(u,v)=>{
+    if(alongZ?s>0:s<0)u=1-u
+    const margin=v*v*325
+    const x=alongZ?s*(215+margin):(u-.5)*(430+margin*2)
+    const z=alongZ?(u-.5)*(540+margin*2)-35:s*(270+margin)-35
+    return [x,z,-.054+v*(12+9*sin(.042*x)*cos(.035*z)),x+.35*sin(z*.6),z+.51*cos(x*.39),.95]
+   })
+  }
+ }
  for(let [m,w,y] of [[mats.dust,4.3,-.02],[mats.road,3.27,.004]]){
   surface(m,1200,20,(u,v)=>{
    const z=v*449-267,t=u*2-1
@@ -190,9 +215,34 @@ export async function world(scene,renderer,low){
  sign(24,3.39,-8.29,5.5,.99,['ARMË  •  FADIL'],0,'#652e20')
  sign(-10.81,3.14,0,4.21,.71,['AUTO SERVIS'],PI/2,'#324251')
  const cars=cast.cars,car=cars[0],wheels=car.wheels
+ // Place the parking paint relative to each vehicle's delivery point.
+ const amber=solid(0xf4b239),apron=mats.stone.clone()
+ apron.color.setHex(0x5f6266)
+ for(const {spec:s} of cars){
+  if(s.flight){
+   const {x,z}=s
+   texturedBox(apron,x,-.051,z,7.57,.116,7.43)
+   mesh(new T.RingGeometry(2.981,3.083,80),cream,x,.01,z).rotation.x=-PI/2
+   for(const k of [-1,1]){
+    box(amber,x+k*.97,.011,z,.33,.004,3.26)
+    for(const n of [-1,1]){
+     box(amber,x+k*3.35,.011,z+n*2.96,.12,.004,.87)
+     box(amber,x+k*2.96,.011,z+n*3.35,.87,.004,.12)
+    }
+   }
+   box(amber,x,.011,z,2,.004,.32)
+  }else if(['flaka','deti','rrufe'].includes(s.id)){
+   texturedBox(apron,s.x,-.051,s.z,3.54,.116,5.89)
+   for(const k of [-1,1])box(cream,s.x+k*1.691,.011,s.z,.054,.004,5.16)
+   box(amber,s.x,.011,s.z-2.56,2.25,.004,.09)
+  }
+ }
  for(let [x,z] of [[15.63,-18.8],[road(-117)+4.5,-117]]){
   const y=ground(x,z)
-  for(let a of [-1,1])box(iron,x+a,y+1.2,z,.069,2.4,.069)
+  for(let a of [-1,1]){
+   box(iron,x+a,y+1.2,z,.069,2.4,.069)
+   block(x+a,z,.069,.069,2.4)
+  }
   sign(x,y+2.2,z,3.32,1.17,['↑   Prishtina','Gjlian   →'])
  }
  const light=new T.PointLight(0xffad60,13,7);light.position.set(-4,2.51,-10);scene.add(light)
@@ -218,6 +268,7 @@ export async function world(scene,renderer,low){
   for(let i=0;i<n;i++){
    let X=x+dir*i*2.22,Z=z+(1-dir)*i*2.22
    const y=ground(X,Z),lean=(rnd()-.5)*.1
+   block(X,Z,.16,.16,1.3)
    const post=texturedBox(plank,X,y+.62,Z,.143,1.34+lean,.156)
    post.rotation.set(.4*lean,X*.26,lean);timbers.push(post)
    const tip=new V(0,.67+lean*.5,0).applyEuler(post.rotation).add(post.position)
@@ -277,7 +328,7 @@ export async function world(scene,renderer,low){
  for(const m of [mats.court,mats.road])rainFilm(m,tex.dust,weather.rain,breeze,pool.uniforms,m===mats.road,mineral,weather.practicals)
  if(!low&&renderer.extensions.has('EXT_color_buffer_float')){
   sun.position.copy(sunOffset)
-  reflectVillage(renderer,scene,cars)
+  await reflectVillage(renderer,scene,cars)
  }
  const reflections=finishFleet(cars,tex,weather.rain,weather.night)
  return {woodland,geraniums:geraniums.scene.getObjectByProperty('isMesh',true).geometry,flower:beds.scene.getObjectByProperty('isMesh',true).geometry,scans:tex,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){

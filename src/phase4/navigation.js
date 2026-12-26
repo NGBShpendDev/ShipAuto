@@ -26,11 +26,15 @@ export function* searchPath(p,target,radius,clear) {
 }
 function* searchGrid(p,target,radius,clear,step) {
   const start={x:p.x,z:p.z,cost:0}
+  // A moving resident can leave the player between their shoulder and a
+  // parked car. Restore the route margin gradually while stepping out.
+  const tight=!clear(start.x,start.z,.12)
+  const pass=(x,z)=>clear(x,z,tight?clamp((hypot(x-start.x,z-start.z)-.42)*.25,0,.12):.12)
   const open=[start], costs=new Map(), seen=new Set()
   function visible(a,b) {
     const n=Math.ceil(hypot(b.x-a.x,b.z-a.z)/.1)
     for(let i=1;i<=n;i++)
-      if(!clear(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,.12)) return false
+      if(!pass(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n)) return false
     return true
   }
   while(open.length && seen.size<24000) {
@@ -56,7 +60,7 @@ function* searchGrid(p,target,radius,clear,step) {
       const x=a.x+step*dx,z=a.z+step*dz,id=Math.round(x/step)*4096+Math.round(z/step)
       const cost=a.cost+step*hypot(dx,dz)
       if(seen.has(id)||cost>=(costs.get(id)??Infinity)-1e-6) continue
-      if(!clear(x,z,.12)||dx&&dz&&(!clear(x,a.z,.12)||!clear(a.x,z,.12))) continue
+      if(!pass(x,z)||dx&&dz&&(!pass(x,a.z)||!pass(a.x,z))) continue
       costs.set(id,cost)
       const b={x,z,id,cost,prev:a}, rank=cost+1.1*range(b,target)
       let lo=0,hi=open.length

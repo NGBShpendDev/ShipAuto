@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {current,profile,loadProfiles,saveProfiles} from '../../dist/web/src/characters/profiles.js'
-import {CampaignClient} from '../../dist/web/radio/adapter/client.js'
+import {CampaignClient,series} from '../../dist/web/radio/adapter/client.js'
 
 const saved=new Map([['shipauto.home.v1','untouched']])
 Object.defineProperty(globalThis,'localStorage',{value:{
@@ -35,6 +35,29 @@ const multi={active:1,profiles:[profile(),old.profiles[0]]}
 loadOld(multi)
 assert.deepEqual(loadProfiles(),multi)
 assert.equal(saved.get('shipauto.home.v1'),'untouched')
+
+// A pre-series browser save and its checkpoint can both have the old two-car garage.
+const solo=await CampaignClient.create('', 'solo', 'Driver')
+const {roomId,cousinId}=solo.credentials
+const slot='shipauto.web.world.v1.'+roomId
+await solo.send({type:'save'})
+const legacy=JSON.parse(saved.get(slot))
+for(const world of [legacy.world,legacy.checkpoint.world])world.vehicles.length=2
+saved.set(slot,JSON.stringify(legacy))
+const returning=await CampaignClient.resume('',solo.credentials)
+const garage=state=>state.vehicles.map(v=>v.id)
+assert.deepEqual(garage(returning.state),garage(solo.state))
+assert.deepEqual(garage(await returning.send({type:'restore'})),garage(solo.state))
+assert.equal(series.courses.length,9)
+for(const course of series.courses){
+  const state=await returning.send({type:'grid',course:course.id,pro:true})
+  const run=state.series.drivers[cousinId]
+  assert.equal(run.id,course.id)
+  if(course.airRace||course.gates[1].length===2)assert.equal(run.field.cars.length,2)
+  await returning.send({type:'withdraw'})
+}
+assert.deepEqual(garage((await CampaignClient.resume('',solo.credentials)).state),garage(solo.state))
+console.log('Legacy garage, checkpoint restore and nine campaign grids passed.')
 
 const read=path=>readFileSync(new URL('../../'+path,import.meta.url))
 const manifest=read('dist/web/src/packs.js').toString()

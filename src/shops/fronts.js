@@ -1,3 +1,4 @@
+import {districts} from '../characters/collections.js'
 import * as T from 'three'
 import {paths} from '../characters/icons.js'
 import {joint,box,oval,ring,line,finish} from '../characters/shapes.js'
@@ -8,7 +9,8 @@ const ink='#162329',cream='#f7efdc',gold='#edbd75',wood='#9c5b39'
 const graphics={}
 
 function sign(root,s){
-  if(!graphics[s.kind]){
+  const key=s.label
+  if(!graphics[key]){
     const canvas=document.createElement('canvas')
     canvas.width=1536;canvas.height=208
     const c=canvas.getContext('2d')
@@ -26,9 +28,9 @@ function sign(root,s){
     const map=new T.CanvasTexture(canvas)
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
-    graphics[s.kind]=new T.MeshBasicMaterial({map,toneMapped:false})
+    graphics[key]=new T.MeshBasicMaterial({map,toneMapped:false})
   }
-  const panel=new T.Mesh(new T.PlaneGeometry(6.78,.92),graphics[s.kind])
+  const panel=new T.Mesh(new T.PlaneGeometry(6.78,.92),graphics[key])
   panel.position.set(0,3.18,.648)
   root.add(panel)
   const door=new T.Mesh(new T.RingGeometry(.82,.92,48),new T.MeshBasicMaterial({color:s.color,toneMapped:false}))
@@ -72,7 +74,7 @@ export function addShops(parent,city){
     const root=joint(parent,s.bx,s.y,s.bz),g=joint(root)
     root.name=s.title+' · '+s.label
     root.rotation.y=s.side*Math.PI/2
-    const barber=s.kind==='barber',accent=barber?'#117e78':'#dd5528'
+    const barber=s.kind==='barber',accent=barber?'#117e78':s.color
     const back=s.back
     box(g,ink,0,1.8,(.08-back)/2,6.8,3.6,.08+back)
     if(city==='Prishtina')box(g,ink,0,3.47,-.69,7.58,1.48,2)
@@ -97,7 +99,7 @@ export function addShops(parent,city){
       box(g,gold,d*2,.47,.599,2.48,.05,.02)
       box(g,cream,d*2,2.49,.33,2.34,.047,.13)
       if(barber)chair(g,d*2)
-      else rail(g,d*2,d>0?['#ebbd53',cream,'#e0744c']:['#62c5bf',cream,'#4f76ae'])
+      else rail(g,d*2,districts[city].palette.slice(d>0?0:3))
     }
     if(barber){
       box(g,cream,-.69,1.72,.61,.205,1.1,.19)

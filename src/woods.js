@@ -1,3 +1,4 @@
+import {fleet} from './fleet.js'
 import {leafLight} from './surfaces.js'
 import {sin,cos,PI,hypot,abs,road,ground,block,buildings} from './layout.js'
 export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
@@ -70,6 +71,7 @@ export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
   const x=rnd()*298-149,z=rnd()*417-270
   if(abs(x-road(z))<15||abs(x)<40&&abs(z)<54||hypot(x,z)<58)continue
   const h=6+rnd()*12
+  if(abs(x)<116&&z>=-235&&z<=140)block(x,z,.038*h,.038*h,h)
   for(let j=0;j<2;j++)put(billboard,distant,x,ground(x,z)+h*.446,z,h*1.28,h,1,0,j*1.571+x,0,new C().setRGB(1.38+rnd(),1.54+rnd()*.43,1.12))
  }
  for(let i=0;i<84;i++){
@@ -106,11 +108,14 @@ export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
   shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    transformed.x+=position.y*position.y*.6*sin(wind*2.+instanceMatrix[3].x*.75+instanceMatrix[3].z*.47);`)
  }
+ const paving=fleet.filter(s=>s.flight||['flaka','deti','rrufe'].includes(s.id))
  for(let i=0;i<(low?5200:16800);i++){
   const x=rnd()*96-48,z=rnd()*140-85,d=abs(x-road(z))
   if(d<4.29||(x> -19.5&&x<6.4&&z<14&&z> -16)||(x>13&&x<27&&z> -18&&z< -3)||buildings.some(([_,X,Z])=>abs(x-X)<5&&abs(z-Z)<4))continue
   const tint=new C().setHSL(.191+.039*sin(.61*x+sin(z))+.018*rnd(),.36+rnd()*.28,.235+rnd()*.205)
-  put(blade,green,x,ground(x,z)-.033,z,1,rnd()*.87+.39,1,0,6.28*rnd(),0,tint)
+  const scale=rnd()*.87+.39,yaw=6.28*rnd()
+  if(paving.some(s=>abs(x-s.x)<(s.flight?4:1.98)&&abs(z-s.z)<(s.flight?4:3.15)))continue
+  put(blade,green,x,ground(x,z)-.033,z,1,scale,1,0,yaw,0,tint)
  }
  // Short grazed sward with taller tussocks against the paddock rails.
  const random=T.MathUtils.seededRandom

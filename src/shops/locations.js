@@ -1,11 +1,12 @@
+import {districts} from '../characters/collections.js'
 // Local +Z points out from each shop window. Use the same doors for scenery,
 // collision, proximity prompts and navigation.
 function front(city,kind,bx,y,bz,side){
   const barber=kind==='barber',forward=side?0:1
   return {
     city,kind,bx,y,bz,side,forward,back:city==='Gumnshita'?.2:1.7,x:bx+side*1.7,z:bz+forward*1.7,
-    title:barber?'TEHU':'FIJE',label:barber?'Barber shop':'Clothing & gear',
-    icon:barber?'scissors':'wardrobe',color:barber?'#52e2cd':'#ff8844'
+    title:barber?'TEHU':'FIJE',label:barber?'Barber shop':districts[city].label,
+    icon:barber?'scissors':'wardrobe',color:barber?'#52e2cd':districts[city].color
   }
 }
 export const shops={

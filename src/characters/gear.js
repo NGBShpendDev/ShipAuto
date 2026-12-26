@@ -1,3 +1,5 @@
+import {headPiece,eyewear,timepiece,earPiece,neckPiece,attach} from './wearables.js'
+import {millinery,optics,earrings,luggage,collars,watches} from './accessories.js'
 import {box,oval,form,line,ring} from './shapes.js'
 import {dyes} from './catalog.js'
 export const ink='#212129', ivory='#f6edd8', brass='#efb84d', silver='#abb7ba'
@@ -7,7 +9,9 @@ export const dye=(i,base)=>i?dyes[i]:base
 export function headgear(g,a){
   const ape=a.model==='ape'
   const hat=dye(a.hatColor,a.hat===2?'#9a3a2a':'#354c41')
-  if(a.hat && !(ape && a.hat===3)){
+  if(a.hat&&a.pieces?.hat)headPiece(g,a)
+  else if(a.hat>=5)millinery(g,a.hat,hat,ape?.05:.048,ape?.048:-.008)
+  else if(a.hat && !(ape && a.hat===3)){
     const z=ape?.048:-.008, y=ape?.05:.048
     const h=a.hat===2?.149:.124
     form(g,hat,[[0,.126,.145],[.048,.124,.143],[h-.031,.106,.114],[h-.009,.066,.077],[h,.02,.025]],0,y,z)
@@ -32,13 +36,17 @@ export function headgear(g,a){
   if(a.ears)for(const s of [-1,1]){
     const x=s*(ape?.155:.114),y=ape?-.037:-.046,z=ape?.038:.008
     const metal=dye(a.earColor,a.ears===2?brass:silver)
+    if(a.pieces?.ears){earPiece(g,a,x,y,z);continue}
+    if(a.ears>=4){earrings(g,a.ears,metal,x,y,z);continue}
     oval(g,metal,x,y,z,.007,.007,.006)
     if(a.ears>1)ring(g,metal,x,y-.018,z,.016,.019,.003)
   }
   if(!a.glasses)return
+  if(a.pieces?.glasses)return eyewear(g,a)
   const f=dye(a.lensColor,a.glasses===3?brass:ink)
   const z=ape?.177:.12,x=ape?.049:.046
-  if(a.glasses===5){
+  if(a.glasses>=6)optics(g,a.glasses,f,z,x)
+  else if(a.glasses===5){
     for(const s of [-1,1]){
       ring(g,f,s*x,-.004,z,.044,.039,.003)
       oval(g,'#75351f',s*x,-.004,z,.044,.039,.005)
@@ -65,7 +73,23 @@ export function headgear(g,a){
 // Anchor at neckline. Depth and widths follow body shape and bulky outerwear.
 export function torsoGear(g,a,w,d){
   const color=dye(a.packColor,'#76764c'), neck=dye(a.neckColor,[null,brass,silver,'#b22b22',ink][a.neck])
-  if(a.pack===4){
+  if(a.pieces?.pack==='sling'){
+    const courier=a.pack===4
+    const depth=d+(a.frame?.026:.006)+(a.pieces.top?.025:0)
+    if(courier){
+      line(g,ink,[[-w*.75,.012,0],[-w*.61,-.115,depth],[w*.78,-.37,depth],[w,-.37,0],[w*.6,-.31,-d],[-w*.72,-.09,-d]],.02,true)
+    }else for(const s of [-1,1]){
+      const x=w*.65*s
+      line(g,ink,[[x,-.26,depth],[x,-.093,depth*.87],[x,.034,.01],[x,-.115,-d],[x,-.288,-d],[s*w,-.29,0]],.018,true)
+      box(g,silver,x,-.149,depth,.041,.022,.014)
+    }
+    attach(g,'sling',[courier?w*.44:0,courier?-.366:-.246,depth+.026],[.28,.256,.242],0,
+      a.packColor>1?color:null,.72)
+  }else if(a.pieces?.pack){
+    line(g,color,[[w*.69,0,-.084],[w*.62,.002,.068],[0,-.195,d+.027],[-w*.79,-.355,d*.72],[-w*.97,-.38,0],[-w*.65,-.334,-d],[0,-.21,-d-.04]],.014,true)
+    attach(g,'satchel',[-w*.53,-.367,d+.024],[.254,.22,.26],0,a.packColor&&a.packColor!==11?color:null)
+  }else if(a.pack>=5)luggage(g,a.pack,color,w,d)
+  else if(a.pack===4){
     line(g,ink,[[-w*.75,.012,0],[-w*.61,-.115,d],[w*.78,-.37,d*.88],[w,-.37,0],[w*.6,-.31,-d],[-w*.72,-.09,-d]],.02,true)
     const x=w*.44
     box(g,color,x,-.371,d+.031,.228,.143,.092)
@@ -94,7 +118,9 @@ export function torsoGear(g,a,w,d){
       line(g,ink,[[.092,-.134,back],[.092,.136,back]],.005)
     }
   }
-  if(a.neck===5){
+  if(a.pieces?.neck)neckPiece(g,a,d)
+  else if(a.neck>=6)collars(g,a.neck,neck||ivory,d+(a.frame&&a.neck>6?.024:0))
+  else if(a.neck===5){
     const metal=neck||brass
     for(const depth of [.137,.204])line(g,metal,[[0,-depth,d+.028],[-.088,-.103,d+.015],[-.096,.015,.046],[0,.023,-.067],[.096,.015,.046],[.088,-.103,d+.015]],.005,true)
     oval(g,metal,0,-.23,d+.032,.039,.039,.009)
@@ -116,7 +142,9 @@ export function torsoGear(g,a,w,d){
 }
 export function wrist(g,a,s,r){
   if(!a.wrist || a.wrist===1 && s<0)return
+  if(a.pieces?.wrist)return s>0?timepiece(g,a,r):undefined
   const color=dye(a.wristColor,a.wrist===1?ink:a.wrist===2?ivory:brass)
+  if(a.wrist>=4)return s>0?watches(g,a.wrist,color,s,r):undefined
   const h=a.wrist===2?.078:.04
   form(g,color,[[0,r,r],[h,r,r]])
   if(a.wrist===1){

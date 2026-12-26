@@ -14,8 +14,10 @@ export function playbackFrames(){
  const queue=[]
  let flow,current,arrival,clock,last
  function receive(frame,now){
-  if(!current||frame.key!==current.key||frame.city!==current.city){
+  if(!current||frame.key!==current.key||frame.city!==current.city||frame.cars.length!==current.cars.length){
    flow=populate(frame.city)
+   // A still-running pre-valley host sends only the original city slots.
+   if(frame.city==='Gjlian'&&frame.cars.length===20)flow.cars.length=20
    clear()
   }
   if(current&&frame.t<=current.t)return
@@ -42,7 +44,7 @@ export function playbackFrames(){
   const k=old===next?1:(clock-old.t)/(next.t-old.t)
   const time=flow.time=clock/1000
   flow.tick=current.t
-  for(const l of flow.lanes)l.phase=lights(flow.city,time,l.axis)
+  for(const l of flow.lanes)l.phase=l.uncontrolled?'green':lights(flow.city,time,l.axis)
   flow.cars.forEach((v,i)=>{
    const live=current.cars[i],snap=live[9]!==old.cars[i][9]
    const a=snap?live:old.cars[i],b=snap?live:next.cars[i],wrapped=Math.abs(b[0]-a[0])>9000

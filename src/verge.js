@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {road,ground,abs} from './layout.js'
+import {road,ground,abs,block} from './layout.js'
 
 // UVs before texture repeat are metres across and along the carriageway.
 // That keeps resurfacing, wheel paths and striping aligned through bends.
@@ -73,6 +73,7 @@ export function verge({put,box,iron,mats,low}){
   const white=new T.MeshLambertMaterial({color:0xd7d3c3}),reflector=new T.MeshStandardMaterial({color:side===1?0xac3419:0xd9c388,roughness:.28})
   for(let z=-49;z>=-206;z-=18){
    const x=road(z)+side*4.52,y=ground(x,z)
+   block(x,z,.12,.14,1)
    box(white,x,y+.338,z,.115,.84,.134)
    box(iron,x,y+.793,z,.119,.227,.137)
    box(white,x,y+.95,z,.116,.089,.134)

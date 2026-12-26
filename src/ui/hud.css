@@ -1,0 +1,254 @@
+/* Edge layout shared by normal play, the village tutorial and Radio Ura. */
+#hud{
+ --x:clamp(16px,3vw,82px);--y:clamp(14px,3.7dvh,60px);
+ --dial:clamp(154px,min(16vw,24dvh),256px);--map-size:calc(var(--dial) * .8);
+ --shade:#07121ae6;--plate:linear-gradient(115deg,#08131cf5,#0a151ddd);
+ --amber:linear-gradient(110deg,#ffdb56,#ffb423 65%,#ff9e1a);
+ background:linear-gradient(180deg,#010c1645,transparent 22%,transparent 72%,#01081166);
+ text-shadow:0 2px 5px #0008
+}
+#hud button,#hud select{pointer-events:auto}
+#hud button:focus-visible,#hud select:focus-visible{outline:2px solid white;outline-offset:2px}
+#hud header{
+ width:clamp(260px,25vw,420px);left:var(--x);top:var(--y);
+ border:0;border-radius:2px;background:linear-gradient(108deg,#06111bf2,#091620bf 78%,#06111b52);
+ padding:14px 20px 16px 17px;backdrop-filter:blur(6px);box-shadow:0 5px 16px #0001
+}
+#hud .area{gap:9px;color:var(--sun);font-size:11px;letter-spacing:.18em}
+#hud .area i{width:5px;height:11px;transform:skew(-17deg);box-shadow:7px 0 var(--sun);margin-right:7px}
+#hud #jobIndex{letter-spacing:.12em;color:#fffde8}
+#hud #title{font:italic 900 clamp(24px,2.05vw,40px)/1.03 var(--display);letter-spacing:-.015em;margin:9px 0 2px;text-wrap:balance}
+#hud #titleSq{color:#ffdc8b;font-weight:600;margin-bottom:8px}
+#hud #objective{line-height:1.42;font-weight:550;text-wrap:pretty}
+#hudCorner{position:absolute;right:var(--x);top:var(--y);display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+#hudCorner :is(#levelHud,#status,#campaignStatus,#watchRun,#playback,.routeChip,#cargo,#bulletin){
+ position:static;transform:none;top:auto;right:auto;margin:0;box-shadow:none
+}
+#hudCorner .hudRow,#hudActions{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+#hudCorner .hudRow{background:var(--shade);border-radius:3px;gap:0;padding:0}
+#hud #status,#hud #levelHud{background:none;border:none;padding:0;height:38px;backdrop-filter:none}
+#hud #levelHud{width:auto;padding-inline:6px 13px;gap:8px;color:var(--paper);border-radius:0;font-size:0}
+#hud #levelHud b{width:27px;height:29px;font:900 18px var(--display);background:var(--amber)}
+#hud #levelHud kbd{font-size:10px;margin:0}
+#hud #levelHud:hover{background:#ffffff24}
+#hud #levelHud .meter{width:90px;font-size:10px;letter-spacing:.035em;padding-bottom:9px}
+#hud #levelHud .meter:after,#hud #levelHud em{height:3px;border-radius:0}
+#hud #levelHud em{background:var(--sun)}
+#hud #status{font:750 11px system-ui;gap:12px;padding-left:12px}
+#hud #status b{padding-left:12px;color:var(--paper);font-size:13px}
+#hud #menuButton{height:100%;border:0;border-radius:0 3px 3px 0}
+#hud #menuButton:hover{background:var(--sun)}
+#hudActions :is(.routeChip,#watchRun){padding:9px 12px;min-height:34px;font:650 12px/1.3 system-ui;border:1px solid #ffffff26;border-radius:3px;background:var(--shade);color:var(--paper)}
+#hudActions #watchRun{order:2;background:var(--amber);color:#0b141a;border:0;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);padding-inline:17px;font:italic 850 15px/1.05 var(--display);text-transform:uppercase}
+#hudActions :is(#watchRun,.routeChip):hover{background:var(--paper);color:var(--ink)}
+#hudActions #playback{background:var(--shade);font-variant-numeric:tabular-nums}
+#hudActions #playback output{color:var(--paper)}
+#hudActions #takeOver{background:var(--amber);font-weight:800}
+#hudCorner #campaignStatus:not(:empty),#hudCorner #cargo:not(:empty){padding:7px 12px;background:var(--shade);border-radius:2px;font-size:13px}
+#hudCorner #campaignStatus:empty,#hudCorner #cargo:empty{display:none}
+#hudCorner #bulletin{background:linear-gradient(100deg,#07121a9c,#07121ae5);text-align:right;border:0;border-right:2px solid #98ffdc;border-radius:2px 0 0 2px;padding:8px 13px;font-size:12px}
+#hud:has(#dialog:not(:empty)) #bulletin{display:none}
+#hud #xpToast{top:var(--y);max-width:31vw;pointer-events:none;animation:none}
+#hud #xpToast b{font:italic 900 26px/1.1 var(--display);text-transform:uppercase}
+#hud #xpToast.rankUp b{color:var(--sun)}
+/* The marker follows the projected objective. Off-screen targets point back into the world. */
+#hud #marker{display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,-50%);color:var(--sun);filter:drop-shadow(0 2px 4px #0007)}
+#hud #marker[hidden]{display:none}
+#hud #marker svg{width:clamp(29px,2.5vw,43px);height:auto;display:block}
+#hud #marker span{font:800 14px/1 var(--display);font-variant-numeric:tabular-nums;color:white;padding:4px 8px;background:#07121aee;letter-spacing:.03em}
+#marker:is([data-edge=left],[data-edge=right]):after{
+ content:"";position:absolute;top:22%;width:10px;height:10px;transform:rotate(45deg);
+ border:solid var(--sun);filter:drop-shadow(0 1px 1px #000);border-width:3px 3px 0 0;left:100%
+}
+#hud #marker[data-edge=left]:after{transform:rotate(-135deg);left:auto;right:100%}
+/* North and the player heading rotate independently of the circular bezel. */
+#hud #radar{left:var(--x);bottom:var(--y);width:var(--map-size);isolation:isolate}
+#hud #map{
+ display:block;width:var(--map-size);height:var(--map-size);border:2px solid #a7b6bc;
+ box-shadow:0 0 0 4px #061018dc,0 5px 18px #0006
+}
+#hud #location{
+ position:absolute;bottom:0;left:50%;transform:translate(-50%,35%);margin:0;background:var(--shade);padding:6px 10px;
+ font:800 10px/1.25 system-ui;letter-spacing:.11em;max-width:115%;border-radius:2px
+}
+#hud #tourChip{
+ position:absolute;top:100%;bottom:auto;left:50%;transform:translateX(-50%);margin-top:14px;
+ width:max-content;max-width:125%;background:#07111ada;border:var(--thin);color:var(--paper);padding:6px 12px;font-size:11px;justify-content:center
+}
+#hud #tourChip:hover{background:var(--paper);color:var(--ink)}
+#hud #radar:has(#tourChip:not([hidden])){bottom:calc(var(--y) + 44px)}
+.watching #hud #radar:has(#tourChip){bottom:var(--y)}
+#hud #tourHint{
+ position:absolute;top:auto;left:50%;transform:translateX(-50%);bottom:calc(100% + 13px);width:max-content;max-width:125%;
+ background:var(--shade);padding:7px 11px;margin:0;font:700 13px/1.3 system-ui;border:none;border-radius:2px;color:#9affdc
+}
+/* The needle is a continuous rev arc. The car's own redline maps to its end. */
+#instruments{
+ position:absolute;right:var(--x);bottom:var(--y);width:var(--dial);font-size:var(--dial);
+ text-align:center;font-variant-numeric:tabular-nums
+}
+.cluster{position:relative;aspect-ratio:200/174;isolation:isolate}
+.cluster:before{
+ content:'';position:absolute;z-index:-1;inset:0 0 -15%;
+ background:radial-gradient(circle,#09121bea 25%,#0a141cc7 60%,transparent 71%);border-radius:50%
+}
+.cluster svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:7;filter:drop-shadow(0 2px 2px #0005)}
+.revBase{stroke:#edf6ff4f}
+#revMeter{stroke:var(--sun);stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .12s linear}
+.redline{stroke:#ff654a;stroke-dasharray:0 89 1.5 1 1.5 1 1.5 1 1.5 1 1 1;stroke-dashoffset:0;stroke-width:7}
+#revTicks{stroke:#fff9ebaa;stroke-width:1.4}
+#instruments.shift #revMeter{stroke:#ff7548}
+#instruments.passenger :is(#revMeter,.redline){display:none}
+#hud .cluster :is(#speed,#driveInfo,#signals,#gear){position:absolute;left:0;right:0;bottom:auto;margin:auto;text-align:center}
+#hud #speed{top:38%;font:italic 900 .32em/.92 var(--display);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#fff}
+#hud #speed small{display:block;color:#fff1c5;font:800 .2em/1.5 system-ui;text-transform:uppercase;letter-spacing:.17em;margin-left:.18em}
+#hud #driveInfo{top:89%;font:750 .072em/1.1 var(--display);color:var(--paper);letter-spacing:.12em}
+#hud #driveInfo:after{display:none}
+#hud #signals{top:20%;display:flex;justify-content:space-between;width:52%;color:#7cffaf;font:900 .085em/1.4 system-ui;letter-spacing:.25em;white-space:pre}
+#hud #gear{top:19%;font:italic 900 .108em/1.13 var(--display);color:#0b1720;background:var(--amber);min-width:1.45em;width:max-content;padding:0 .3em;text-shadow:none;transform:skew(-8deg)}
+#hud #signals:before,#hud #signals:after{content:"";opacity:0}
+#hud #signals[data-left]:before,#hud #signals[data-right]:after{opacity:1}
+#hud #signals:before{content:"◀"}
+#hud #signals:after{content:"▶"}
+#instruments.passenger #gear{font-size:.075em}
+#hud #damage{position:static;font:700 12px/1.4 system-ui;text-transform:uppercase;letter-spacing:.04em;background:#281412e8;color:#ffb593;padding:5px;border-left:2px solid #ff764b}
+#hud #damage:empty{display:none}
+
+/* The prompt, dialogue and hints share a single stack. Tips yield to either. */
+#hudCenter{
+ position:absolute;bottom:var(--y);left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;flex-direction:column;gap:10px;
+ width:min(720px,calc(100vw - 2 * (var(--x) + var(--dial) + 10px)))
+}
+#hud #hudCenter :is(#prompt,#dialog,#tips){position:static;transform:none;margin:0;max-width:100%;white-space:normal;top:auto;bottom:auto}
+#hud #tips{display:flex;gap:18px;justify-content:center;background:linear-gradient(90deg,transparent,#06101ac7 15% 85%,transparent);padding:9px 26px;letter-spacing:.01em}
+#hud #tips span{white-space:nowrap}
+#hud #tips kbd{background:#0b131ba3;padding:3px 6px;margin-right:2px;color:#fff;border-color:#ffffff8a}
+#hud #hudCenter:has(:is(#dialog,#prompt):not(:empty)) #tips,
+.watching #hud #tips,.tour-quiet #hud #tips{display:none}
+#hud #prompt{background:var(--plate);border:var(--thin);padding:12px 18px;font:650 14px/1.7 system-ui;box-shadow:0 5px 16px #0003}
+#hud #prompt kbd{font:850 14px/1 var(--display);padding:4px 8px;background:var(--amber)}
+#hud #dialog{
+ width:fit-content;min-width:min(300px,100%);background:var(--plate);border:var(--thin);padding:12px 22px;
+ font:550 15px/1.4 system-ui;letter-spacing:0;text-align:center;text-wrap:balance;box-shadow:0 6px 22px #0003
+}
+#hud #dialog:has([lang=en]){padding:15px 28px 16px;border:none;background:linear-gradient(90deg,#071019a9,#071019ec 14% 86%,#071019a9)}
+#hud #dialog b{
+ display:flex;align-items:center;gap:11px;justify-content:center;color:var(--sun);
+ font:italic 900 17px/1.1 var(--display);text-transform:uppercase;letter-spacing:.095em
+}
+#hud #dialog b:before,#hud #dialog b:after{content:'';width:32px;height:2px;transform:skew(-26deg);background:currentColor}
+#hud #dialog [lang=en]{color:white;font:650 clamp(16px,1.27vw,23px)/1.37 system-ui;margin:6px 0 4px}
+#hud #dialog [lang=sq]{font:500 clamp(14px,1.02vw,19px)/1.4 system-ui;color:#ffdb91}
+#hud #weapon{bottom:var(--y);right:var(--x);background:var(--shade);padding:8px 16px;border-right:3px solid var(--sun)}
+#hud #weapon:empty{display:none}
+body.tour-large #hud #dialog [lang]{font-size:clamp(19px,1.6vw,28px)}
+body.tour-contrast #hud :is(#dialog,#prompt,header){background:#030b10;border-color:#f5f6ee66}
+@media(max-width:1050px){
+ #hud #levelHud .meter,#hud #levelHud kbd{display:none}
+ #hud #levelHud{gap:0;padding-inline:5px}
+ #hud #xpToast{max-width:28vw;min-width:0;padding:8px 14px}
+ #hud #tips{font-size:11px;padding-inline:12px;gap:10px}
+ #hud #dialog:has([lang=en]){padding:12px 15px}
+ #hudCorner #bulletin{display:none}
+ #hud #status{gap:8px}
+ #hud #status b{padding-left:8px}
+}
+@media(max-width:900px),(max-height:590px){
+ #hud{--x:2.5vw;--y:3dvh;--dial:clamp(126px,17.6vw,150px)}
+ #hud #tips{display:none}
+ #hud header{width:min(38vw,270px);padding:11px 14px}
+ #hud #title{font-size:22px;margin-top:5px}
+ #hud #objective,#hud #titleSq{font-size:12px}
+ #hud #titleSq{margin-bottom:5px}
+ #hud #tourHint{font-size:11px;padding:5px 7px}
+ #hud #location{font-size:9px;padding:4px 6px}
+ #hud #playback button,#hud #playback select{font-size:11px;padding:8px 6px}
+ #hud #status,#hud #levelHud{height:33px}
+ #hud #status b{font-size:11px}
+ #hud #levelHud b{height:25px;width:24px;font-size:14px}
+ #hud #xpToast{top:calc(var(--y) + 82px);max-width:34vw}
+ #hud #xpToast b{font-size:18px}
+ #hud #dialog [lang=en]{font-size:15px}
+ #hud #dialog [lang=sq]{font-size:13px}
+ #hud #hudCenter #prompt{font-size:12px;padding:8px 12px}
+ #hud #driveInfo{font-size:11px}
+ #hud #speed small{font-size:10px}
+ #hud #damage{font-size:10px}
+ #hud #marker svg{width:28px}
+ #hud #marker span{font-size:12px}
+}
+@media(max-width:700px){
+ #hud{--x:12px;--y:16px;--dial:130px}
+ #hud header,.watching #hud header{width:calc(100vw - 181px);max-width:254px;padding:10px 12px}
+ #hud .area{font-size:9px;letter-spacing:.11em;gap:5px}
+ #hud #title{font-size:20px;overflow-wrap:anywhere}
+ #hud #status{gap:6px;padding-left:7px;letter-spacing:.02em}
+ #hud #menuButton{width:31px}
+ #hud #hudCorner #levelHud{padding-inline:3px}
+ #hud #hudCorner #status{font-size:9px;gap:5px;padding-left:4px}
+ #hud #hudActions{flex-direction:column;align-items:flex-end;gap:6px}
+ #hud #hudActions #watchRun{order:0;font-size:13px;min-height:30px}
+ #hud #hudActions .routeChip{max-width:145px;font-size:11px;padding:6px 8px}
+ #hud #playback{width:142px;grid-template-columns:1fr 1fr}
+ #hud #playback #takeOver{grid-column:1/-1}
+ #hud #playback #stopRun{grid-column:1/-1}
+ #hud #playback output{white-space:normal}
+ #hud #playback :is(button,select){padding-inline:3px}
+ #hud:has(#dialog:not(:empty)) #xpToast{display:none}
+ #hud #xpToast{left:auto;right:var(--x);transform:none;top:calc(var(--y) + 157px);font-size:10px;max-width:145px;padding:4px}
+ #hud #hudCorner :is(#campaignStatus,#cargo):not(:empty){max-width:144px;font-size:11px}
+ #hud #radar{left:calc(var(--x) + 6px)}
+ #hud #tourChip{font-size:10px;padding:6px 7px;max-width:116%}
+ #hud #tourHint{max-width:116%}
+ #hudCenter{width:calc(100% - 2 * var(--x));bottom:calc(var(--y) + 205px);gap:6px}
+ .watching #hudCenter{bottom:calc(var(--y) + 136px)}
+ #hud:has(#dialog:not(:empty)) #radar{bottom:var(--y)}
+ #hud #hudCenter #dialog{padding:10px 13px}
+ #hud #dialog b{font-size:14px}
+ #hud #dialog [lang=en]{font-size:14px}
+ #hud #dialog [lang=sq]{font-size:12px}
+ body.tour-large #hud #dialog [lang]{font-size:16px}
+ #hud #marker span{font-size:11px}
+}
+@media(max-width:370px){
+ #hud #levelHud{display:none}
+ #hud header,.watching #hud header{width:calc(100vw - 170px)}
+ #hud #title{font-size:18px}
+ #hud .area{letter-spacing:0}
+}
+@media(max-height:590px) and (min-width:701px){
+ #hud{--dial:123px;--map-size:84px}
+ body:not(.watching) #hud #levelHud{display:flex}
+ #hud header{padding:8px 11px}
+ #hud #title{font-size:19px;margin:4px 0 0}
+ #hud #objective,#hud #titleSq{font-size:11px}
+ #hud #radar:has(#tourChip:not([hidden])){bottom:calc(var(--y) + 36px)}
+ #hud #tourChip{padding:3px 6px;font-size:10px;max-width:140%}
+ #hud #tourHint{bottom:calc(100% + 7px);font-size:10px}
+ #hud #location{font-size:8px;letter-spacing:0}
+ #hud #xpToast{top:var(--y);font-size:10px;max-width:20vw}
+ .watching #hud #xpToast{display:none}
+ #hud #hudCenter #dialog{padding:7px 14px}
+ #hud #dialog b{font-size:13px}
+ #hud #dialog [lang=en]{font-size:14px;margin:3px 0}
+ #hud #dialog [lang=sq]{font-size:12px}
+ body.tour-large #hud #dialog [lang]{font-size:16px}
+ #hudActions #playback{display:flex;align-items:center;max-width:unset}
+ #hudActions #playback[hidden]{display:none}
+}
+@media(max-height:520px) and (max-width:700px){
+ #hud{--y:10px;--dial:100px;--map-size:70px}
+ #hud header,.watching #hud header{padding:7px 9px}
+ #hud #titleSq{font-size:10px;margin-bottom:2px}
+ #hud #title{font-size:16px}
+ #hud #objective{font-size:11px}
+ #hud #xpToast{display:none}
+ #hud #tourChip{font-size:9px;padding:3px 5px}
+ #hud #location{letter-spacing:0;font-size:8px}
+ #hud #hudCenter{width:calc(100% - 226px);bottom:10px}
+ #hud #hudCenter #dialog{padding:6px 10px}
+ #hud #dialog [lang=en]{font-size:13px;margin:2px}
+ #hud #dialog [lang=sq]{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#revMeter{transition:none}}

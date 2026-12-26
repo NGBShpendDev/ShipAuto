@@ -1,3 +1,4 @@
+import {gesture} from './acting.js'
 import {MathUtils,Vector3} from 'three'
 const {damp,clamp,smoothstep:ramp}=MathUtils
 const {sin,cos,abs}=Math
@@ -44,6 +45,8 @@ export function delivery(cue,t){
 // speech = jaw, rounding, eye narrowing. Distances on the rig are in metres.
 export function expression(seed){
   const gaze=new Vector3(),mood=new Vector3(),speech=new Vector3()
+  let listening=10,delay=5+.75*sin(seed),speaking=0
+  const tempo=1+.076*cos(3.1*seed)
   let clock=0,fix=0,next=.6+abs(sin(seed))*3.2,blink=-1,double=false
   let glanceX=0,glanceY=0,effort=0,greet=10,ready=true
   let random=Math.floor((seed+1)*100091)>>>0
@@ -59,6 +62,14 @@ export function expression(seed){
       greet=0;ready=false
     }
     if(!free)greet=10
+    if(!attentive||talking){
+      listening=10;delay=4.3+.74*sin(seed)
+    }else{
+      delay-=dt;listening+=dt
+      if(delay<=0){listening=0;delay=5.7+rand()*4.5}
+    }
+    if(talking&&free)speaking+=dt
+    else speaking=0
     if(clock>=fix){
       fix=clock+.32+rand()*1.26
       glanceX=(rand()-.5)*(attentive?.075:.24)
@@ -82,7 +93,7 @@ export function expression(seed){
     const beat=talking?.beat||0
     mood.x=damp(mood.x,.025+.71*welcome+(attentive?.18:0)-.11*effort,9,dt)
     mood.y=damp(mood.y,.72*welcome+(attentive?.12:0)+.06*sin(t*1.62+seed),8,dt)
-    mood.z=damp(mood.z,.97*nod+.25*beat-.3*effort+.075*sin(t*1.34+seed),12,dt)
+    mood.z=damp(mood.z,.97*nod+.25*beat+.35*ramp(listening,0,.24)*(1-ramp(listening,.3,.72))-.3*effort+.075*sin(t*1.34+seed),12,dt)
     speech.x=damp(speech.x,talking?.jaw??effort*(.42+.21*sin(6*t+seed)),28,dt)
     speech.y=damp(speech.y,talking?.round||0,22,dt)
     speech.z=damp(speech.z,Math.min(.94,.48*effort+.38*welcome+(s.rain?.36:0)),8,dt)
@@ -95,16 +106,12 @@ export function expression(seed){
       const breath=effort*sin(t*6+seed)
       f.lean+=.014*breath
       for(const limb of f.limbs)limb.shrug+=.046*breath
-      // A brief right-handed salute on arrival, a lower palm gesture in speech.
-      const arm=f.limbs[1],still=1-ramp(s.speed||0,.06,.85)
-      const wave=ramp(greet,.1,.52)*(1-ramp(greet,.94,1.48))*still
-      const explain=(talking?.strength||0)*(.68+.26*beat)*still*(1-wave)
-      arm.arm-=.73*wave+.31*explain
-      arm.elbow-=1.66*wave+1.09*explain
-      arm.spread+=.39*wave+.15*explain
-      arm.shrug+=.087*wave
-      arm.wrist+=.35*wave*sin(16*greet)+.19*explain
-      arm.curl*=1-.87*wave-.53*explain
+      const still=1-ramp(s.speed||0,.06,.85)
+      const reply=talking?.strength||0
+      // Variable delivery, with a soft hand-off if a line starts mid-wave.
+      gesture('hello',greet*tempo,still*(1-reply),f)
+      gesture('listen',listening*tempo,.84*still,f)
+      gesture('offer',(speaking*tempo)%1.93,still*reply,f)
     }
     return lid
   }

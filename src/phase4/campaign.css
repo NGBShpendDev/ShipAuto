@@ -91,3 +91,9 @@ dialog.routeBook{--mint:#91efd1;--gold:#ffce77;--rule:#c3e9e024;border:1px solid
 .routeBook .routeError{color:#ffbf9c}
 .routeContents{max-height:55dvh;overflow:auto;overscroll-behavior:contain;padding-right:5px;scrollbar-color:#658984 transparent}
 @media(max-width:700px){.routeGrid{grid-template-columns:1fr}.routeBook nav button,.routeBook button{font-size:12px;padding:8px}.routeScore{gap:9px}.routeChip{font-size:11px;max-width:39vw}}
+
+#hud .raceOrder{margin-top:12px;border-top:1px solid #ffffff30;padding-top:6px;font:italic 800 16px var(--display);font-variant-numeric:tabular-nums;text-transform:uppercase}
+.raceOrder div{display:grid;grid-template-columns:24px auto 64px;align-items:center;line-height:1.35}
+.raceOrder small{text-align:right;font:700 11px system-ui}
+#hud:has(.raceOrder:not([hidden])) #watchRun{display:none}
+@media(max-height:580px),(max-width:580px){#hud .raceOrder{display:none}}

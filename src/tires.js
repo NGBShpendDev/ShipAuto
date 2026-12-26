@@ -44,9 +44,10 @@ export function tires(scene){
  marks.visible=fog.visible=false;marks.name='Tire marks';fog.name='Tire haze';scene.add(marks,fog)
  let cursor=0,next=0,city
  const ink=new Float32Array(segments)
- function trace(d,dt,wet){
+ function trace(d,dt,wet,offset=0){
   const motion=clamp((abs(d.speed)-1)/5,0,1)
-  for(const [i,w] of d.springs.entries()){
+  for(const [slot,w] of d.springs.entries()){
+   const i=offset+slot
    const front=w.front,spin=(front?d.drive:1-d.drive)*d.spin
    const power=motion*max(front?0:d.slide,max(0,spin-.21)*.73,d.rough?.24:0)
    if(power<.085){last.delete(i);continue}

@@ -1,0 +1,290 @@
+/* Garage, shop counters, private sessions and account saves. */
+:is(#estate,#studio,#shopFloor,#campaign,#playerAccount){
+ --honey:linear-gradient(110deg,#ffdb56,#ffb423 65%,#ff9e1a);
+ --midnight:linear-gradient(125deg,#192c38,#0a141e 76%);
+ --slant:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)
+}
+#estate .vehicleStage{isolation:isolate;background:radial-gradient(ellipse at 50% 81%,#020913 9%,transparent 48%);min-width:0}
+#estate .vehicleStage canvas{
+ display:block;width:100%;height:min(38dvh,29vw);cursor:grab;touch-action:none;
+ mask-image:radial-gradient(ellipse 66% 68%,#000 68%,transparent 95%)
+}
+#estate .vehicleStage canvas:active{cursor:grabbing}
+#estate .vehicleStage:focus-within{outline:1px solid var(--sun)}
+#estate .vehicleStage span{pointer-events:none;right:0;top:-3%;font-size:min(13vw,17dvh)}
+#estate .rotateHint{font:650 11px system-ui;letter-spacing:.13em;color:var(--mist);text-align:center;text-transform:uppercase}
+#estate[data-paint] main{gap:4vw;grid-template-columns:minmax(320px,.8fr) minmax(0,1.45fr)}
+#estate[data-paint] .vehicleStage canvas{height:min(52dvh,35vw)}
+#estate .paintLabel{font:italic 900 clamp(21px,2vw,36px)/1.2 var(--display);text-transform:uppercase;color:var(--sun);text-align:center}
+#estate .finishOptions{border-top:var(--thin);padding-top:3dvh}
+#estate .finishOptions p{color:var(--mist);margin:2.8dvh 0}
+#estate .paints,#estate .sheens{display:flex;gap:8px;margin:14px 0 3dvh}
+#estate .paints button{position:relative;flex:1;padding:0;height:clamp(38px,6dvh,65px);background:var(--chip);border-radius:3px;transform:skewX(-6deg)}
+#estate .paints button:hover:not(:disabled){background:var(--chip);transform:translateY(-3px) skewX(-6deg)}
+#estate .paints button:after{position:absolute;content:'';inset:0;background:linear-gradient(155deg,#fff5,transparent 40%,#00122960)}
+#estate .paints button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+#estate .paints button:focus-visible,#estate .paints button:hover{box-shadow:inset 0 -6px var(--sun)}
+#estate .sheens button{flex:1}
+#estate :is(.sheens,.actions) button[aria-pressed=true]{background:#ffbd3517;color:var(--sun);border-color:var(--sun)}
+@media(max-width:760px){
+ #estate[data-paint] .vehicle{order:-1}
+ #estate .vehicleStage canvas,#estate[data-paint] .vehicleStage canvas{height:min(28dvh,51vw)}
+ #estate .finishOptions{padding-top:12px}
+ #estate .finishPanel h2{margin:5px 0 12px}
+ #estate .paints,#estate .sheens,#estate .finishOptions p{margin:10px 0 16px}
+}
+@media(max-height:570px) and (min-width:761px){
+ #estate[data-paint] main{align-items:start}
+ #estate[data-paint] .vehicle{position:sticky;top:0}
+ #estate .finishOptions{padding-top:10px}
+ #estate .paints,#estate .sheens,#estate .finishOptions p{margin:10px 0}
+}
+
+/* Invitation, saved profiles and host controls have the same split layout. */
+#campaign[open]:is([data-page=lobby],[data-page=controls]){
+ display:grid;grid-template-columns:minmax(0,1.18fr) minmax(460px,1fr);grid-template-rows:minmax(0,1fr);
+ width:min(1320px,93vw);height:min(84dvh,930px);max-width:none;max-height:none;overflow:hidden;
+ padding:0;border:var(--thin);border-radius:5px
+}
+#campaign .campaignArt{
+ padding:clamp(26px,3.25vw,64px);min-width:0;min-height:0;
+ background:linear-gradient(0deg,#040c14fa,transparent 61%),linear-gradient(180deg,#040c1491,transparent 30%),url(../../assets/family-tape.png) 21% center/cover
+}
+#campaign[data-page=controls] .campaignArt{
+ background:linear-gradient(0deg,#060f19 1%,#06111bba 34%,transparent 74%,#04121d77),url(../../assets/gumnshita-pass.png) 73% 48%/cover
+}
+#campaign .campaignArt h2{font-size:clamp(36px,min(4.36vw,7dvh),75px);margin:12px 0;text-shadow:0 3px 12px #0004}
+#campaign .campaignTrail{color:var(--mist);font:700 12px/1.6 system-ui;text-transform:uppercase;letter-spacing:.09em}
+#campaign .campaignProgress{margin:2dvh 0 0;gap:20px 30px;font-weight:650}
+#campaign progress{border:none;height:5px;transform:skew(-12deg)}
+#campaign progress::-webkit-progress-bar{background:#ffffff30}
+#campaign progress::-webkit-progress-value{background:var(--honey)}
+#campaign:is([data-page=lobby],[data-page=controls]) .campaignForm{
+ min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+ align-content:safe center;background:var(--midnight);padding:clamp(24px,3.45vw,64px)
+}
+#campaign .campaignForm h3.campaignMode{font-size:clamp(32px,3.25vw,56px);margin-bottom:12px}
+#campaign .campaignForm p{margin-bottom:16px}
+#campaign .campaignForm [role=alert]{border-left:3px solid;padding-left:10px}
+#campaign .storyCounts{display:flex;gap:2vw;border-block:var(--thin);padding:15px 0;margin:24px 0}
+#campaign .storyCounts b{display:block;color:var(--sun);font:italic 900 30px/1 var(--display)}
+#campaign .storyCounts span{color:var(--mist);font-size:12px}
+#campaign .modeActions,#campaign .sessionActions{display:flex;gap:8px;flex-wrap:wrap}
+#campaign .modeActions button,#campaign .sessionActions button{flex:1;white-space:nowrap;margin:0;padding:14px 12px}
+#campaign .modeActions button{font:italic 900 17px var(--display);text-transform:uppercase}
+#campaign .modeActions button:not(.primary){border-color:#ffcb5277;color:var(--sun)}
+#campaign .campaignForm .back{padding:10px 0 0;margin-top:16px}
+#campaign .household{display:flex;justify-content:flex-start;gap:13px;min-height:60px;padding:9px 0}
+#campaign .household span{flex:1;font-weight:750;font-size:15px}
+#campaign .household small,#campaign .campaignForm small{font:500 13px/1.45 system-ui;color:var(--mist);margin:2px 0 0}
+#campaign .crewBadge{position:relative;display:grid;place-items:center;background:#28404e;color:var(--paper);font:italic 900 21px/1 var(--display);width:37px;height:37px;border-radius:3px}
+#campaign [data-online] .crewBadge:after{content:'';width:9px;height:9px;border-radius:50%;background:#8997a1;position:absolute;right:-4px;bottom:-3px;border:2px solid #10202b}
+#campaign [data-online=true] .crewBadge:after{background:#86efd0}
+#campaign .invitePanel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0}
+#campaign .invitePanel small{flex:1;min-width:100px}
+#campaign .invitePanel button{color:var(--sun);border:1px solid #ffbf3260;margin:0}
+#campaign .invitePanel button:disabled{opacity:.45}
+#campaign .invitePanel [role=status]{width:100%}
+#campaign .invitePanel input{font:550 13px system-ui;user-select:text;margin:8px 0 3px;padding:10px}
+#campaign .checkpoint{margin:18px 0;border-block:var(--thin);padding:17px 0}
+#campaign .checkpoint h3{margin:0}
+#campaign .checkpoint p{margin:5px 0;color:var(--paper);font:750 17px system-ui}
+#campaign .checkpoint small{margin:5px 0 12px}
+#campaign .sessionActions{margin-bottom:12px}
+#campaign .sessionActions button{font-size:13px}
+#campaign .sessionActions .primary{font-size:16px}
+#campaign[open]:not([data-page=lobby],[data-page=controls]){
+ border:var(--thin);background:var(--midnight);border-top:3px solid var(--sun);border-radius:4px
+}
+#campaign[data-page=journal][open]{width:min(730px,94vw)}
+#campaign .familyLog{max-height:45dvh;overflow:auto;scrollbar-width:thin;margin-bottom:20px}
+#campaign .familyLog article{padding:14px 0;border-top:var(--thin)}
+#campaign .familyLog h3{margin:0}
+#campaign .familyLog p{margin:4px 0;color:var(--paper)}
+#campaign .familyLog small{margin:0}
+#campaign[data-page=confirm] h2{overflow-wrap:anywhere}
+#campaign[data-page=confirm] button:not(.primary){min-width:120px}
+#campaign[data-page=confirm] button:focus-visible{border-color:var(--sun);outline:1px solid var(--sun)}
+#campaign:is([data-page=travel],[data-page=mix]) button:not(.handoff){display:block;width:100%;margin:9px 0;text-align:left}
+#campaign:is([data-page=travel],[data-page=mix]) button:not(.handoff):hover{background:var(--honey);color:var(--ink)}
+/* Friends, accounts and save transfer */
+#estate[data-tab=Friends] main{gap:5vw;grid-template-columns:1fr 1fr}
+#estate[data-tab=Friends] main section:first-child{
+ border:var(--thin);border-radius:4px;padding:clamp(22px,2.6vw,50px);padding-top:clamp(145px,23dvh,320px);
+ background:linear-gradient(0deg,#09131d 14%,#0a141eeb 49%,transparent 95%),url(../../assets/gumnshita-pass.png) 56% top/100% auto no-repeat,#0a141e
+}
+#estate[data-tab=Friends] main h2{font-size:clamp(31px,3.35vw,66px);overflow-wrap:anywhere}
+#estate[data-tab=Friends] h3{font:italic 850 23px var(--display);letter-spacing:.02em;border-top:var(--thin);padding-top:17px;color:var(--paper)}
+#estate[data-tab=Friends] input{width:100%;min-width:0;user-select:text;font-size:13px;margin-top:10px;border:var(--thin);background:#06121c;padding:10px;color:var(--mist)}
+#estate[data-tab=Friends] .friend{padding-block:14px}
+#estate[data-tab=Friends] .friend b{background:var(--honey);color:var(--ink);border-radius:3px}
+#estate[data-tab=Friends] button.chosen:not(nav button){background:var(--honey);color:var(--ink);clip-path:var(--slant)}
+#estate[data-tab=Friends] .actions{gap:8px;flex-wrap:wrap}
+dialog#playerAccount{
+ width:min(530px,94vw);padding:clamp(21px,3vw,56px);border:var(--thin);border-radius:5px;scrollbar-width:thin;
+ background:linear-gradient(0deg,#0a141e 55%,#091520e8 72%,#07131c66),url(../../assets/gumnshita-pass.png) 65% top/100% auto no-repeat,#091520
+}
+#playerAccount::backdrop{background:#06101ab5;backdrop-filter:blur(11px)}
+#playerAccount header{padding-bottom:6dvh;margin:0 0 18px}
+#playerAccount h2{font:italic 900 clamp(34px,3.3vw,60px)/1 var(--display);letter-spacing:-.02em;text-transform:uppercase}
+#playerAccount button,#playerAccount input{border-radius:3px}
+#playerAccount button.solid{font:italic 900 18px/1.2 var(--display);text-transform:uppercase;clip-path:var(--slant);background:var(--honey)}
+#playerAccount button.solid:hover{background:#ffdd7c}
+#playerAccount input:focus-visible{outline:1px solid var(--sun)}
+#playerAccount input[type=checkbox]{accent-color:var(--sun)}
+#playerAccount [data-save-status]{font-size:14px}
+#playerAccount [data-save-status]:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:8px}
+#playerAccount #incoming .entry{padding:12px 0;border-block:var(--thin)}
+#playerAccount #incoming b{margin-right:auto;overflow-wrap:anywhere}
+@media(max-width:980px){
+ #campaign[open]:is([data-page=lobby],[data-page=controls]){grid-template-columns:minmax(0,.9fr) minmax(396px,1.1fr);width:96vw;height:94dvh}
+ #campaign .campaignArt{padding:22px}
+ #campaign .campaignProgress{gap:12px}
+ #campaign .campaignForm .sessionActions button{padding-inline:10px}
+ #campaign .checkpoint button{padding:10px}
+}
+@media(max-width:760px){
+ #campaign[open]:is([data-page=lobby],[data-page=controls]){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);width:96vw;height:96dvh}
+ #campaign .campaignArt{min-height:23dvh;max-height:38dvh;padding:18px}
+ #campaign .campaignArt h2{font-size:clamp(25px,6vw,38px);margin:6px 0 0}
+ #campaign .campaignTrail{font-size:10px}
+ #campaign .campaignProgress{margin-top:12px;font-size:11px}
+ #campaign:is([data-page=lobby],[data-page=controls]) .campaignForm{padding:20px}
+ #campaign .campaignForm h3.campaignMode{font-size:28px}
+ #campaign .campaignForm p{font-size:14px;margin-bottom:10px}
+ #campaign .storyCounts{margin:12px 0;padding:10px 0;justify-content:space-between}
+ #campaign .storyCounts span{font-size:11px}
+ #campaign .modeActions button{font-size:15px;padding:12px 8px}
+ #campaign .campaignForm .sessionActions button{padding:10px}
+ #estate[data-tab=Friends] main section:first-child{padding-top:125px}
+}
+@media(max-height:540px){
+ #campaign .campaignArt .menuBrand{display:none}
+ #campaign .campaignArt h2{font-size:28px}
+ #campaign .campaignArt{justify-content:center}
+ #campaign[open]:is([data-page=lobby],[data-page=controls]){height:96dvh}
+ #campaign .campaignProgress{gap:9px}
+ #campaign .campaignForm h3.campaignMode{font-size:26px}
+}
+@media(max-height:540px) and (max-width:760px){
+ #campaign[open]:is([data-page=lobby],[data-page=controls]){display:block;overflow:auto}
+ #campaign .campaignArt{max-height:none}
+ #campaign .campaignForm{overflow:visible}
+}
+
+/* Interior overlays leave the fitting camera and floor controls accessible. */
+#shopFloor{--glass:#09141eea;background:linear-gradient(180deg,#030b1575,transparent 25%,transparent 72%,#03101c8c)}
+#shopFloor .shop-sign,#shopFloor .shop-wallet,#shopFloor .shop-trial{
+ top:3.7dvh;background:var(--glass);border:var(--thin);border-radius:3px;padding:10px 16px
+}
+#shopFloor .shop-sign{border-left:3px solid var(--shop-color)}
+#shopFloor .shop-sign strong{font:italic 900 clamp(25px,2.2vw,42px)/1 var(--display);letter-spacing:.025em}
+#shopFloor .shop-sign small{color:var(--mist);font-size:10px;letter-spacing:.12em}
+#shopFloor .shop-sign svg{width:31px;height:31px}
+#shopFloor .shop-wallet{padding:6px 7px 6px 16px}
+#shopFloor .shop-wallet span:empty{display:none}
+#shopFloor .shop-wallet output{font:italic 900 24px var(--display);color:var(--sun)}
+#shopFloor button{border-radius:3px;font-size:13px}
+#shopFloor .shop-use{border:0;background:var(--honey);color:var(--ink);font:italic 900 19px var(--display);text-transform:uppercase;clip-path:var(--slant);padding:11px 24px}
+#shopFloor .shop-use:hover{background:var(--paper)}
+#shopFloor .shop-use kbd{background:var(--ink);color:var(--sun);padding:4px 8px}
+#shopFloor .shop-talk{border-radius:3px;background:var(--glass);padding:15px 18px;border-left-color:var(--sun);max-width:min(370px,29vw)}
+#shopFloor .shop-talk b{color:var(--sun);font:italic 850 19px/1 var(--display);letter-spacing:.08em}
+#shopFloor .shop-guide{background:var(--glass);border:var(--thin);color:var(--mist);border-radius:3px}
+#shopFloor .shop-trial{padding:6px 8px 6px 16px}
+#shopFloor .shop-trial span{color:var(--sun)}
+#studio[data-fitting][data-shop]{--panel:clamp(395px,34vw,560px);background:linear-gradient(90deg,#040d17b8,transparent 60%),linear-gradient(0deg,#06101b6b,transparent 19%)}
+#studio[data-shop] .topline{background:#08121cf2;border-bottom:var(--thin)}
+#studio[data-shop] .topline nav{background:transparent;gap:12px;padding:0;min-width:0;color:var(--mist);font-size:14px}
+#studio[data-shop] .topline nav strong{font:italic 900 23px/1 var(--display);letter-spacing:.04em;color:var(--paper)}
+#studio[data-shop] .topline button{border-radius:3px}
+#studio[data-shop] .controls{
+ border:var(--thin);border-radius:4px;background:linear-gradient(140deg,#192c38f7,#07121cf7);
+ padding:clamp(15px,1.8vw,35px);margin:3dvh 0 4dvh var(--edge);box-shadow:0 12px 36px #05121e50
+}
+#studio[data-shop] .overline{color:var(--paper);text-transform:uppercase}
+#studio[data-shop] .overline output{font:italic 900 24px var(--display);color:var(--sun)}
+#studio[data-shop] .heading{margin:10px 0 18px;align-items:baseline}
+#studio[data-shop] .heading h2{font-size:clamp(32px,3vw,52px)}
+#studio[data-shop] .heading small{color:var(--mist);font-size:12px;letter-spacing:.12em}
+#studio[data-shop] .subnav{background:#07141c8c;padding:0;gap:0}
+#studio[data-shop] .subnav button{font:750 clamp(14px,1.14vw,19px)/1.2 var(--display);padding:12px 6px;text-transform:uppercase}
+#studio[data-shop] .subnav button[aria-pressed=true]{background:#ffbf3217;color:var(--sun)}
+#studio[data-shop] .rows{flex:1;min-height:68px;position:relative;scrollbar-width:thin}
+#studio[data-shop] .product{margin:0 0 5px;display:flex;gap:12px;padding:12px 10px;border:1px solid transparent;border-radius:3px;background:#a9cdef09}
+#studio[data-shop] .product:hover{border-color:#ffbc3280}
+#studio[data-shop] .product[aria-pressed=true]{background:linear-gradient(100deg,#ffc44627,#ffc4460a);border-color:#ffcb5666;box-shadow:inset 3px 0 var(--sun)}
+#studio[data-shop] .product i{border:var(--thin);border-radius:3px;height:42px;width:42px}
+#studio[data-shop] .product span{font-weight:750;font-size:15px}
+#studio[data-shop] .product b{font:italic 850 18px var(--display);color:var(--sun)}
+#studio[data-shop] .product small{font-size:12px;color:var(--mist)}
+#studio[data-shop] [role=status]{text-align:left;color:#a4f4d9;min-height:1.4em;margin:5px 0 10px;font-size:13px}
+#studio[data-shop][data-short] [role=status]{color:#ffad92}
+#studio[data-shop] .actions button{border-radius:3px;font-size:13px;padding:12px 11px;white-space:normal;flex-direction:row}
+#studio[data-shop] .actions [data-do=purchase]{font:italic 900 16px/1.2 var(--display);text-transform:uppercase;letter-spacing:.02em;padding-inline:15px}
+#studio[data-shop] .actions [data-do=purchase]:disabled{background:#24403f;color:#affeeb}
+#studio[data-shop][data-short] .actions [data-do=purchase]{background:#46282a;color:#ffd6c7}
+#studio[data-shop] .lookCaption{display:block;right:4vw;top:5%;background:#06121bd9;padding:12px 19px;border-right:3px solid var(--shop-color);border-radius:3px}
+#studio[data-shop] .lookCaption b{margin-top:4px}
+#studio[data-shop] .camera{border:var(--thin);background:#06111bf0;border-radius:4px}
+#studio[data-shop] .shop-note{font-size:11px;letter-spacing:0}
+@media(max-width:1040px){
+ #studio[data-fitting][data-shop]{--panel:355px}
+ #studio[data-shop] .controls{padding:16px}
+ #studio[data-shop] .actions button{font-size:12px;padding-inline:7px}
+ #studio[data-shop] .actions [data-do=purchase]{font-size:14px}
+ #studio[data-shop] .lookCaption{right:2vw;max-width:40%;padding:9px 12px}
+ #shopFloor .shop-trial{top:calc(3.7dvh + 78px)}
+ #shopFloor .shop-talk{bottom:22dvh;max-width:47vw}
+}
+@media(max-width:760px){
+ #studio[data-shop] .controls{margin:0 10px 10px;padding:12px}
+ #studio[data-shop] .topline nav{justify-content:flex-start;gap:7px;font-size:12px}
+ #studio[data-shop] .lookCaption{left:10px;right:auto;text-align:left;border:0;border-left:2px solid var(--shop-color);padding:6px 9px}
+ #studio[data-shop] .lookCaption b{font-size:15px}
+ #studio[data-shop] .heading,#studio[data-shop] .shop-note{display:none}
+ #studio[data-shop] .overline{margin:0 0 7px}
+ #studio[data-shop] .product{padding:8px;gap:8px}
+ #studio[data-shop] .subnav button{padding:9px 5px}
+ #shopFloor .shop-talk{max-width:82vw}
+ #shopFloor .shop-wallet{gap:6px;padding:5px 6px 5px 10px}
+ #shopFloor .shop-wallet output{font-size:19px}
+ #shopFloor .shop-sign{padding:10px;gap:8px}
+ #shopFloor .shop-sign svg{width:22px;height:22px}
+ #shopFloor .shop-wallet button{padding:8px}
+ #shopFloor .shop-guide{letter-spacing:-.03em}
+}
+@media(max-height:580px){
+ #studio[data-shop] .rows{margin-block:4px}
+ #studio[data-shop] .controls{margin-block:7px;padding:9px 12px;overflow:auto}
+ #studio[data-shop] .overline output{font-size:18px}
+ #studio[data-shop] .subnav button,#studio[data-shop] .actions button{padding:7px}
+ #studio[data-shop] .heading,#studio[data-shop] .shop-note,#studio[data-shop] .lookCaption{display:none}
+ #studio[data-shop] .product{padding:6px 8px;gap:9px}
+ #studio[data-shop] .product i{width:34px;height:34px}
+ #studio[data-shop] .product span{font-size:13px}
+ #studio[data-shop] .product small{font-size:11px}
+ #studio[data-shop] [role=status]{margin:2px 0 5px;font-size:12px}
+ #studio[data-shop] .swatches{padding:6px 0}
+ #shopFloor .shop-talk{bottom:32dvh;font-size:12px;padding:9px 13px}
+ #shopFloor .shop-use{bottom:15dvh;font-size:16px;padding:7px 16px}
+ #shopFloor .shop-guide{padding:5px 9px;bottom:2dvh}
+}
+@media(prefers-reduced-motion:reduce){#shopFloor[open],#studio[data-shop] *{animation:none;transition:none}}
+
+
+#shopFloor .shop-talk [lang=sq]{display:block;color:#ffdb91;margin-top:5px;font-size:.92em;font-weight:550}
+.tour-large #shopFloor .shop-talk{font-size:17px}
+.tour-contrast #shopFloor .shop-talk{background:#030b10}
+.tour-quiet #shopFloor .shop-guide{display:none}
+@media(max-height:520px){
+ #shopFloor .shop-talk{bottom:30dvh;max-width:min(415px,63vw);font-size:12px;line-height:1.3}
+ .tour-large #shopFloor .shop-talk{font-size:14px}
+}
+@media (max-height:520px) and (min-width:701px){
+ #shopFloor .shop-talk{bottom:22dvh;max-width:min(360px,37vw)}
+}
+@media(max-width:420px){
+ #shopFloor .shop-trial{max-width:95vw;white-space:normal;font-size:12px}
+ #shopFloor .shop-trial button{flex:none;padding-inline:7px}
+}

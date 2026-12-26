@@ -18,6 +18,7 @@ export function walkers(scene,map,occupied){
   applyPreset(look,preset)
   const person=actor(scene,null,Object.assign(look,options))
   person.root.pedestrian=true
+  map.walkers.add(person.root)
   person.root.name='Radio Ura · '+preset
   contact(person.root,1.03,.75,.6)
   return {...person,timer:0}
@@ -36,7 +37,7 @@ export function walkers(scene,map,occupied){
    if(!a.root.visible)continue
    const route=paths[i],last=route.length-1,q=a.root.position
    if(a.city!==map.name){
-    a.city=map.name;a.index=i===2?0:1;a.step=1;a.timer=i*1.6
+    a.root.city=a.city=map.name;a.index=i===2?0:1;a.step=1;a.timer=i*1.6
     a.velocity=0;a.spin=0;a.elapsed=0;a.due=null
     const [x,z]=route[a.index]
     q.set(x,map.ground(x,z),z)
@@ -95,7 +96,9 @@ export function walkers(scene,map,occupied){
 export function headlines(name,day,visits,radio,score){
  const lines=[]
  const [first,second]=booths[name].guests
- if(radio?.chapter>=14)lines.push(radio.choices[3]?'Sunday edition · The phone lines are full.':'Sunday edition · Mira’s letter is on air.')
+ if(radio?.chapter>=(radio?.eastFirst?22:14))lines.push(radio.choices[radio.eastFirst?5:3]?'Sunday edition · The phone lines are full.':'Sunday edition · Mira’s letter is on air.')
+ if(radio?.chapter>=(radio?.eastFirst?20:22))lines.push(radio.choices[radio.eastFirst?4:5]?
+   'East valley · The 22:10 bus will wait for the night shift.':'East valley · The first bus leaves at 06:10.')
  if(day.storm)lines.push('Luan · Storm over the pass. The school line is down.')
  if(day.wet)lines.push('Drivers · Wet roads. Leave room to brake.')
  if(score>=70)lines.push(name+' · Sound check passed. Your mix is on the air.')

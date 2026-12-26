@@ -25,6 +25,8 @@ export interface Run {
 }
 export interface Radio {
   support?:Contribution[]
+  eastFirst?:boolean
+  busTrips?:Record<string,number>
   runs: Record<string, Run>
   chapter: number
   scene: number
@@ -49,7 +51,14 @@ const spots={
   crossing:[J,0,0,'High street'], east:[J,64,0,'Workshop Street'], north:[J,0,-52,'Market Street'],
   depot:[J,64,52,'Garden Street'], arcade:[J,-64,0,'Western arcade'], orchard:[J,-115,-99,'Orchard track'],
   grain:[J,145,-44,'Grain road'], farm:[J,137,99,'South farm'], barn:[J,-154,40,'West barn'],
-  corner:[J,-64,-52,'Market corner'], street:[J,64,-52,'Workshop corner'], gardens:[J,0,52,'Garden crossing']
+  corner:[J,-64,-52,'Market corner'], street:[J,64,-52,'Workshop corner'], gardens:[J,0,52,'Garden crossing'],
+  valleyGate:[J,324,48,'Mill junction'], millRoad:[J,324,-64,'Mill road'], millDoor:[J,336,-64,'Old mill'],
+  millStop:[J,334,-78,'Mill shelter'], orchardRoad:[J,464,-132,'Orchard turn'], fruitYard:[J,448,-144,'Orchard exchange'],
+  northBridge:[J,506,-122,'North bridge'], southBridge:[J,546,109,'South bridge'],
+  relayYard:[J,650,-52,'East relay'], relayRoad:[J,636,-52,'Relay road'], relayTurn:[J,636,48,'East bend'],
+  pumps:[J,570,130,'Pump house'], pumpRoad:[J,564,118,'River road'], busLane:[J,416,118,'Depot lane'],
+  platform:[J,416,127,'Bus depot'], post:[J,448,38,'Post office'], crossroad:[J,464,48,'Post junction'],
+  westSpan:[J,490,48,'West bank'], eastSpan:[J,560,48,'East bank']
 } satisfies Record<string,Pin>
 type Spot=keyof typeof spots
 function point(key:Spot,kind:Kind):Stop{
@@ -78,6 +87,11 @@ export const routes:Route[]=[
   route('produce','Market day','Load the early harvest, then deliver the crates to the market road.','courier',['farm','depot','east','north']),
   route('ring','The outer streets','Take the corners around the market and finish on Garden Street.','drive',['gardens','hall','corner','street','depot','gardens'],56),
   route('dash','Before the bell','Run from the arcade through the market before the hall clock strikes.','run',['arcade','market','clock','crossing'],20),
+  route('waybills','Signed for','Carry four consignments out of the market. Keep the same vehicle all the way to the platform.','courier',['east','valleyGate','millRoad','orchardRoad','busLane']),
+  route('stubs','Ticket trail','Follow the conductor’s blue paper trail from the mill to the depot.','search',['millStop','millDoor','post','platform']),
+  route('aerials','Both banks','Test the orchard, mast, pump house and post office receivers.','dial',['fruitYard','relayYard','pumps','post']),
+  route('panorama','Four windows','Photograph both river crossings and the two workplaces they serve.','photo',['fruitYard','northBridge','southBridge','pumps']),
+  route('threebridges','Three bridges','Cross all three spans in a single timed drive. Start at the post junction and finish on the mill road.','drive',['crossroad','eastSpan','relayTurn','pumpRoad','busLane','valleyGate','westSpan','relayTurn','relayRoad','orchardRoad','millRoad'],144),
 ]
 export const radius=(s:Stop)=>s.kind==='drive'?6.5:s.kind==='courier'?5.5:s.kind==='run'?3.3:3.5
 export const motor=(s:Stop)=>s.kind==='drive'||s.kind==='courier'
@@ -94,7 +108,7 @@ function chapter(id:string,title:string,brief:string,stops:Stop[],needs?:string[
 }
 export function chapters(radio:Radio,ending?:Ending):Route[]{
   const town=radio.choices[0]===1, live=radio.choices[1]===1, publicAir=radio.choices[2]===1
-  return communityChapters(radio,[
+  const episodes=communityChapters(radio,[
     chapter('ringback','One more call','A strange voice comes through the open phone line.',[
       scene('yard','talk','Pick up the phone on the windowsill','Drita',ending==='voices'?'Someone heard my old interview and called me by my school nickname.':'Someone heard the village on our tape and called to ask for tomorrow’s programme.',ending==='voices'?'Dikush e dëgjoi intervistën e vjetër dhe më thirri me nofkën e shkollës.':'Dikush e dëgjoi katundin në kasetë e më pyeti për programin e nesërm.'),
       scene('workshop','search','Search the shelves for a receiver','Fadil','Under the spark plugs. The label says Radio Ura. I thought it was a garage.','Nën kandelat. Shkruan Radio Ura. Mendova se ishte servis.'),
@@ -156,13 +170,23 @@ export function chapters(radio:Radio,ending?:Ending):Route[]{
       scene(publicAir?'ridge':'school','talk','Give Drita the microphone','Drita',publicAir?'I can hear the bus doors. Next Sunday we broadcast from wherever they open.':'A child just asked what home sounds like. I handed her the recorder.',publicAir?'Po dëgjoj dyert e autobusit. Të dielën tjetër transmetojmë aty ku hapen.':'Një vajzë më pyeti si tingëllon shtëpia. Ia dhashë magnetofonin.')
     ])
   ])
+  // Keep a Sunday chapter already underway at its original index. Once
+  // the valley begins, a late invitation must never replace the active stop.
+  const start=radio.eastFirst?12:episodes.length
+  episodes.splice(start,0,...valleyChapters(radio,start===12?3:4))
+  return episodes
 }
 
 export function required(radio:Radio,chapter:Route){
   if(support(radio,sponsor(radio,chapter.id)?.name))return []
   return chapter.needs && !chapter.needs.some(id=>radio.runs[id]?.wins) ? chapter.needs : []
 }
+export const valleyStops=[point('clock','talk'),point('millStop','talk'),point('fruitYard','talk'),
+  point('relayYard','talk'),point('pumps','talk'),point('platform','talk'),point('post','talk')]
+export const busOpen=(radio:Radio)=>radio.chapter>=(radio.eastFirst?20:22)
+export const departure=(radio:Radio)=>radio.choices[radio.eastFirst?4:5]?'22:10':'06:10'
 export type RadioCommand =
+  | {type:'valleyBus'; stop:number}
   | {type:'radio'; id:string; step:number; lap:number; input?:number}
   | {type:'restartRoute'; id:string; lap:number}
   | {type:'shuttle'; to:District}
@@ -264,7 +288,7 @@ function communityChapters(radio:Radio,base:Route[]):Route[]{
  const first=(city:District)=>radio.support!.find(s=>hosts.some(h=>h.district===city&&h.name===s.host))
  const tea=first(J)?.host==='Teuta',books=first(P)?.host==='Besa'
  const bread=first(G)?.host==='Hava'?first(G):undefined
- const open=radio.choices[3]===1,travelling=radio.choices[2]===1
+ const open=radio.choices[radio.eastFirst?5:3]===1,travelling=radio.choices[2]===1
  base.push(
   chapter('sunday','Next Sunday','The people who built the station want the first Sunday slot. Collect their invitations.',[
    scene(bread?'oven':'counter','talk',bread?'Return to Hava’s table':'Meet the school driver',bread?'Hava':'Fadil',
@@ -290,4 +314,66 @@ function communityChapters(radio:Radio,base:Route[]):Route[]{
   ])
  )
  return base
+}
+
+// The old schedule ends at the market. Reopen the missing eastern leg.
+// Three scenes per chapter keep the original career bonus cadence.
+function valleyChapters(radio:Radio,offset:number):Route[]{
+  const south=radio.choices[offset]===1,late=radio.choices[offset+1]===1
+  return [
+    chapter('punch','One more stop','A caller has a punched ticket for a stop missing from every timetable. Take the road east of Gjlian.',[
+      scene('market','talk','Ask Rrahman about the blue ticket','Rrahman','My sister bought two returns. One for herself, one for the crate. Look at the last hole.','Motra ime bleu dy bileta kthyese. Një për vete, një për arkën. Shiko vrimën e fundit.'),
+      scene('east','search','Check the faded route map on Workshop Street','Teuta','Someone folded the map at the edge of town. There’s another line under the fold.','Dikush e palosi hartën në skaj të qytetit. Ka edhe një vijë nën palë.'),
+      scene('valleyGate','courier','Stop at the valley junction with the ticket','Luan','I used to drive this road. We called that stop Six Ten. There was never a sign.','E kam vozitur këtë rrugë. Atë stacion e quanim Gjashtë e Dhjetë. S’kishte kurrë tabelë.')
+    ]),
+    chapter('ledger','The flour book','Find the miller’s record of the passengers who rode the first bus.',[
+      scene('millRoad','courier','Park on the mill road','Luan','When the conductor ran out of paper, the miller kept the count.','Kur konduktorit i mbaronte letra, mullixhiu i numëronte udhëtarët.'),
+      scene('millDoor','search','Open the ledger beside the mill wheel','Mira','Three sacks of flour, ten seats, two folding chairs. He wrote it all in the same column.','Tri thasë miell, dhjetë ulëse, dy karrige palosëse. Të gjitha në të njëjtën kolonë.'),
+      scene('millStop','photo','Photograph the pencilled timetable at the shelter','Teuta','That little circle beside each name is a punch mark. They paid both ways.','Ai rrethi i vogël pranë çdo emri është shenja e biletës. Paguan për të dy drejtimet.')
+    ]),
+    chapter('fork','Two roads to the depot','Reconstruct a working route. Deliver the old waybills or collect the missing ticket stubs.',[
+      scene('post','search','Match the stubs to the list at the post office','Teuta','Both roads had the same stop number. The dispatcher thought they were duplicates.','Të dyja rrugët kishin të njëjtin numër stacioni. Dispeçeri mendoi se ishin kopje.'),
+      scene('post','dial','Call the depot on the post office receiver','Luan','I have a driver and one spare bus. Tell me which road to test first.','Kam një shofer dhe një autobus rezervë. Më trego cilën rrugë ta provojmë së pari.'),
+      scene('post','choice','Which road should the driver test?','Mira',
+        south?'Take the river road. My shift ends when the pump shuts off.':'Start at the orchard. The pickers have been walking in the dark.',
+        south?'Merr rrugën e lumit. Ndërrimi im mbaron kur fiket pompa.':'Nisu nga pemishtja. Punëtorët po ecin nëpër terr.', ['Orchard road','River road'])
+    ],['waybills','stubs']),
+    chapter('trial',south?'The second shift':'First fruit',south?'Follow the pump crew along the river and check the southern crossing.':'Run the north road with the fruit pickers and check their crossing.',[
+      scene(south?'pumpRoad':'orchardRoad','courier',south?'Brake at the south pumping station':'Stop at the orchard turn','Luan',
+        south?'I can hear the pump from here. Count the coats hanging by the door.':'They’ve set out a line of crates to show where the queue begins.',
+        south?'E dëgjoj pompën prej këtu. Numëro palltot te dera.':'I kanë rreshtuar arkat për të treguar ku fillon radha.'),
+      scene(south?'pumps':'fruitYard','photo',south?'Photograph the shift board':'Photograph the loading yard','Mira',
+        south?'Nine coats, but twelve workers. Three of us share the rain gear.':'The empty crates are for the ride home. Nobody counted those trips.',
+        south?'Nëntë pallto, po dymbëdhjetë punëtorë. Tre prej nesh i ndajmë rrobat e shiut.':'Arkat e zbrazëta janë për kthim. Askush s’i numëroi ato udhëtime.'),
+      scene(south?'southBridge':'northBridge','search',south?'Read the south bridge marker':'Read the north bridge marker','Teuta',
+        south?'Here it is. Stop six, river bank. The paint survived under the rail.':'Stop six, north bank. Someone carved the number into the rail.',
+        south?'Ja ku është. Stacioni gjashtë, bregu i lumit. Boja mbeti nën parmak.':'Stacioni gjashtë, bregu verior. Dikush e gdhendi numrin në parmak.')
+    ]),
+    chapter('carrier','A voice across the river','Get the valley on the air. Map the receivers or bring photographs of the stops.',[
+      scene('relayRoad','courier','Bring the field kit to the relay road','Fadil','The cable is short. Park close enough to run it out of the window.','Kablloja është e shkurtër. Parko afër që ta nxjerrim nga dritarja.'),
+      scene('relayYard','dial','Tune the receiver under the red mast','Mira','I’m calling from the other road. We need that bus too.','Po telefonoj nga rruga tjetër. Edhe neve na duhet ai autobus.'),
+      scene('relayYard','talk','Hear Luan’s proposal','Luan','One loop serves both banks. But I can only put on one extra run. Ask the night crew.','Një xhiro i lidh të dy brigjet. Por mund ta shtoj vetëm një nisje. Pyete ndërrimin e natës.')
+    ],['aerials','panorama']),
+    chapter('board','The empty column','Bring the proposal to the depot and set the extra departure.',[
+      scene('busLane','courier','Stop at the depot platform','Teuta','Read the last column aloud. There’s a space after the regular departures.','Lexoje kolonën e fundit me zë. Ka një vend pas nisjeve të rregullta.'),
+      scene('platform','search','Check the log under the platform clock','Mira','On early weeks I sleep at my aunt’s. On late weeks my aunt comes to get me.','Kur punoj herët, fle te tezja. Kur punoj vonë, tezja vjen të më marrë.'),
+      scene('platform','choice','When should the extra bus run?','Luan',
+        late?'Last run at ten past ten. I’ll keep the lights on until everyone clocks out.':'Six ten it is. Tell the miller he can put his folding chairs away.',
+        late?'Nisja e fundit në dhjetë e dhjetë. I lë dritat ndezur derisa të dalin të gjithë.':'Në gjashtë e dhjetë, pra. Thuaji mullixhiut t’i palosë karriget.', ['06:10 · First shift','22:10 · Last shift'])
+    ]),
+    chapter('proof','Proof of service','Drive the signed timetable back to town, then get the new departure printed in Prishtina.',[
+      scene(late?'pumpRoad':'orchardRoad','courier',late?'Leave the night timetable at the pumps':'Leave the dawn timetable at the orchard','Mira',
+        late?'Look up. Every window on this side of the river just lit up.':'The first passengers are here already. They brought breakfast for the driver.',
+        late?'Shiko lart. Sapo u ndezën dritat në çdo dritare në këtë anë të lumit.':'Udhëtarët e parë kanë ardhur. I sollën mëngjes shoferit.'),
+      scene('east','courier','Return the signed copy to Workshop Street','Luan','Both stops have names now. Nobody will fold them away again.','Tani të dy stacionet kanë emra. Askush s’i fsheh më duke palosur hartën.'),
+      scene('book','photo','Photograph the new timetable at the bookshop','Besa',late?'The last bus is in blue. You can read it under the streetlight.':'The first bus is in red. You can read it before the sun comes up.',late?'Autobusi i fundit është me të kaltër. Lexohet nën dritën e rrugës.':'Autobusi i parë është me të kuqe. Lexohet para lindjes së diellit.')
+    ]),
+    chapter('returnfare','A return for two','Broadcast the first passenger count and take Mira’s message back to the village.',[
+      scene('radio','dial','Connect the studio to the valley','Besa',south?'The pump crew is on the line. They saved the first seat for an apple picker.':'The orchard crew is on the line. They saved the first seat for a pump operator.',south?'Ekipi i pompës është në linjë. Ulësen e parë ia ruajtën një pemëtari.':'Pemëtarët janë në linjë. Ulësen e parë ia ruajtën një punëtori të pompës.'),
+      scene('ridge','talk','Meet Luan at the village junction','Luan','Twenty passengers. Twenty-one if you count the crate. Someone’s written your address on it.','Njëzet udhëtarë. Njëzet e një me arkën. Dikush e ka shkruar adresën tënde sipër.'),
+      scene('yard','search','Open the crate in the family yard','Drita',
+        late?'Mira sent her aunt’s slippers home. For the first time in years, she can sleep through the last shift.':'Apples, warm bread and a note from Mira. “I made the first bus. This time I slept at home.”',
+        late?'Mira i dërgoi në shtëpi pantoflat e tezes. Për herë të parë pas shumë vitesh, ajo mund të flejë deri në fund të ndërrimit.':'Mollë, bukë e ngrohtë dhe një letër nga Mira. “E zura autobusin e parë. Këtë herë fjeta në shtëpi.”')
+    ])
+  ]
 }

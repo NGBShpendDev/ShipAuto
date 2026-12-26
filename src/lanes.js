@@ -1,7 +1,8 @@
 import {road,clamp,cos,sin,min,max,abs,hypot,angle} from './layout.js'
+import {contact,rectangle,disc} from './contacts.js'
 import {fleet} from './fleet.js'
 import {routes} from '../districts/prishtina/index.js'
-import {roads} from '../districts/gjlian/roads.js'
+import {roads,eastRoads} from '../districts/gjlian/east.js'
 
 // Arc length coordinates keep cars equally spaced through bends.
 function lane(points,cx,cz,setback,axis,width){
@@ -33,6 +34,27 @@ function lane(points,cx,cz,setback,axis,width){
  const stop=cross-setback
  return {length,loop,pose,stop,axis,width,light:pose(stop),cross,phase:'red'}
 }
+// Each river circuit turns right at both ends of Valley road. Offset the
+// control polygon first so opposing cars remain on their side of the bridge.
+function riverCircuit(points){
+ const n=points.length
+ const unit=([x,z],[u,v])=>{const l=hypot(u-x,v-z);return [(u-x)/l,(v-z)/l]}
+ const corners=points.map(([x,z],i)=>{
+  const a=unit(points[(i+n-1)%n],[x,z]),b=unit([x,z],points[(i+1)%n])
+  const k=2.55/(1+a[0]*b[0]+a[1]*b[1])
+  return [x-k*(a[1]+b[1]),z+k*(a[0]+b[0])]
+ })
+ const line=[]
+ corners.forEach(([x,z],i)=>{
+  const a=unit([x,z],corners[(i+n-1)%n]),b=unit([x,z],corners[(i+1)%n])
+  for(let j=0;j<=10;j++){
+   const t=j/10,s=1-t,r=6.8
+   line.push([x+r*(a[0]*s*s+b[0]*t*t),z+r*(a[1]*s*s+b[1]*t*t)])
+  }
+ })
+ line.push(line[0])
+ return {...lane(line,0,0,0,2,5.5),uncontrolled:true,stop:-1,phase:'green'}
+}
 export function network(city){
  if(city==='Prishtina')return routes.map(path=>lane(path.map(([x,,z])=>[x,z]),0,43,5,0,4.8))
  const lanes=[]
@@ -56,6 +78,11 @@ export function network(city){
    }
   }
  }
+ if(city==='Gjlian'){
+  const loop=eastRoads[1].points
+  const split=loop.findIndex(([x,z])=>x===636&&z===48)
+  lanes.push(riverCircuit(loop.slice(0,split+1)),riverCircuit(loop.slice(split)))
+ }
  return lanes
 }
 export function lights(city,t,axis){
@@ -77,9 +104,10 @@ export function populate(city){
   // line for the front corners of long cars swinging around the bends.
   lane.track=city==='Prishtina'?1.52:city==='Gjlian'&&lane.axis===0?1.29:0
   lane.passing=city==='Prishtina'?-1.14:-lane.track
-  for(let k=0;k<count;k++){
+  const total=lane.uncontrolled?9:count
+  for(let k=0;k<total;k++){
    const id=types[(k+3*i)%types.length],spec=fleet[id]
-   const at=(lane.stop-26-13*i+k*lane.length/count+lane.length)%lane.length
+   const at=(lane.stop-26-13*i+k*lane.length/total+lane.length)%lane.length
    const offset=k%3===0?lane.passing:lane.track
    const style=((cars.length*17+id*13)%23)/22
    cars.push({lane,id,spec,at,offset,...lane.pose(at,offset),speed:6,cruise:7.8+id*.37,
@@ -192,7 +220,7 @@ function laneChoice(flow,v,objects,time,dt,leader,blocker){
 export function moveTraffic(flow,dt,time,objects,wet){
  const {city,lanes,cars}=flow
  flow.time=time
- for(const l of lanes)l.phase=lights(city,time,l.axis)
+ for(const l of lanes)l.phase=l.uncontrolled?'green':lights(city,time,l.axis)
  for(const v of cars){
   const {lane:l,at,speed,spec}=v
   const half=spec.length*.5
@@ -211,7 +239,7 @@ export function moveTraffic(flow,dt,time,objects,wet){
      room=gap;leader=gap<20?q:null
      if(q.stunned>time&&gap<25)blocker=true
     }
-   }else if(city==='Gjlian'&&q.lane.axis!==l.axis&&abs(q.lane.cross-q.at)<7.7&&toStop>=0){
+   }else if(city==='Gjlian'&&!q.lane.uncontrolled&&q.lane.axis!==l.axis&&abs(q.lane.cross-q.at)<7.7&&toStop>=0){
     room=min(room,toStop-.44)
    }else if(city==='Gumnshita'&&(v.offset<-.3||q.offset<-.3)){
     const dx=q.x-v.x,dz=q.z-v.z
@@ -237,7 +265,7 @@ export function moveTraffic(flow,dt,time,objects,wet){
   v.waiting=blocked&&speed<1.4?v.waiting+dt:0
   if((v.waiting>1.15||blocked&&speed>5)&&lightLimit>6&&time>=v.caution)honk(v,time)
   room=min(room,obstacle)
-  const oldOffset=v.offset,previousSignal=v.signal
+  const oldOffset=v.offset,previousSignal=v.signal,change=v.change,progress=change?.progress
   laneChoice(flow,v,objects,time,dt,leader,blocker)
   if(v.signal!==previousSignal)v.blinkAt=time
   const bend=abs(angle(l.pose(at).yaw,l.pose(at+6).yaw))
@@ -266,6 +294,21 @@ export function moveTraffic(flow,dt,time,objects,wet){
   const pos=l.pose(v.at,v.offset)
   if(distance>.0001)pos.yaw-=Math.atan2(v.offset-oldOffset,distance)
   else pos.yaw=v.yaw
+  // The forward braking probes can miss a side-swipe on a bend or during
+  // a lane change. Reject a closing overlap before committing that step.
+  for(const o of objects){
+   if(abs(o.x-pos.x)>7||abs(o.z-pos.z)>7)continue
+   const other=o.spec.length<1?disc(o.x,o.z,o.spec.width/2):rectangle(o.x,o.z,o.yaw,o.spec.width,o.spec.length)
+   const hit=contact(rectangle(pos.x,pos.z,pos.yaw,spec.width,spec.length),other)
+   if(!hit)continue
+   const before=contact(rectangle(v.x,v.z,v.yaw,spec.width,spec.length),other)
+   if(before&&hit.depth<=before.depth)continue
+   v.at=at;v.offset=oldOffset;v.travel-=distance
+   if(change&&progress!=null){v.change=change;change.progress=progress}
+   v.speed=v.accel=0;v.braking=true;v.brakeUntil=time+.22
+   pos.x=v.x;pos.z=v.z;pos.yaw=v.yaw
+   break
+  }
   const target=distance>.0001?clamp(angle(v.yaw,pos.yaw)*2.6/distance,-.5,.5):0
   v.steer+=clamp(target-v.steer,-1.65*dt,1.65*dt)
   Object.assign(v,pos)

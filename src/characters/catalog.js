@@ -1,3 +1,4 @@
+import {accessories,fabrics} from './collections.js'
 // Stable wire/save format. Append options to preserve existing item indices.
 export const colors = ['#242731','#eee6d3','#bd3e29','#de8329','#e5bb46','#6d7545','#206959','#4472a1','#474071','#996484','#8a583e','#8c9598']
 export const dyes = ['Original', ...colors,'#00b9b6','#ff942c','#a662db','#a8e0ff','#ed234c','#23734d']
@@ -36,6 +37,10 @@ export const clothes = {
     shoes:['Trainers','Boots','Hikers','Ankle boots','Flats','Leather shoes'], shoeColor:dyes,
   },
 }
+for(const [slot,index,,name] of accessories)common[slot][index]=name
+clothes.ape.top.push(...fabrics.map(row=>row[2]))
+for(const [slot,column] of [['top',3],['top',4],['bottom',5],['shoes',6]])
+  clothes.human[slot].push(...fabrics.map(row=>row[column]))
 export const gear = common
 export const options = {
   ape:{...clothes.ape,...common},

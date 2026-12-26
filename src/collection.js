@@ -1,6 +1,8 @@
+import {fitFlight} from './flight.js'
 import {fitCar} from './cockpit.js'
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js'
+import {localPacks} from './characters/body.js'
 import {residents} from './characters/residents.js'
 import {contact} from './detail.js'
 import {fleet,placeCar} from './fleet.js'
@@ -19,6 +21,7 @@ async function model(id,folder='collection'){
 
 // Positions are sampled at the rear plate recess of each body, in metres.
 const plates={
+ flaka:[2.345,.478,'01  710  FR'],deti:[2.405,.478,'01  650  DT'],rrufe:[2.295,.478,'02  740  RS'],
  silber:[2.728,.56,'01  600  SL'],veloce:[2.426,.56,'02  012  VE'],moor:[2.394,.901,'01  808  MS'],
  diesel:[1.884,.696,'01  428  KS'],adriatic:[2.164,.585,'01  067  GT'],
  prestige:[2.591,.56,'01  500  IL'],velour:[2.394,.921,'02  440  BJ'],
@@ -61,24 +64,27 @@ function prepare(root,spec){
  const wheels=[]
  let tire
  root.traverse(o=>{
-  if(!o.isMesh)return
   if(o.name.startsWith('Wheel_')){
+   wheels.push(o)
+   o.rotation.order='YXZ'
+   if(!o.isMesh)return
    if(!tire){tire=o.material.clone();tire.clearcoat=0}
    o.material=tire
-   o.rotation.order='YXZ'
-   wheels.push(o)
   }
+  if(!o.isMesh)return
   o.material.envMapIntensity=1.15
  })
  fitCar(root,spec.name)
- registration(root,spec.id)
- contact(root,spec.width*1.73,spec.length*1.49,.94)
+ if(plates[spec.id])registration(root,spec.id)
+ const shadows=[contact(root,spec.width*1.73,spec.length*1.49,.94)]
  for(const wheel of wheels){
   const shadow=contact(root,.81,1.03,.84)
+  shadows.push(shadow)
   shadow.position.x=wheel.position.x;shadow.position.z=wheel.position.z
  }
- placeCar(root,spec)
  root.wheels=wheels
+ if(spec.flight)fitFlight(root,shadows)
+ placeCar(root,spec)
  return root
 }
 
@@ -116,6 +122,24 @@ export async function collection(scene){
 // Bake one local reflection probe for the parked fleet. Hide the cars themselves
 // so the highlights show the village skyline instead of a second copy of a car.
 export function reflectVillage(renderer,scene,cars){
+ // Use the same six HDR faces as the web build. Static hosting and art
+ // review still have the live probe if the cache isn't available.
+ async function cached(){
+  if(!localPacks||new URLSearchParams(location.search).has('liveProbe'))return false
+  const [{villageProbe},response]=await Promise.all([
+   import('../startup/reflection.js'),fetch('startup/village.rgb.gz')
+  ])
+  if(!response.ok||!response.body)return false
+  const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
+  const env=villageProbe(T,new Uint8Array(await new Response(stream).arrayBuffer()))
+  for(const car of cars)car.traverse(o=>{
+   if(!o.material?.isMeshStandardMaterial)return
+   o.material.envMap=env;o.material.envMapIntensity=.85
+  })
+  return true
+ }
+ return cached().catch(()=>false).then(hit=>{
+ if(hit)return
  const target=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType})
  const camera=new T.CubeCamera(.25,750,target)
  camera.position.set(.5,1.25,.6)
@@ -137,4 +161,5 @@ export function reflectVillage(renderer,scene,cars){
   target.dispose()
   pmrem.dispose()
  }
+ })
 }

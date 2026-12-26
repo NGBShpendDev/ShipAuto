@@ -26,7 +26,11 @@ export function neighborhood(r){
   if(h?.socket.readyState===1)h.socket.send(JSON.stringify({notice:text}))
  }
  function leaveSeat(p){
-  if(p.seat===0)Object.assign(cars(p)[p.vehicle],{speed:0,steer:0,braking:false})
+  if(p.seat===0){
+   const v=cars(p)[p.vehicle]
+   if(v.lift)Object.assign(v,pose(fleet[v.model??p.vehicle]),{lift:0,nose:0,bank:0})
+   Object.assign(v,{speed:0,steer:0,braking:false})
+  }
   p.seat=p.vehicle=-1
  }
  function spawn(p,id){

@@ -1,3 +1,4 @@
+import {mirrorTiming} from './mirrorTiming.js'
 import {pavingDetail,pavingNormal,lamplight} from '../surfaces.js'
 import * as T from 'three'
 
@@ -9,7 +10,8 @@ export function streetMirror(renderer,scene,low){
  const eye=new T.PerspectiveCamera(),look=new T.Vector3(),plane=new T.Plane()
  const q=new T.Vector4(),clip=new T.Vector4()
  const uniforms={streetImage:{value:target?.texture??null},streetVP:{value:new T.Matrix4()},mirrorFade:{value:0}}
- let tick=0,last,prevYaw=new T.Vector3(),prevEye=new T.Vector3()
+ const due=mirrorTiming()
+ let last,lens,aspect,prevYaw=new T.Vector3(),prevEye=new T.Vector3()
  function render(cam,district,surfaces,wet,culling,root){
   uniforms.mirrorFade.value=0
   if(!enabled||wet<.04||!surfaces||cam.position.y<.3)return
@@ -18,8 +20,8 @@ export function streetMirror(renderer,scene,low){
   if(look.y>.44)return
   const delta=prevEye.distanceToSquared(p)
   uniforms.mirrorFade.value=1
-  if(last===district&&delta<.76&&prevYaw.dot(look)>.993&&tick++%3!==0)return
-  last=district
+  if(!due(performance.now(),delta,prevYaw.dot(look),last!==district||cam.aspect!==aspect||Math.abs(cam.fov-lens)>2))return
+  last=district;lens=cam.fov;aspect=cam.aspect
   prevYaw.copy(look);prevEye.copy(p)
   eye.position.set(p.x,2*h-p.y,p.z)
   look.y*=-1

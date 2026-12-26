@@ -26,7 +26,7 @@ export function pack({dest,write,edit}){
     unlinkSync(dest(path))
     return input
   }
-  take('assets/gumnshita-pass.png')
+  // The route book still loads gumnshita-pass.png on demand.
   const title=output('title',take('assets/title.webp'),'webp')
   const encoded=take('assets/people/geometry.js').toString().match(/export default '([^']+)'/)[1]
   const people=JSON.parse(gunzipSync(Buffer.from(encoded,'base64')))
@@ -82,7 +82,8 @@ export function pack({dest,write,edit}){
     const icon=icons.match(new RegExp(" +"+id+":'([^']+)'"))
     if(icon)edit('index.html',['data-icon="'+id+'">','data-icon="'+id+'"><svg class="uiIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon[1]+'"/></svg>'])
   }
-  edit('src/game.js',["const applyProperty=","await (await import('./packs.js')).stage('Preparing the first frame…',97)\nconst applyProperty="])
+  edit('src/game.js',["const applyProperty=","const {stage}=await import('./packs.js')\nawait stage('Setting up traffic…',96)\nconst applyProperty="],
+    ['window.ship={',"await stage('Preparing the first frame…',99)\nwindow.ship={"])
   const preload=['src/packs.js','src/game.js','src/world.js','vendor/three.module.js','vendor/three.core.js','vendor/loaders/GLTFLoader.js']
   // Flatten the critical module waterfall. Leave travel, interiors and
   // on-demand districts out of the preload list.
@@ -96,7 +97,8 @@ export function pack({dest,write,edit}){
   }
   edit('index.html',['assets/title.webp',title],
     ['</head>',preload.map(path=>'<link rel="modulepreload" href="'+path+'">').join('\n')+'</head>'],
-    ['<script type="module" src="src/game.js"></script>','<script>'+readFileSync('tools/web/start.js','utf8')+'</script>'])
+    ['<script id="gameModule" type="module" src="src/game.js"></script>','<script>'+readFileSync('tools/web/start.js','utf8')+'</script>'])
+  edit('src/ui/flow.css',['../../assets/title.webp','../../'+title])
   edit('src/ui/landing.css',['../../assets/title.webp','../../'+title],
     [/$/,'\n'+readFileSync('tools/web/start.css','utf8')])
 }

@@ -1,6 +1,9 @@
+import {fitted} from './collections.js'
 import {strandWind} from '../wind.js'
 import * as T from 'three'
-import encoded from '../../assets/people/geometry.js'
+export let localPacks=false
+import encoded from '../../assets/people/geometry.js?fitted'
+localPacks=!!encoded.data
 
 // The fitted meshes use the same control points as the game skeleton. Work in
 // MakeHuman's decimetres until the body and all of its attachments agree.
@@ -10,9 +13,8 @@ function decode(s){
   for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)
   return out
 }
-const bytes=decode(encoded)
-const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-const {base,joints,weights,targets,parts,eye}=await new Response(stream).json()
+const stream=encoded.data?null:new Blob([decode(encoded)]).stream().pipeThrough(new DecompressionStream('gzip'))
+const {base,joints,weights,targets,parts,eye}=encoded.data??await new Response(stream).json()
 const V=T.Vector3
 
 // Smooth the angular bends in longer locks while keeping the tips and UV
@@ -133,7 +135,7 @@ export function body(a){
     b.name=key
     rest[key]=center(ids)
   }
-  const shoe=['shoes5','shoes3','shoes2','ankle','flats','shoes1'][a.shoes]
+  const shoe=['shoes5','shoes3','shoes2','ankle','flats','shoes1'][fitted(a,'shoes')]
   function fit(name){
     const part=parts[name]
     const scale=part.scale.map(([i,j,d],axis)=>{
@@ -197,6 +199,26 @@ export function body(a){
     for(let i=0;i<pos.length;i+=3){
       pos[i]*=scale;pos[i+1]=(pos[i+1]-ground)*scale;pos[i+2]*=scale
     }
+    if(skin&&a.pieces?.top==='shirt'){
+      // The imported sleeves are shorter than the base deletion mask.
+      // Tuck only the covered upper arm, fading to full width at the hem.
+      const v=new V(),axis=new V(),center=new V()
+      const start=rest.upperarm_l,end=rest.lowerarm_l
+      axis.subVectors(end,start)
+      const lengthSq=axis.lengthSq()
+      for(let i=0;i<pos.length;i+=3){
+        const side=Math.sign(pos[i])
+        v.fromArray(pos,i);v.x*=side
+        const t=center.subVectors(v,start).dot(axis)/lengthSq
+        if(t<0||t>.76)continue
+        center.copy(start).addScaledVector(axis,t)
+        if(v.distanceToSquared(center)>.012)continue
+        const amount=T.MathUtils.smoothstep(t,0,.22)*(1-T.MathUtils.smoothstep(t,.43,.76))
+        v.lerp(center,.58*amount)
+        v.x*=side
+        v.toArray(pos,i)
+      }
+    }
     const g=new T.BufferGeometry()
     g.setIndex(new T.BufferAttribute(tri||index,1))
     g.setAttribute('position',new T.BufferAttribute(pos,3))
@@ -226,8 +248,8 @@ export function body(a){
     model.add(obj)
     return obj
   }
-  const top=['tee','knit','jacket','blazer','shirt','tank','jersey','polo','hoodie','stripe','cable','dressShirt','tunic','lace','nordic','offShoulder'][a.top]
-  const bottom=['jeans','cargo','slacks','shorts','straight','chains','worn','wool','slim'][a.bottom]
+  const top=['tee','knit','jacket','blazer','shirt','tank','jersey','polo','hoodie','stripe','cable','dressShirt','tunic','lace','nordic','offShoulder'][fitted(a,'top')]
+  const bottom=['jeans','cargo','slacks','shorts','straight','chains','worn','wool','slim'][fitted(a,'bottom')]
   function dress(material){
     // Only retain skin that is visible outside the chosen garments. A suit's
     // deletion mask covers both halves, so split it at the waistband.
@@ -236,8 +258,8 @@ export function body(a){
       const mask=parts[name].hidden
       for(let i=0;i<mask.length;i+=2)for(let j=mask[i];j<=mask[i+1];j++)if(where(base.xyz[j*3+1],Math.abs(base.xyz[j*3])))hide[j]=1
     }
-    cover(top==='knit'?'shirt':top,y=>y>.5)
-    if(top==='tunic')cover('shirt',(y,x)=>y>.5&&(x>.68||y<3.7))
+    cover(a.pieces?.top==='jacket'?'jacket':a.pieces?.top==='shirt'?'tee':top==='knit'?'shirt':top,y=>y>.5)
+    if(!a.pieces?.top&&top==='tunic')cover('shirt',(y,x)=>y>.5&&(x>.68||y<3.7))
     cover(bottom==='cargo'?'jeans':bottom,y=>y<=.5)
     cover(shoe,()=>true)
     const skin=new Float32Array(base.refs.length*3),tri=new Uint16Array(base.tri.length)
@@ -245,6 +267,7 @@ export function body(a){
     base.refs.forEach((id,i)=>{
       const y=base.xyz[id*3+1]
       if(y<1.9&&y>(bottom==='shorts'?-.25:-6.6)&&Math.abs(base.xyz[3*id])<3)hide[id]=1
+      if(a.pieces?.shoes&&(p[3*id+1]-ground)*scale<rest.foot_l.y+.011)hide[id]=1
       skin[i*3]=p[id*3];skin[i*3+1]=p[id*3+1];skin[i*3+2]=p[id*3+2]
     })
     for(let i=0;i<base.tri.length;i+=3){
@@ -253,6 +276,7 @@ export function body(a){
     }
     mesh('skin',skin,material('skin',sex),tri.subarray(0,used))
     for(const [part,area] of [[top,'top'],[bottom,'bottom'],[shoe,'shoes'],['eye','eyes'],['brow'+a.brows,'brows'],['fineLashes','lashes']]){
+      if(a.pieces?.[area])continue
       const points=area==='shoes'?shoes:fit(part)
       if(part==='stripe'){
         // Extend the cropped hem to overlap all waistbands without
@@ -272,20 +296,24 @@ export function body(a){
     for(const name of beards[a.beard]||[])mesh(name,fit(name),material('beard',name,parts[name].normal))
     const cut=[17,15,16,14][a.cut-20]??a.cut
     if(cut!==7&&cut!==18){
-      const hair='hair'+(a.hat&&[0,1,2,8,9,10,16,17,19].includes(cut)?1:cut===17?0:cut===19?9:cut)
+      const covered=a.hat&&a.hat!==10
+      const hair='hair'+(covered&&[0,1,2,8,9,10,16,17,19].includes(cut)?1:cut===17?0:cut===19?9:cut)
       const positions=fit(hair)
       if([10,11,16].includes(cut))smoothLocks(positions,parts[hair].tri)
-      if(a.hat)for(let i=1;i<positions.length;i+=3)positions[i]=Math.min(positions[i],p[881*3+1]-.03)
+      if(covered)for(let i=1;i<positions.length;i+=3)positions[i]=Math.min(positions[i],p[881*3+1]-.03)
       const strands=mesh(hair,positions,material('hair',hair))
       strandWind(strands,eyePosition.y)
       if([3,5,6,10,11,12,15,16].includes(cut)){
         // Let the lengths fall over the garment instead of following the
         // bare back. Ease the offset in below the nape to keep the roots fixed.
-        const hairline=rest.neck_01.y+.062,clearance=['jacket','knit','blazer','cable','hoodie','nordic'].includes(top)?.037:.017
+        const hairline=rest.neck_01.y+.062
+        const jacket=a.pieces?.top==='jacket'
+        const clearance=jacket?.063:['jacket','knit','blazer','cable','hoodie','nordic'].includes(top)?.037:.017
         for(let i=0;i<positions.length;i+=3){
           const fall=T.MathUtils.smoothstep(hairline-positions[i+1],0,.143)
           const back=1-T.MathUtils.smoothstep(positions[i+2],-.046,.009)
-          positions[i+2]-=fall*back*clearance
+          const shoulders=jacket?.029*T.MathUtils.smoothstep(positions[i+1],hairline-.40,hairline-.23):0
+          positions[i+2]-=fall*back*(clearance+shoulders)
         }
         strands.geometry.computeVertexNormals()
       }

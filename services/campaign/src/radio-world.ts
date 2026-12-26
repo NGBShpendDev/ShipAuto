@@ -1,7 +1,7 @@
 import { CampaignError } from './protocol.ts'
 import type { Cousin } from './protocol.ts'
 import type { World } from './world.ts'
-import { hosts, support, chapters, emptyRadio, frequency, motor, radius, travelCredit, required, routes, shortcuts, timed } from './radio.ts'
+import { busOpen, valleyStops, hosts, support, chapters, emptyRadio, frequency, motor, radius, travelCredit, required, routes, shortcuts, timed } from './radio.ts'
 import type { RadioCommand } from './radio.ts'
 
 function check(ok:unknown, code:string):asserts ok{
@@ -23,6 +23,17 @@ export function playRadio(world:World,player:Pick<Cousin,'id'|'name'>,cmd:RadioC
     check(!support(data,host.name),'ALREADY_ON_AIR')
     data.support??=[]
     data.support.push({host:host.name,event:cmd.event,by:player.name,option:cmd.option})
+    return
+  }
+  if(cmd.type==='valleyBus'){
+    const stop=valleyStops[cmd.stop]
+    check(!ride,'EXIT_FIRST')
+    check(firstActDone&&busOpen(data)&&Number.isInteger(cmd.stop)&&stop&&pose.district===stop.district,'LOCKED')
+    check(!Object.values(data.runs).some(r=>r.start!=null),'IN_RACE')
+    const {district,x,z}=stop
+    world.poses[player.id]={district,x,z,yaw:Math.PI}
+    const trips=data.busTrips??={}
+    trips[player.id]=(trips[player.id]??0)+1
     return
   }
   if(cmd.type==='shuttle'){
@@ -72,6 +83,7 @@ export function playRadio(world:World,player:Pick<Cousin,'id'|'name'>,cmd:RadioC
       check(cmd.input===0||cmd.input===1,'BAD_CHOICE')
       data.choices.push(cmd.input)
     }
+    if(task.id==='punch'&&index===0)data.eastFirst=data.chapter===12
     // Re-evaluate after a decision so the journal contains the selected reply.
     const [speaker,en,sq]=chapters(data,world.ending)[data.chapter]!.stops[index]!.line!
     data.journal.push({speaker,en,sq,by:player.name})
