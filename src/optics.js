@@ -1,5 +1,31 @@
 import * as T from 'three'
 
+// All BRDF terms are multiplied by the light's irradiance. Outside a
+// point or spot light's finite range Three sets visible=false and RGB=0.
+// Skip the specular lobe there. Keep the normal path for every lit pixel.
+const direct=T.ShaderChunk.lights_fragment_begin
+ .replace(/RE_Direct\( directLight,/g,'if(directLight.visible) RE_Direct( directLight,')
+const packedAO=T.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv )','texelRoughness')
+const processed=new WeakSet()
+export function prepareSurfaces(root){
+ root.traverse(o=>{
+  const m=o.material
+  if(!m?.isMeshStandardMaterial||processed.has(m))return
+  processed.add(m)
+  const base=m.onBeforeCompile,key=m.customProgramCacheKey()
+  const packed=m.roughnessMap&&m.roughnessMap===m.aoMap
+  m.customProgramCacheKey=()=>key+(packed?'/packed':'/range')
+  m.onBeforeCompile=function(shader,renderer){
+   base.call(this,shader,renderer)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',direct)
+   // The scans store occlusion and roughness in the same texel.
+   if(packed&&shader.fragmentShader.includes('#include <roughnessmap_fragment>'))
+    shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',packedAO)
+  }
+  m.needsUpdate=true
+ })
+}
+
 // One linear HDR buffer. Sample opposing taps to suppress occlusion on planar
 // slopes. Reject far silhouettes to avoid dark halos in front of the sky.
 export function cameraPass(renderer,low){
@@ -104,6 +130,7 @@ export function puddleView(renderer,scene,low,wet,surfaces,culling){
    renderer.setRenderTarget(target)
    culling.prepare(eye,false)
    renderer.render(scene,eye)
+   return true
   }finally{
    culling.restore()
    renderer.setRenderTarget(old)

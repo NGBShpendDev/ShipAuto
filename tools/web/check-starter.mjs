@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {current,profile,loadProfiles,saveProfiles} from '../../dist/web/src/characters/profiles.js'
+import {CampaignClient} from '../../dist/web/radio/adapter/client.js'
 
 const saved=new Map([['shipauto.home.v1','untouched']])
 Object.defineProperty(globalThis,'localStorage',{value:{
@@ -10,13 +11,21 @@ Object.defineProperty(globalThis,'localStorage',{value:{
   setItem:(key,val)=>saved.set(key,val)
 }})
 const model=()=>current(loadProfiles()).model
+async function checkFirstSave(){
+  const client=await CampaignClient.create('', 'solo', 'Player')
+  const resumed=await CampaignClient.resume('',client.credentials)
+  assert.deepEqual(resumed.state.cousins[0].look,current(loadProfiles()))
+}
 assert.equal(model(),'ape')
+await checkFirstSave()
 const old={active:0,profiles:[profile('Player','human')]}
 const loadOld=p=>saved.set('shipauto.characters.v1',JSON.stringify(p))
 loadOld(old)
 assert.equal(model(),'ape')
+await checkFirstSave()
 saveProfiles(old)
 assert.equal(model(),'human')
+await checkFirstSave()
 for(const edits of [{name:'Arta'},{purchases:['cap']},{human:{...old.profiles[0].human,hat:1}}]){
   const data={active:0,profiles:[{...old.profiles[0],...edits}]}
   loadOld(data)

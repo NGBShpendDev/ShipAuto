@@ -225,7 +225,7 @@ export async function world(scene,renderer,low){
  }
  const detail=dress({mesh,box,put,tex,mats,wood,iron,black,cream,solid,rnd,scene,sign})
  const breeze={value:0}
- grow({T,scene,grove:grove.scene,tex,put,box,wood,low,rnd,breeze})
+ const woodland=grow({T,scene,grove:grove.scene,tex,put,box,wood,low,rnd,breeze})
  function instance(g,m,items){
   const batch=new T.InstancedMesh(g,m,items.length)
   items.forEach(([matrix,tint],i)=>{batch.setMatrixAt(i,matrix);if(tint)batch.setColorAt(i,tint)})
@@ -256,7 +256,7 @@ export async function world(scene,renderer,low){
   reflectVillage(renderer,scene,cars)
  }
  const reflections=finishFleet(cars,tex,weather.rain,weather.night)
- return {scans:tex,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
+ return {woodland,scans:tex,culling,puddles:pool.draw,cast,people:cast.people,detail,car,cars,wheels,ape:ape.scene,sky,stock,update(t,dt,focus,wet,floor=ground,night=false,minute=1122){
   const arc=clamp((minute-345)/885,0,1)*PI
   const altitude=Math.sin(arc)
   sunOffset.set(-Math.cos(arc)*49,8+37*altitude,27.5)
@@ -264,7 +264,7 @@ export async function world(scene,renderer,low){
   weather.drift.value=t*.00027
   const x=Math.round(focus.x*8)/8,z=Math.round(focus.z*8)/8
   sun.target.position.set(x,floor(x,z),z);sun.position.copy(sun.target.position).add(sunOffset)
-  cast.people.update(t,dt,focus,floor);detail.update(t);breeze.value=t;stock(t,dt,focus)
+  cast.people.update(t,dt,focus,floor);detail.update(t,weather.rain.value);breeze.value=t;stock(t,dt,focus)
   meadow(t,dt,focus,wet>.5,night>.5)
   const a=sky.material.uniforms.rain
   a.value+=((wet?1:0)-a.value)*(1-Math.exp(-dt*1.7))

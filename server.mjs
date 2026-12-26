@@ -52,7 +52,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('X-Frame-Options','DENY')
   if(path==='/life-version'){res.setHeader('Cache-Control','no-store');res.end('1');return}
-  if(path==='/traffic-version'){res.setHeader('Cache-Control','no-store');res.end('1');return}
+  if(path==='/traffic-version'){res.setHeader('Cache-Control','no-store');res.end('2');return}
   if(path==='/healthz'){if(backup&&!backup.ready)res.statusCode=503;res.end('ok');return}
   if(path==='/player'||path.startsWith('/player/')){
    if(!users||!sameHost(req)||req.method!=='GET'&&!req.headers.origin){
@@ -160,7 +160,12 @@ ws.on('connection',(socket,req)=>{
    }
   }else if(o.action==='move'){
    if(![o.x,o.z,o.yaw,o.speed,o.air].every(v=>Number.isFinite(v)&&Math.abs(v)<10000))return
-   if(p.seat<0)Object.assign(p,{weapon:!p.space&&[1,2].includes(o.weapon)?o.weapon:0,x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,air:o.air})
+   if(p.seat<0){
+    const weapon=!p.space&&[1,2].includes(o.weapon)?o.weapon:0
+    const unit=v=>weapon&&Number.isFinite(v)?Math.max(0,Math.min(1,v)):0
+    Object.assign(p,{weapon,x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,air:o.air,
+     zoom:unit(o.zoom),loading:unit(o.loading),pitch:weapon&&Number.isFinite(o.pitch)?Math.max(-1.38,Math.min(1.38,o.pitch)):0})
+   }
    else if(p.seat===0){
     const car=cars[p.vehicle]
     if(!r.traffic.move(p,car,fleet[car.model??p.vehicle],o))Object.assign(car,{x:o.x,z:o.z,yaw:o.yaw,speed:o.speed,steer:Math.abs(o.steer)<=1?Number(o.steer):0,braking:!!o.braking})

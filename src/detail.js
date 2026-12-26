@@ -78,11 +78,14 @@ export function dress({mesh,box,put,tex,mats,wood,iron,black,cream,solid,rnd,sce
   put(tube,i%3?iron:red,x,.32,2.58,.431,.648,.431)
   for(let h of [.07,.36,.6])put(tube,black,x,h,2.58,.459,.042,.459)
  }
- return {keys,update(t){
+ return {keys,update(t,wet=0){
   const p=curtain.attributes.position
   for(let i=0;i<p.count;i++){
-   let x=p.getX(i),y=p.getY(i)
-   p.setZ(i,(.83-y)*(.115+.054*sin(12*x+t*1.7+y)+.021*sin(24*x-t*1.3)+.011*sin(39*x+t*2.1-y)))
+   const x=i%29/28*1.72-.86,y=.62-Math.floor(i/29)*1.24/14
+   const reach=(.62-y)/1.24,gust=.64+.29*sin(1.24*t+.53)+wet*.43
+   const fold=.051*sin(12*x+t*1.7+y)+.021*sin(24*x-t*1.3)+.011*sin(39*x+t*2.1-y)
+   const lift=.13*gust*reach*reach*(1.+.32*sin(5*x+4*y-2.7*t))
+   p.setXYZ(i,x+lift*.49,y+lift*lift*.7,.019+reach*(.095+fold*gust)+lift)
   }
   p.needsUpdate=true;curtain.computeVertexNormals()
  }}

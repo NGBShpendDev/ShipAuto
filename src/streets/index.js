@@ -1,3 +1,5 @@
+import {prepareSurfaces} from '../optics.js'
+import {chimneys,lindens,squareTrees} from './wind.js'
 import {footfalls} from './footfalls.js'
 import {rainfall} from './weather.js'
 import {parkFleet} from './parking.js'
@@ -17,13 +19,15 @@ export function streets(scene,renderer,world,low){
   const lamps=lights(root),surfaces=[],emitters=new Set()
   const uniforms={streetDark,streetTime,streetWet,streetPools:{value:lamps.texture}}
   let panes=0
-  if(root.name!=='Gumnshita'){
+  if(root.name==='Gumnshita')chimneys(root,uniforms,world.scans.dust)
+  else{
    const city=root.name==='Prishtina'?root:root.getObjectByName('Gjlian center')
    const seen=new Set()
    function setup(o){
     const m=o.material
     if(!o.isMesh||!m?.isMeshStandardMaterial)return
     const name=m.name
+    if(name==='Linden'){lindens(o,uniforms);return}
     if(['Windows','Curtains','glass'].includes(name)&&!o.isInstancedMesh){
      panes+=paneCoordinates(o.geometry)||0
      if(!seen.has(m))windows(m,uniforms,atlas??=interiors())
@@ -36,6 +40,7 @@ export function streets(scene,renderer,world,low){
     seen.add(m)
    }
    city.traverse(setup)
+   if(city!==root)squareTrees(city,world.woodland)
    if(city!==root)root.getObjectByName('Countryside')?.traverse(o=>{
     if(o.material?.name==='road'||o.material?.name==='court')setup(o)
    })
@@ -45,6 +50,7 @@ export function streets(scene,renderer,world,low){
    })
   }
   const cull=parking(root)
+  prepareSurfaces(root)
   root.userData.streetPanes=panes
   return {root,lamps,surfaces,emitters,cull}
  }
@@ -62,6 +68,6 @@ export function streets(scene,renderer,world,low){
  }
  return {steps,update,reflect(cam){
   active?.cull?.(cam)
-  if(active)mirror.render(cam,active.root.name,active.surfaces,streetWet.value)
+  if(active)return mirror.render(cam,active.root.name,active.surfaces,streetWet.value,world.culling,active.root)
  }}
 }

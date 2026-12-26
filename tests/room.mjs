@@ -23,6 +23,10 @@ try{
  await expect(st=>st.players.length===4)
  send(0,{action:'shot',weapon:1})
  await expect(st=>st.players[0].fire===1&&st.players[0].weapon===1)
+ send(0,{action:'move',x:0,z:0,yaw:0,speed:0,air:0,weapon:2,zoom:.92,pitch:-.28,loading:.33})
+ await expect(st=>st.players[0].weapon===2&&st.players[0].zoom===.92&&st.players[0].loading===.33&&st.players[0].pitch===-.28)
+ send(0,{action:'move',x:0,z:0,yaw:0,speed:0,air:0,weapon:1,zoom:2,pitch:10,loading:-1})
+ await expect(st=>st.players[0].zoom===1&&st.players[0].loading===0&&st.players[0].pitch===1.38)
  const fifth=new WebSocket(url)
  assert.equal((await once(fifth,'close'))[0],1008)
  for(let i=0;i<3;i++){

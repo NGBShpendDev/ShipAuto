@@ -1,3 +1,4 @@
+import {combatRig} from './combatPose.js'
 import {whiskers} from './whiskers.js'
 import {Vector3 as V,Quaternion,MathUtils} from 'three'
 import {body} from './body.js'
@@ -32,6 +33,7 @@ export function human(root,a,seed=root.id){
   })
   mount('spine_03',new V(0,r.upperarm_l.y+.048*scale,r.upperarm_l.z-.011),scale,
     g=>torsoGear(g,a,r.upperarm_l.x/scale,.15))
+  const combat=combatRig(model,b)
   const sample=locomotion(seed,scale)
   const clearance=Math.max(.036,.066+(a.frame?.055:0)+.00055*(a.hips-a.shoulders))
   const limbs=['l','r'].map((key,i)=>{
@@ -61,6 +63,7 @@ export function human(root,a,seed=root.id){
     state.pose?.(f)
     const phase=(t+.63*seed)%(3.85+.45*Math.sin(seed))
     rig.blink(MathUtils.smoothstep(phase,0,.076)*(1-MathUtils.smoothstep(phase,.096,.205)))
+    if(state.combat)for(const limb of f.limbs)limb.curl+=(1.28-limb.curl)*state.combat.weight
     b.pelvis.position.copy(hip)
     b.pelvis.position.x+=f.shift*scale
     b.pelvis.position.y-=Math.max(0,f.sink-.019)*scale+f.drop
@@ -108,6 +111,7 @@ export function human(root,a,seed=root.id){
       shin.quaternion.premultiply(inverse.copy(thigh.quaternion).invert())
       thigh.quaternion.premultiply(undo)
     }
+    if(state.combat)combat(state.combat,t,state.speed)
     return f.contact
   }}
 }

@@ -972,15 +972,20 @@ function frame(now){
   if(estate.active)estate.draw(now)
   else if(!wardrobe.active){
    rearView(riding&&cockpit?car:null,simTime)
-   if(map.name==='Gumnshita')w.puddles(camera)
-   else street.reflect(camera)
+   const reflected=map.name==='Gumnshita'?w.puddles(camera):street.reflect(camera)
+   const autoUpdate=scene.matrixWorldAutoUpdate
    const hideSelf=eyeView&&me.root.visible
    if(hideSelf)me.root.visible=false
    touring.beforeRender()
    try{
-    if(map.name==='Gumnshita')w.culling.prepare(camera,true)
+    // The mirror just updated all world matrices for this simulation tick.
+    if(reflected)scene.matrixWorldAutoUpdate=false
+    w.culling.prepare(camera,true,map.root)
     renderView(scene,camera)
-   }finally{w.culling.restore()}
+   }finally{
+    scene.matrixWorldAutoUpdate=autoUpdate
+    w.culling.restore()
+   }
    touring.afterRender(canvas)
    if(hideSelf)me.root.visible=true
    story.book?.afterRender(canvas);guns.draw(renderer)

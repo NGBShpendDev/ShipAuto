@@ -58,10 +58,11 @@ function swapRows(attribute,i,j){
  }
 }
 
+const shadowLayer=3
 function patch(mesh){
  const bounds=[],g=mesh.geometry
  mesh.computeBoundingSphere()
- const pad=g.userData.tileSize ? .65 : g.userData.groundCover ? .32 : .01
+ const pad=g.userData.tileSize||mesh.customDepthMaterial ? .65 : g.userData.groundCover ? .32 : .01
  mesh.boundingSphere.radius+=pad
  for(let i=0;i<mesh.count;i++){
   mesh.getMatrixAt(i,matrix)
@@ -69,15 +70,34 @@ function patch(mesh){
   b.radius+=pad
   bounds.push(b)
  }
- return {mesh,bounds}
+ // Same mesh, material and transforms, with an independent instance list
+ // for the light. Otherwise the GPU draws the union twice.
+ let depth
+ if(mesh.castShadow){
+  depth=new T.InstancedMesh(g,mesh.material,mesh.count)
+  depth.layers.set(shadowLayer)
+  depth.boundingSphere=mesh.boundingSphere.clone()
+  depth.castShadow=true
+  depth.customDepthMaterial=mesh.customDepthMaterial
+  depth.visible=false
+  depth.name='Shadow instances'
+  depth.matrixAutoUpdate=false
+  mesh.add(depth)
+ }
+ return {mesh,bounds,depth}
 }
-function trim({mesh,bounds},view,sunView,fall){
- let n=0,changed=false
- const shadow=fall&&mesh.castShadow
+function trim({mesh,bounds,depth},view,sunView,fall){
+ let n=0,k=0,changed=false
+ const shadow=fall&&depth&&sunView.intersectsSphere(mesh.boundingSphere)
+ const data=mesh.instanceMatrix.array
  for(let i=0;i<bounds.length;i++){
   const b=bounds[i]
-  if(!view.intersectsSphere(b)&&(!shadow||!sunView.intersectsSphere(b)||
-     outside(view,b,Math.max(0,b.center.y+b.radius+8)*fall)))continue
+  if(shadow&&sunView.intersectsSphere(b)&&!outside(view,b,Math.max(0,b.center.y+b.radius+8)*fall)){
+   const dst=depth.instanceMatrix.array
+   for(let j=0;j<16;j++)dst[16*k+j]=data[16*i+j]
+   k++
+  }
+  if(!view.intersectsSphere(b))continue
   if(i!==n){
    bounds[i]=bounds[n];bounds[n]=b
    swapRows(mesh.instanceMatrix,i,n)
@@ -89,6 +109,12 @@ function trim({mesh,bounds},view,sunView,fall){
  if(changed){
   mesh.instanceMatrix.needsUpdate=true
   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+ }
+ if(depth&&fall){
+  mesh.castShadow=false
+  depth.visible=k>0
+  depth.count=k
+  if(k)depth.instanceMatrix.needsUpdate=true
  }
  mesh.count=n
 }
@@ -179,7 +205,6 @@ export function visibility(scene,sun,cars,people){
  // A vehicle hidden behind masonry can still cast a visible shadow.
  // Use a shadow-only layer only for the duration of the main pass.
  const casters=[]
- const shadowLayer=3
  sun.shadow.camera.layers.enable(shadowLayer)
  function shadowOnly(o){
   if(o.isMesh&&o.layers.mask===1){
@@ -194,15 +219,40 @@ export function visibility(scene,sun,cars,people){
   skipped.length=0
   for(const o of casters)o.layers.set(0)
   casters.length=0
-  for(const {mesh,bounds} of tiles)mesh.count=bounds.length
+  for(const {mesh,bounds,depth} of active){
+   mesh.count=bounds.length
+   if(depth){mesh.castShadow=true;depth.visible=false}
+  }
  }
  function register(o){
   if(o.isInstancedMesh&&o.count>1&&!o.material.transparent)tiles.push(patch(o))
   if(o.isGroup&&/^(Cow|Sheep|Dog|Hare|Dove) /.test(o.name))stock.push(o)
  }
  scene.children.forEach(register)
- let traffic
- function prepare(camera,shadow){
+ const districts=new WeakMap()
+ let traffic,active=tiles
+ function cityBatches(root){
+  if(!districts.has(root)){
+   const batches=[]
+   root.updateMatrixWorld(true)
+   // Parking manages its own changing instance buffers. Only reorder
+   // fixed, world-space batches from the district geometry.
+   for(const item of root.children){
+    if(!['Gjlian center','Countryside'].includes(item.name)&&!item.name.startsWith('Linden'))continue
+    item.traverseVisible(o=>{
+     if(o.isInstancedMesh&&o.count>1&&!o.material.transparent&&o.matrixWorld.equals(identity))batches.push(o)
+    })
+   }
+   const list=batches.map(patch)
+   list.patrons=root.getObjectByName('Gjlian • market patrons')
+   districts.set(root,list)
+  }
+  return districts.get(root)
+ }
+ const identity=new T.Matrix4()
+ function prepare(camera,shadow,root){
+  const village=!root||root.name==='Gumnshita'
+  active=village?tiles:cityBatches(root)
   camera.updateMatrixWorld()
   view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   direction.subVectors(sun.target.position,sun.position).normalize()
@@ -211,9 +261,10 @@ export function visibility(scene,sun,cars,people){
    if(!o.visible)return
    const p=o.position
    sphere.center.copy(p);sphere.center.y+=y;sphere.radius=r
-   const reach=(Math.abs(p.z)<23&&Math.abs(p.x)<28?drop:drop+10)*fall
+   const flat=village?Math.abs(p.z)<23&&Math.abs(p.x)<28:Math.abs(p.x)<73&&Math.abs(p.z)<65
+   const reach=(flat?drop:drop+10)*fall
    if(outside(view,sphere,reach)){hide(o);return}
-   if(car&&view.intersectsSphere(sphere)&&!o.cabin?.doors?.some(door=>Math.abs(door.rotation.y)>.02)){
+   if(village&&car&&view.intersectsSphere(sphere)&&!o.cabin?.doors?.some(door=>Math.abs(door.rotation.y)>.02)){
     const c=Math.abs(Math.cos(o.rotation.y)),s=Math.abs(Math.sin(o.rotation.y))
     if(hidden(camera,p,c*1.35+s*3.1,s*1.35+c*3.1)){
      if(!shadow)hide(o)
@@ -221,10 +272,11 @@ export function visibility(scene,sun,cars,people){
     }
    }
   }
-  for(const o of stock)test(o,2,.8,Math.max(2.3,o.position.y+1))
+  if(village)for(const o of stock)test(o,2,.8,Math.max(2.3,o.position.y+1))
   for(const o of people.children)test(o,2,1,2.7)
+  if(active.patrons)for(const o of active.patrons.children)test(o,1.7,1,2.45)
   for(const o of scene.children)if(o.name.startsWith('Radio Ura · '))test(o,2,1,2.7)
-  for(const o of cars)test(o,3.6,1,2.8,true)
+  if(village)for(const o of cars)test(o,3.6,1,2.8,true)
   traffic??=scene.getObjectByName('Road traffic')
   if(traffic)for(const o of traffic.children)test(o,3.6,1,2.8,true)
   if(shadow){
@@ -233,13 +285,13 @@ export function visibility(scene,sun,cars,people){
    sun.shadow.updateMatrices(sun)
   }
   const sunView=sun.shadow.getFrustum()
-  for(const tile of tiles){
+  for(const tile of active){
    const o=tile.mesh
    if(!o.visible)continue
    if(!view.intersectsSphere(o.boundingSphere)&&
      !(shadow&&o.castShadow&&sunView.intersectsSphere(o.boundingSphere))){hide(o);continue}
    trim(tile,view,sunView,fall)
-   if(!o.count)hide(o)
+   if(!o.count&&!tile.depth?.visible)hide(o)
   }
  }
  return {prepare,restore}

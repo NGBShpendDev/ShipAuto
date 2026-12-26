@@ -121,4 +121,5 @@ export function grow({T,scene,grove,tex,put,box,wood,low,rnd,breeze}){
   const tint=new C().setHSL(.158+.062*patch+.014*random(),.4+random()*.24,.19+.095*random()+.047*patch)
   put(blade,green,x,ground(x,z)-.016,z,.59,.24+patch*.42+fringe*.61+random()*.2,.64,0,6.28*random(),0,tint)
  }
+ return {stem,limbs,lightCrown,bark,leaves}
 }

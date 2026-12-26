@@ -2,7 +2,7 @@
 import {apply, newWorld, quest, spawn, unseat} from './world.js'
 import {CampaignError} from './protocol.js'
 import {emptyRadio} from './radio.js'
-import {initial} from '../../src/characters/catalog.js'
+import {current, loadProfiles} from '../../src/characters/profiles.js'
 export * from './protocol.js'
 export * as radio from './radio.js'
 export {districts, gateways, places} from './campaign.js'
@@ -25,7 +25,7 @@ export class CampaignClient {
     world.poses[credentials.cousinId] = pose
     if (garage) world.vehicles[0].pose = {...pose}
     const client = new CampaignClient({credentials, temporary, world, epoch:0, revision:0,
-      member:{id:credentials.cousinId, name:name.trim(), look:initial('human'), revision:0, online:true}})
+      member:{id:credentials.cousinId, name:name.trim(), look:current(loadProfiles()), revision:0, online:true}})
     client.persist()
     return client
   }

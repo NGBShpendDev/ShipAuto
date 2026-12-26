@@ -9,7 +9,7 @@ export function streetMirror(renderer,scene,low){
  const q=new T.Vector4(),clip=new T.Vector4()
  const uniforms={streetImage:{value:target?.texture??null},streetVP:{value:new T.Matrix4()},mirrorFade:{value:0}}
  let tick=0,last,prevYaw=new T.Vector3(),prevEye=new T.Vector3()
- function render(cam,district,surfaces,wet){
+ function render(cam,district,surfaces,wet,culling,root){
   uniforms.mirrorFade.value=0
   if(!enabled||wet<.04||!surfaces||cam.position.y<.3)return
   const p=cam.position,h=district==='Prishtina'?0:.027
@@ -42,8 +42,11 @@ export function streetMirror(renderer,scene,low){
   try{
    for(const o of skip)o.visible=false
    renderer.shadowMap.autoUpdate=false
+   culling?.prepare(eye,false,root)
    renderer.setRenderTarget(target);renderer.render(scene,eye)
+   return true
   }finally{
+   culling?.restore()
    renderer.setRenderTarget(back);renderer.shadowMap.autoUpdate=auto
    for(const o of skip)o.visible=true
   }
