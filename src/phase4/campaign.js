@@ -14,6 +14,7 @@ export function campaign(game) {
   const updateMission=missionUpdates()
   const shortcut=document.createElement('button')
   shortcut.className='routeChip'
+  shortcut.dataset.story=''
   shortcut.textContent='M   Story & free roam'
   shortcut.onclick=()=>ui.lobby()
   if(!game.preview)$('hudActions').append(shortcut)

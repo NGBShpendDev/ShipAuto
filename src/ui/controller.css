@@ -19,5 +19,21 @@ body[data-pad=connected] .padStatus:before{content:'Controller connected · Play
 body.usingPad #menu .pauseFoot kbd{font-size:0}
 body.usingPad #menu .pauseFoot kbd:after{content:'Options';font-size:12px}
 body.usingPad .shop-guide{font-size:0!important}
+body.usingPad #shopFloor [data-floor] kbd{font-size:0}
+body.usingPad #shopFloor [data-floor] kbd:after{font:700 13px system-ui}
+body.usingPad #shopFloor [data-floor=exit] kbd:after{content:'○'}
+body.usingPad #shopFloor [data-floor=review] kbd:after{content:'□'}
+body.usingPad #shopFloor [data-floor=undo] kbd:after{content:'△'}
+body.usingPad #shopFloor [data-floor=use] kbd:after{content:'✕'}
+#padText{width:min(94vw,650px);padding:clamp(12px,3vw,30px);background:#10212e;color:var(--paper);border:var(--thin);border-radius:6px}
+#padText::backdrop{background:#020911c9;backdrop-filter:blur(7px)}
+#padText h2{font:italic 900 28px var(--display);text-transform:uppercase;margin:0}
+#padText output{display:block;margin:10px 0;padding:11px 12px;background:#08131c;color:var(--sun);font:650 17px system-ui;min-height:44px;overflow-wrap:anywhere}
+#padText div{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+#padText button{background:#213846;color:var(--paper);font:650 15px system-ui;border:var(--thin);padding:0;height:clamp(32px,6dvh,54px);border-radius:3px}
+#padText button:nth-last-child(-n+4){grid-column:span 2}
+#padText button:is(:last-child,:nth-last-child(4)){grid-column:span 3}
+#padText button:is(:focus,:hover){background:var(--sun);color:var(--ink)}
+@media(max-width:480px){#padText button{font-size:12px}}
 body.usingPad .shop-guide kbd{display:none}
 body.usingPad .shop-guide:after{content:'LS   Move     RS   Look     R3   View     →   Wardrobe';white-space:pre;font:650 12px system-ui}

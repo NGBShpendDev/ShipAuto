@@ -470,8 +470,9 @@ export function routeBook({game,api,send,client,who,busy}) {
   }
   function tick(ride){
     signs.root.visible=!capture&&!races?.run
+    const menuKey=document.body.classList.contains('usingPad')?'↑':'M'
     if(races?.run){
-      if(chip.textContent!=='M   Race & fly')chip.textContent='M   Race & fly'
+      if(chip.textContent!==menuKey+'   Race & fly')chip.textContent=menuKey+'   Race & fly'
       races.tick();return
     }
     chip.hidden=game.auto
@@ -481,7 +482,7 @@ export function routeBook({game,api,send,client,who,busy}) {
     // The pinned stop gets one symbol. Keep the world sign at interaction range.
     const showSign=hudMarker.hidden||hudMarker.dataset.type!==selected?.s.kind
     signs.update(p,showSign&&selected?.s.district===p.district?selected:null,other)
-    const hint=other&&distance(p,other.s)<radius(other.s)+1.6?'Q   '+other.r.title+'   ·   M Routes':'M   Route book'
+    const hint=menuKey==='↑'?'↑   Route book':other&&distance(p,other.s)<radius(other.s)+1.6?'Q   '+other.r.title+'   ·   M Routes':'M   Route book'
     if(chip.textContent!==hint)chip.textContent=hint
     if(!game.auto&&selected?.i&&timed(selected.s)&&(!motor(selected.s)||ride)&&action(ride)?.near)trigger(selected)
   }

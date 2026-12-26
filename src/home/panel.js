@@ -189,8 +189,8 @@ export function estatePanel(game){
   if(!btn||dialog.hasAttribute('aria-busy'))return
   const [action,index]=btn.dataset.action.split(':'),i=Number(index)
   let note=''
-  if(action==='jobs'||action==='deeds')page=action
-  if(['start','cancel','deposit','withdraw','buy','property'].includes(action)){
+  if(action==='jobs'||action==='deeds'||action==='rentals')page=action
+  if(['start','cancel','deposit','withdraw','buy','property','rental','collect'].includes(action)){
    dialog.setAttribute('aria-busy','true')
    dialog.querySelector('output').textContent='Saving transaction…'
    try{

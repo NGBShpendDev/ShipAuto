@@ -39,6 +39,42 @@ function back(root){
  else if(root.dispatchEvent(new Event('cancel',{cancelable:true})))root.close()
 }
 const arrow=dir=>'Arrow'+dir[0].toUpperCase()+dir.slice(1)
+// Controller-only entry for game names and map queries. Account forms stay native.
+function typeText(field){
+ const dialog=document.createElement('dialog')
+ dialog.id='padText'
+ const title=field.getAttribute('aria-label')
+ dialog.setAttribute('aria-label',title)
+ const heading=document.createElement('h2')
+ heading.textContent=title
+ const value=document.createElement('output')
+ value.textContent=field.value
+ const grid=document.createElement('div')
+ dialog.append(heading,value,grid)
+ const add=(text,fn)=>{
+  const b=document.createElement('button')
+  b.textContent=text;b.onclick=fn;grid.append(b)
+  return b
+ }
+ const insert=text=>{
+  if(value.textContent.length<(field.maxLength>0?field.maxLength:60))value.textContent+=text
+ }
+ for(const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZËÇ0123456789-_'){
+  add(letter,()=>insert(value.textContent.length?letter.toLowerCase():letter))
+ }
+ add('Space',()=>insert(' '))
+ add('Delete',()=>value.textContent=value.textContent.slice(0,-1))
+ add('Cancel',()=>dialog.close())
+ add('Done',()=>{
+  field.value=value.textContent
+  field.dispatchEvent(new Event('input',{bubbles:true}))
+  dialog.close()
+ })
+ dialog.onclose=()=>dialog.remove()
+ dialog.onkeydown=e=>e.stopPropagation()
+ document.body.append(dialog)
+ dialog.showModal()
+}
 function menuInput(root,input,dt){
  const {pressed,move,ry}=input
  if(pressed.has('circle')||pressed.has('options'))return back(root)
@@ -56,7 +92,8 @@ function menuInput(root,input,dt){
  const i=choices.indexOf(active)
  if(i===-1)return focus(choices.find(b=>b.matches('.chosen,.selected,[autofocus]'))||choices[0])
  if(pressed.has('cross')){
-  if(active.matches('button,a,input[type=checkbox],input[type=radio]'))active.click()
+  if(active.matches('#campaignName,input[type=search]'))typeText(active)
+  else if(active.matches('button,a,input[type=checkbox],input[type=radio]'))active.click()
   else if(active.tagName==='SELECT')stepRange(active,1)
   else if(active.matches('input'))active.focus()
   return
@@ -89,6 +126,8 @@ export function controller(game){
   const labels=mode?['↑','↓','✕','□']:['↑','↓','Enter','F1']
   keys.forEach((k,i)=>k.textContent=labels[i])
   $('levelHud').querySelector('kbd').textContent=mode?'←':'H'
+  const shortcut=document.querySelector('.routeChip[data-story]')
+  if(shortcut)shortcut.textContent=(mode?'↑':'M')+'   Story & free roam'
   $('watchRun').textContent=mode?'▶  Auto play':'▶  Auto play · P'
   $('takeOver').textContent=mode?'Take over · ✕':'Take over · P'
  }
@@ -132,9 +171,12 @@ export function controller(game){
    if(input.busy)menuInput(root,input,dt)
    return
   }
+  const wasBusy=current?.busy
   current=input
-  if(root)game.shop(input)
-  else game.play(input)
+  if(input.busy||wasBusy){
+   if(root)game.shop(input)
+   else game.play(input)
+  }
  }
  function rumble(){
   if(!mode||!prefs.rumble)return

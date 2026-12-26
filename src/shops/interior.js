@@ -143,13 +143,12 @@ export function interior(game,store){
     action(e.code)
   }
   function action(code){
-    const e={code}
-    if(e.code==='KeyE')use()
-    if(e.code==='KeyV')first=!first
-    if(e.code==='KeyC'){resetMotion();undo();game.customize(null,element=>fitting(element,false))}
-    if(e.code==='KeyR'&&trial)review()
-    if(e.code==='KeyX')undo()
-    if(e.code==='Escape')leave()
+    if(code==='KeyE')use()
+    if(code==='KeyV')first=!first
+    if(code==='KeyC'){resetMotion();undo();game.customize(null,element=>fitting(element,false))}
+    if(code==='KeyR'&&trial)review()
+    if(code==='KeyX')undo()
+    if(code==='Escape')leave()
   }
   dialog.onclick=e=>{
     const op=e.target.closest('[data-floor]')?.dataset.floor

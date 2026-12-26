@@ -178,7 +178,8 @@ export function touring(game){
   showMic(q,e)
   const close=!q&&nearby()
   const context=game.life.context()
-  const caption=context?context.text:close?'Y  ·  '+close.title:document.body.classList.contains('usingPad')?'Create · Map':'Tab · World map'
+  const pad=document.body.classList.contains('usingPad')
+  const caption=context?(pad?context.text.replace(/^Enter/,'↓'):context.text):close?(pad?'↓':'Y')+'  ·  '+close.title:pad?'Create · Map':'Tab · World map'
   if(chip.textContent!==caption)chip.textContent=caption
   const need=q&&e&&e.type!=='memory'&&(e.type!=='street'||q.motor)&&game.needsKeys()&&!game.pose().car
   const dest=need?{x:-4,z:-8.06}:q||shop||(job&&{x:job[2],z:job[3]})

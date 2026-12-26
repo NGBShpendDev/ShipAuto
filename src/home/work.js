@@ -1,5 +1,5 @@
 import {storage} from './account.js'
-import {contracts,deeds,euro,crewBonus,radius} from './economy.js'
+import {contracts,deeds,euro,crewBonus,radius,rentals,rentDue} from './economy.js'
 import {tiers} from './career.js'
 
 export function work(game,button,page){
@@ -20,7 +20,16 @@ export function work(game,button,page){
   <h3>Cash activity &nbsp; / &nbsp; ${euro(w.earned)} earned</h3>
   <div class="cashHistory">${w.history.map(h=>`<div class="cashLine"><span>${h.name}</span><b>${h.amount>0?'+':'−'}${euro(Math.abs(h.amount))}</b></div>`).join('')}</div>
  </section>`
- const nav=`<div class="choices">${button('jobs','Job board',page==='jobs')}${button('deeds','Property',page==='deeds')}${button('Garage','Vehicles · '+w.cars.length)}</div>`
+ const nav=`<div class="choices">${button('jobs','Job board',page==='jobs')}${button('deeds','Deeds',page==='deeds')}${button('rentals','Rentals',page==='rentals')}${button('Garage','Vehicles · '+w.cars.length)}</div>`
+ if(page==='rentals')return wallet+`<section>${nav}<h2>Rental portfolio</h2>
+ <p>Buy an income property and collect rent every 30 minutes, even when you’re offline. Each unit holds up to eight payments.</p>
+ ${rentals.map(({name,price,rent},i)=>{
+  const from=w.leases?.[i],now=Date.now()
+  const due=from===undefined?null:rentDue(i,from,now)
+  return `<div class="contract"><div><h4>${name}</h4><p>${euro(rent)} per payment${due?' · Owned':''}</p></div>
+   ${!due?button('rental:'+i,'Buy · '+euro(price),false,w.cash<price):button('collect:'+i,due.amount?'Collect '+euro(due.amount):'Due in '+Math.ceil((due.next-now)/60000)+' min',!!due.amount,!due.amount)}</div>`
+ }).join('')}
+ <p>Reopen Rentals to refresh amounts. Your own home and garage are managed separately.</p></section>`
  if(page==='deeds')return wallet+`<section>${nav}<h2>House deeds</h2>
   <p>Improve your Gumnshita home early or earn upgrades with XP. Paid deeds count toward the next price.</p>
   ${tiers.map(({name,perk},i)=>{

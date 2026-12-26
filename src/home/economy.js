@@ -18,3 +18,15 @@ export const contracts=[
 ]
 export const radius=route=>route.foot?2.7:6
 export const crewBonus=route=>Math.round(route.pay*.25)
+
+// Rent accrues in real time, even between sessions. Only the server pays it out.
+export const rentals=[
+ {name:'Gumnshita cottage',price:850,rent:35},
+ {name:'Gjlian market flat',price:2300,rent:90},
+ {name:'Prishtina penthouse',price:6800,rent:240}
+]
+export const rentPeriod=30*60*1000
+export function rentDue(index,from,now){
+ const periods=Math.max(0,Math.floor((now-from)/rentPeriod))
+ return {amount:Math.min(8,periods)*rentals[index].rent,next:from+(periods+1)*rentPeriod}
+}
